@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-11-30] ปรับปรุงคู่มือ JOIN Schema และคำแนะนำ Self-Repair SQL ของ AI Copilot (`v2.12.1`)
+- **หมวดหมู่**: AI Copilot, RBAC SQL Analytics Engine & Query Inspector (`v2.12.1`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.12.0` -> `v2.12.1`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ป้องกันการเดาคอลัมน์ `"name"` ข้ามตาราง (`src/lib/chatbot-sql-engine.ts`)**: เพิ่มหัวข้อ **ความสัมพันธ์ JOIN ที่ต้องระวัง** ใน `getSchemaCheatSheetForActor` ระบุชัดเจนว่า `"EquipmentAsset"`, `"StockLot"`, `"BorrowItem"`, `"RequisitionItem"`, `"PracticeKitItem"` ไม่มีคอลัมน์ `"name"` ต้อง `JOIN "Item"` และ `"RoomBooking"`, `"AcOperationLog"`, `"PracticeSlot"` ต้อง `JOIN "PracticeRoom"` พร้อมปรับข้อความ Error จาก PostgreSQL ให้อ่านง่ายและให้ Hint เฉพาะกรณีขาด JOIN เพื่อช่วย Self-Repair
+  - **ปรับป้ายสถานะใน Query Inspector (`src/components/chatbot/QueryInspectorDrawer.tsx`)**: แสดงป้าย `"รอบแรก (AI แก้ต่อแล้ว)"` เมื่อรอบแรกผิดพลาดแต่ระบบ Self-Repair แก้ไขสำเร็จในรอบถัดไป
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/chatbot-sql-engine.ts`, `src/components/chatbot/QueryInspectorDrawer.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, ทดสอบคำถาม `EquipmentAsset` ของเครื่องชั่งน้ำหนักผ่านรอบแรกใน 194 ms, `npm run librarian:audit` และ `npm run graphify:update`)
+
 ### [2026-11-30] อัปเกรด AI Copilot สู่ Hybrid RBAC Read-Only Analytics & Natural Proactive Colleague (`v2.12.0`)
 - **หมวดหมู่**: AI Copilot, RBAC Read-Only SQL Analytics Engine, Query Inspector & Live Diagnostics (`v2.12.0`)
 - **สิ่งที่ดำเนินการ**:

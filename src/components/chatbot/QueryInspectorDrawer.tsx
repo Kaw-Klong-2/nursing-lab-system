@@ -77,6 +77,10 @@ export default function QueryInspectorDrawer({ traces }: QueryInspectorDrawerPro
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-[9px] font-bold">
                   <AlertTriangle className="w-2.5 h-2.5" /> ปฏิเสธสิทธิ์
                 </span>
+              ) : hasRepaired ? (
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-bold">
+                  <Wrench className="w-2.5 h-2.5" /> รอบแรก (AI แก้ต่อแล้ว)
+                </span>
               ) : (
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-[9px] font-bold">
                   <AlertTriangle className="w-2.5 h-2.5" /> ผิดพลาด

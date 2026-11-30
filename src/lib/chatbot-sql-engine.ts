@@ -1223,13 +1223,29 @@ export async function executeSafeRbacAnalyticsSql(
     };
   } catch (err: any) {
     const rawMsg = String(err?.message || 'เกิดข้อผิดพลาดในการสืบค้นข้อมูล SQL');
-    // ซ่อนโครงสร้าง CTE ภายในหากมี error จาก PostgreSQL และส่งข้อความที่ AI นำไปแก้ SQL ได้
-    const cleanedErr = rawMsg
-      .replace(/\s+/g, ' ')
-      .replace(/WITH\s+"[^"]+"\s+AS\s+\([\s\S]*$/i, '')
-      .slice(0, 320);
+    // ซ่อนโครงสร้าง CTE ภายในและตัดส่วนนำ Prisma invocation ออกให้ข้อความอ่านง่าย
+    const pgMatch = rawMsg.match(/Code:\s*`?(\w+)`?\.?\s*Message:\s*`?([^`\n]+)`?/i);
+    const cleanedErr = pgMatch
+      ? `PostgreSQL ${pgMatch[1]}: ${pgMatch[2].trim()}`
+      : rawMsg
+          .replace(/Invalid\s+`?prisma\.\$queryRawUnsafe\(\)`?\s+invocation:\s*/i, '')
+          .replace(/\s+/g, ' ')
+          .replace(/WITH\s+"[^"]+"\s+AS\s+\([\s\S]*$/i, '')
+          .trim()
+          .slice(0, 300);
 
     const isPermissionOrColErr = /column\s+.*\s+does not exist/i.test(cleanedErr);
+    const isMissingNameCol = /column\s+.*"?name"?\s+does not exist/i.test(cleanedErr);
+
+    let hint =
+      'ตรวจสอบไวยากรณ์ PostgreSQL (ใส่ "..." รอบชื่อตารางและคอลัมน์ที่เป็น camelCase/PascalCase, ห้ามใส่ ; ท้ายคำสั่ง, ห้ามใส่ public.)';
+    if (isMissingNameCol) {
+      hint =
+        'ตาราง "EquipmentAsset", "StockLot", "BorrowItem", "RequisitionItem" ไม่มีคอลัมน์ "name" — ต้อง JOIN "Item" i ON i."id" = ... ."itemId" แล้วค้นจาก i."name" หรือ i."code" (และ "RoomBooking"/"AcOperationLog" ไม่มีชื่อห้อง ต้อง JOIN "PracticeRoom" pr ON pr."id" = ... ."roomId")';
+    } else if (isPermissionOrColErr) {
+      hint =
+        'ชื่อคอลัมน์ไม่ถูกต้องหรือไม่มีสิทธิ์เข้าถึงคอลัมน์นั้นในระดับ RBAC ของคุณ กรุณาตรวจสอบ Schema Cheat Sheet และใช้เครื่องหมายคำพูดคู่ "..." ให้ตรงตัวพิมพ์ใหญ่-เล็ก';
+    }
 
     return {
       ok: false,
@@ -1240,9 +1256,7 @@ export async function executeSafeRbacAnalyticsSql(
       truncated: false,
       durationMs: Date.now() - startedAt,
       error: cleanedErr,
-      hint: isPermissionOrColErr
-        ? 'ชื่อคอลัมน์ไม่ถูกต้องหรือไม่มีสิทธิ์เข้าถึงคอลัมน์นั้นในระดับ RBAC ของคุณ กรุณาตรวจสอบ Schema Cheat Sheet และใช้เครื่องหมายคำพูดคู่ "..." ให้ตรงตัวพิมพ์ใหญ่-เล็ก'
-        : 'ตรวจสอบไวยากรณ์ PostgreSQL (ใส่ "..." รอบชื่อตารางและคอลัมน์ที่เป็น camelCase/PascalCase, ห้ามใส่ ; ท้ายคำสั่ง, ห้ามใส่ public.)',
+      hint,
     };
   }
 }
@@ -1255,8 +1269,12 @@ export function getSchemaCheatSheetForActor(actor: { role: string; isExecutive?:
   if (tier === 'DENIED') return '';
 
   const commonHeader = `กติกา PostgreSQL สำคัญสำหรับเครื่องมือ \`run_rbac_analytics_query\`:
-- ชื่อตารางและคอลัมน์เป็น PascalCase / camelCase ต้องใส่เครื่องหมายคำพูดคู่ "..." เสมอ เช่น \`"BorrowRequest"."expectedReturnDate"\`
+- ชื่อตารางและคอลัมน์เป็น PascalCase / camelCase ต้องใส่เครื่องหมายคำพูดคู่ "..." เสมอ เช่น \`"BorrowRequest"."expectedReturnDate"\` และใช้ \`ILIKE\` แทน \`LIKE\` เมื่อค้นหาข้อความ
 - ห้ามใส่ \`public.\` หน้าชื่อตาราง และห้ามใส่เครื่องหมาย \`;\` ปิดท้าย
+- **ความสัมพันธ์ JOIN ที่ต้องระวัง (ห้ามเดาคอลัมน์ข้ามตารางเด็ดขาด):**
+  - \`"EquipmentAsset"\`, \`"StockLot"\`, \`"BorrowItem"\`, \`"RequisitionItem"\`, \`"PracticeKitItem"\` **ไม่มีคอลัมน์ \`"name"\`** — ต้อง \`JOIN "Item" i ON i."id" = ea."itemId"\` แล้วใช้ \`i."name"\` หรือ \`i."code"\`
+  - \`"RoomBooking"\`, \`"AcOperationLog"\`, \`"PracticeSlot"\` **ไม่มีชื่อห้องหรือรหัสห้อง** — ต้อง \`JOIN "PracticeRoom" pr ON pr."id" = ... ."roomId"\` แล้วใช้ \`pr."code"\`, \`pr."name"\`
+  - \`"MaintenanceLog"\`, \`"EquipmentIssueReport"\`, \`"InspectionLog"\` ผูกกับ \`"EquipmentAsset"\` ผ่าน \`"assetId"\` (ถ้าต้องการชื่อครุภัณฑ์ให้ \`JOIN "EquipmentAsset" ea ON ea."id" = ... ."assetId" JOIN "Item" i ON i."id" = ea."itemId"\`)
 - วันที่แบบ Date-only เช่น \`"AcOperationLog"."date"\` และ \`"RoomBooking"."bookingDate"\` เก็บเป็น 00:00:00 UTC (แปลงเป็น YYYY-MM-DD ด้วย \`TO_CHAR("date", 'YYYY-MM-DD')\` หรือเทียบ \`"date" >= '2026-11-01'::date AND "date" < '2026-12-01'::date\`)
 - เวลาสร้างรายการ \`"createdAt"\` เก็บเป็น UTC ให้แปลงเป็นเวลาไทยด้วย \`("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')\`
 - สถานะสำคัญ:

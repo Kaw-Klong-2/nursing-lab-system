@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { processChatbotTurn } from '@/lib/chatbot-engine';
 import { requireActiveActor } from '@/lib/viewer-guard';
 import { buildDailyBriefing, getAiCopilotConfigForActor } from '@/lib/chatbot-briefing';
-import { getGeminiApiKey } from '@/lib/chatbot-gemini';
+import { getGeminiApiKey, getOpenAiFallbackConfig } from '@/lib/chatbot-gemini';
 
 export async function GET(req: Request) {
   try {
@@ -17,9 +17,11 @@ export async function GET(req: Request) {
     });
 
     const role = (userDetail?.role || actor.role || 'USER').toUpperCase();
+    const isExecutive = Boolean(userDetail?.isExecutive);
     const userName = userDetail?.name || actor.name || 'ผู้ใช้งาน';
+    const isStaff = role === 'ADMIN' || role === 'OFFICER';
 
-    const config = await getAiCopilotConfigForActor(role);
+    const config = await getAiCopilotConfigForActor(role, isExecutive);
     if (!config.canUseCopilot) {
       return NextResponse.json(
         { error: 'ผู้ดูแลระบบยังไม่เปิดใช้งานผู้ช่วย AI Copilot สำหรับบทบาทของท่าน', config },
@@ -28,15 +30,15 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const includeBriefing = searchParams.get('briefing') !== '0' && (role === 'ADMIN' || role === 'OFFICER');
+    const includeBriefing = searchParams.get('briefing') !== '0' && isStaff;
     const briefing = includeBriefing ? await buildDailyBriefing({ id: actor.id, role }) : null;
 
     let greeting = `สวัสดีครับคุณ **${userName}**! 👋\nผมคือ **KUNurse+ Lab AI Copilot** ผู้ช่วยอัจฉริยะประจำห้องปฏิบัติการพยาบาลครับ`;
     let quickReplies: Array<{ label: string; textToSend: string }> = [];
 
-    if (role === 'OFFICER' || role === 'ADMIN') {
+    if (isStaff) {
       greeting +=
-        '\n\nท่านสามารถสอบถามวิธีใช้งานระบบ ตรวจข้อมูลสดจากฐานข้อมูล หรือสั่งปฏิบัติการจริง (เช่น บันทึกแอร์หลายห้อง, อนุมัติคำขอ, ทวงคืนพัสดุ, จองห้อง, ส่งประกาศ, จัดการรายชื่อนิสิต, ปรับสต็อก) โดยจะมีการ์ด **Preview & ยืนยัน** ก่อนบันทึกทุกครั้งครับ';
+        '\n\nท่านสามารถสอบถามวิธีใช้งานระบบ วิเคราะห์ข้อมูลข้ามตารางแบบเจาะลึก หรือสั่งปฏิบัติการจริง (เช่น บันทึกแอร์หลายห้อง, อนุมัติคำขอ, ทวงคืนพัสดุ, จองห้อง, ส่งประกาศ, จัดการรายชื่อนิสิต, ปรับสต็อก) โดยจะมีการ์ด **Preview & ยืนยัน** ก่อนบันทึกทุกครั้งครับ';
       quickReplies = [
         { label: '📅 ตารางห้องวันนี้', textToSend: 'วันนี้มีห้องไหนถูกจองบ้าง' },
         { label: '📋 เช็กคำขอรออนุมัติ', textToSend: 'มีคำขอรออนุมัติไหม' },
@@ -44,9 +46,18 @@ export async function GET(req: Request) {
         { label: '❄️ สรุปแอร์เดือนนี้', textToSend: 'เดือนนี้เปิดแอร์ไปแล้วกี่ชั่วโมง' },
         { label: '📦 พัสดุใกล้หมดสต็อก', textToSend: 'มีพัสดุอะไรใกล้หมดสต็อกบ้าง' },
       ];
+    } else if (role === 'EXECUTIVE') {
+      greeting +=
+        '\n\nท่านสามารถสอบถามสรุปภาพรวม KPI การใช้ห้องปฏิบัติการ งบประมาณรายวิชา แนวโน้มการเบิก-ยืม ชม.แอร์ และความพึงพอใจระดับคณะได้ทันทีครับ';
+      quickReplies = [
+        { label: '🏆 Top 5 ห้องถูกจองสูงสุด', textToSend: 'สรุปห้องปฏิบัติการที่มีการจองใช้งานมากที่สุด 5 อันดับแรก' },
+        { label: '💰 งบประมาณรายวิชา', textToSend: 'สรุปงบประมาณคงเหลือและยอดเบิกของทุกรายวิชา' },
+        { label: '❄️ สรุปชั่วโมงแอร์เดือนนี้', textToSend: 'เดือนนี้เปิดแอร์ไปแล้วกี่ชั่วโมง แยกตามห้อง' },
+        { label: '⭐ ความพึงพอใจผู้ใช้', textToSend: 'สรุปคะแนนความพึงพอใจการใช้ระบบล่าสุด' },
+      ];
     } else if (role === 'APPROVER' || role === 'TEACHER') {
       greeting +=
-        '\n\nอาจารย์สามารถสอบถามวิธีใช้งานระบบ ตรวจคำขอของนิสิตในรายวิชาที่สอน เช็กตารางห้องแล็บ หรือดูงบประมาณคงเหลือได้เลยครับ';
+        '\n\nอาจารย์สามารถสอบถามวิธีใช้งานระบบ ตรวจคำขอและสถิติของนิสิตในรายวิชาที่สอน เช็กตารางห้องแล็บ หรือดูงบประมาณคงเหลือได้เลยครับ';
       quickReplies = [
         { label: '📋 คำขอที่รอฉันอนุมัติ', textToSend: 'มีคำขอรออนุมัติไหม' },
         { label: '📊 งบประมาณรายวิชา', textToSend: 'รายวิชาทั้งหมดเหลืองบเท่าไหร่' },
@@ -64,15 +75,29 @@ export async function GET(req: Request) {
       ];
     }
 
+    const hasGeminiKey = Boolean(getGeminiApiKey());
+    const hasOpenAiFallback = Boolean(getOpenAiFallbackConfig());
+    const activeProvider = hasGeminiKey
+      ? 'GEMINI'
+      : hasOpenAiFallback
+      ? 'OPENAI_COMPATIBLE'
+      : 'FALLBACK';
+
     return NextResponse.json({
       greeting,
       quickReplies,
       role,
       config,
       briefing,
-      aiStatus: {
-        hasGeminiKey: Boolean(getGeminiApiKey()),
-      },
+      aiStatus: isStaff
+        ? {
+            hasGeminiKey,
+            hasOpenAiFallback,
+            activeProvider,
+          }
+        : {
+            ready: true,
+          },
     });
   } catch (error: any) {
     console.error('Error in GET /api/chatbot:', error);
@@ -101,7 +126,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'ไม่พบข้อมูลผู้ใช้งาน' }, { status: 401 });
     }
 
-    const config = await getAiCopilotConfigForActor(currentUser.role);
+    const config = await getAiCopilotConfigForActor(currentUser.role, currentUser.isExecutive);
     if (!config.canUseCopilot) {
       return NextResponse.json(
         { error: 'ผู้ดูแลระบบยังไม่เปิดใช้งานผู้ช่วย AI Copilot สำหรับบทบาทของท่าน' },

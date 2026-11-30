@@ -20,6 +20,7 @@ import {
 import ChatMarkdown from '@/components/chatbot/ChatMarkdown';
 import DailyBriefingCard from '@/components/chatbot/DailyBriefingCard';
 import PendingActionCard from '@/components/chatbot/PendingActionCard';
+import QueryInspectorDrawer from '@/components/chatbot/QueryInspectorDrawer';
 import { streamChatbotTurn } from '@/lib/chatbot-stream-client';
 import {
   AiModelMode,
@@ -28,6 +29,7 @@ import {
   ConfirmationSummaryCard,
   DailyBriefingData,
   PendingAdminAction,
+  QueryTraceItem,
   QuickReplyOption,
   SuggestedLink,
 } from '@/types/chatbot';
@@ -40,6 +42,9 @@ interface ChatMessage {
   confirmationSummary?: ConfirmationSummaryCard;
   pendingAdminAction?: PendingAdminAction | null;
   toolsUsed?: string[];
+  queryTraces?: QueryTraceItem[];
+  fallbackReason?: string;
+  providerUsed?: 'GEMINI' | 'OPENAI_COMPATIBLE' | 'FALLBACK';
   suggestedLinks?: SuggestedLink[];
   modelUsed?: string;
   executionResult?: {
@@ -59,6 +64,7 @@ export default function LabCopilotWidget() {
   const [sessionState, setSessionState] = useState<ChatSessionState | null>(null);
   const [modelMode, setModelMode] = useState<AiModelMode>('fast');
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(true);
+  const [hasOpenAiFallback, setHasOpenAiFallback] = useState<boolean>(false);
   const [briefing, setBriefing] = useState<DailyBriefingData | null>(null);
   const [isRefreshingBriefing, setIsRefreshingBriefing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -149,6 +155,9 @@ export default function LabCopilotWidget() {
         if (typeof data.aiStatus?.hasGeminiKey === 'boolean') {
           setHasGeminiKey(data.aiStatus.hasGeminiKey);
         }
+        if (typeof data.aiStatus?.hasOpenAiFallback === 'boolean') {
+          setHasOpenAiFallback(data.aiStatus.hasOpenAiFallback);
+        }
         if (data.briefing) setBriefing(data.briefing);
         if (!refreshBriefingOnly) {
           if (data.config?.defaultModelMode) setModelMode(data.config.defaultModelMode);
@@ -211,6 +220,9 @@ export default function LabCopilotWidget() {
         confirmationSummary: data.confirmationSummary,
         pendingAdminAction: data.pendingAdminAction,
         toolsUsed: data.toolsUsed,
+        queryTraces: data.queryTraces,
+        fallbackReason: data.fallbackReason,
+        providerUsed: data.providerUsed,
         suggestedLinks: data.suggestedLinks,
         modelUsed: data.modelUsed,
         executionResult: data.executionResult,
@@ -340,10 +352,19 @@ export default function LabCopilotWidget() {
             </div>
           </div>
 
-          {/* แจ้งเตือนเฉพาะแอดมินเมื่อ Hosting ยังไม่ได้ตั้งค่า GEMINI_API_KEY */}
-          {currentUser.role === 'ADMIN' && !hasGeminiKey && (
-            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200">
-              ⚠️ โฮสติ้งยังไม่มี <code>GEMINI_API_KEY</code> — กำลังทำงานในโหมดฐานข้อมูลตรง (ถามข้อมูลระบบได้ แต่โหมดสั่งงานแอดมินต้องเพิ่มคีย์บน Vercel)
+          {/* แจ้งเตือนเฉพาะแอดมิน/เจ้าหน้าที่เมื่อยังไม่มี API Key ทั้ง Gemini และ OpenAI */}
+          {(currentUser.role === 'ADMIN' || currentUser.role === 'OFFICER') && !hasGeminiKey && !hasOpenAiFallback && (
+            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+              <span>
+                ⚠️ โฮสติ้งยังไม่มี <code>GEMINI_API_KEY</code> — กำลังทำงานในโหมดฐานข้อมูลตรง
+              </span>
+              <Link
+                href="/admin/chatbot"
+                onClick={() => setIsOpen(false)}
+                className="underline font-bold shrink-0"
+              >
+                เช็กสถานะ
+              </Link>
             </div>
           )}
 
@@ -390,6 +411,19 @@ export default function LabCopilotWidget() {
                           {CHATBOT_TOOL_LABELS[t] || t}
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {msg.sender === 'bot' && (currentUser.role === 'ADMIN' || currentUser.role === 'OFFICER') && (
+                    <QueryInspectorDrawer traces={msg.queryTraces} />
+                  )}
+
+                  {msg.sender === 'bot' && msg.fallbackReason && (currentUser.role === 'ADMIN' || currentUser.role === 'OFFICER') && (
+                    <div className="mt-2 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10px] text-amber-800 dark:text-amber-200">
+                      ⚠️ ตกมาโหมดสำรอง: {msg.fallbackReason}{' '}
+                      <Link href="/admin/chatbot" onClick={() => setIsOpen(false)} className="underline font-bold">
+                        ดู Diagnostics
+                      </Link>
                     </div>
                   )}
 

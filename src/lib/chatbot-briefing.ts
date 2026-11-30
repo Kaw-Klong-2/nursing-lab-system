@@ -17,7 +17,10 @@ const DEFAULT_AI_CONFIG = {
 /**
  * ตรวจสอบสิทธิ์ใช้งาน AI Copilot จากตาราง AiCopilotConfig ตามบทบาทผู้ใช้
  */
-export async function getAiCopilotConfigForActor(role: string): Promise<AiCopilotConfigData> {
+export async function getAiCopilotConfigForActor(
+  role: string,
+  isExecutive?: boolean
+): Promise<AiCopilotConfigData> {
   const normalizedRole = (role || 'USER').toUpperCase();
 
   let config = await prisma.aiCopilotConfig.findUnique({
@@ -33,10 +36,10 @@ export async function getAiCopilotConfigForActor(role: string): Promise<AiCopilo
   let canUseCopilot = false;
   if (normalizedRole === 'ADMIN' || normalizedRole === 'OFFICER') {
     canUseCopilot = true;
-  } else if (normalizedRole === 'TEACHER' || normalizedRole === 'APPROVER') {
-    canUseCopilot = config.enableForTeachers;
   } else if (normalizedRole === 'EXECUTIVE') {
     canUseCopilot = config.enableForExecutives;
+  } else if (normalizedRole === 'TEACHER' || normalizedRole === 'APPROVER') {
+    canUseCopilot = config.enableForTeachers || Boolean(isExecutive && config.enableForExecutives);
   } else if (normalizedRole === 'USER') {
     canUseCopilot = config.enableForStudents;
   } else {

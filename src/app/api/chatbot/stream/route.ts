@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     });
   }
 
-  const config = await getAiCopilotConfigForActor(currentUser.role);
+  const config = await getAiCopilotConfigForActor(currentUser.role, currentUser.isExecutive);
   if (!config.canUseCopilot) {
     return new Response(
       JSON.stringify({ error: 'ผู้ดูแลระบบยังไม่เปิดใช้งานผู้ช่วย AI Copilot สำหรับบทบาทของท่าน' }),

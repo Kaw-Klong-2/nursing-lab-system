@@ -6,6 +6,7 @@
 import { prisma } from './prisma';
 import { getBangkokParts } from './date-time-utils';
 import { searchSystemGuides } from './chatbot-knowledge';
+import { executeSafeRbacAnalyticsSql } from './chatbot-sql-engine';
 import { SuggestedLink } from '@/types/chatbot';
 
 export interface ToolActor {
@@ -13,6 +14,7 @@ export interface ToolActor {
   name: string;
   role: string;
   email?: string;
+  isExecutive?: boolean;
 }
 
 export const TOOL_DISPLAY_LABELS: Record<string, string> = {
@@ -26,6 +28,7 @@ export const TOOL_DISPLAY_LABELS: Record<string, string> = {
   get_maintenance_and_issues: '🔧 งานซ่อมบำรุงและแจ้งชำรุด',
   get_practice_kits: '🩺 ชุดฝึกปฏิบัติการ (Kits)',
   search_system_guide: '📖 คู่มือการใช้งานระบบ',
+  run_rbac_analytics_query: '📊 วิเคราะห์ฐานข้อมูลเชิงลึก (RBAC SQL)',
 };
 
 export const CHATBOT_TOOL_DECLARATIONS = [
@@ -204,6 +207,25 @@ export const CHATBOT_TOOL_DECLARATIONS = [
         },
       },
       required: ['topic'],
+    },
+  },
+  {
+    name: 'run_rbac_analytics_query',
+    description:
+      'เครื่องมือรันคำสั่ง SQL แบบ Read-Only (SELECT หรือ WITH ... SELECT) ภายใต้ RBAC Sandbox สำหรับคำถามเชิงวิเคราะห์ข้ามหลายตาราง การจัดอันดับ Top-N แนวโน้มรายเดือน/รายเทอม เปรียบเทียบข้อมูล สรุปยอด COUNT/SUM/AVG หรือประวัติย้อนหลังที่เครื่องมือมาตรฐานตอบไม่ได้ (ใช้ชื่อตารางและคอลัมน์แบบ PascalCase/camelCase ใน "..." ห้ามใส่ public. และห้ามใส่ ; ปิดท้าย)',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        intentSummary: {
+          type: 'STRING',
+          description: 'คำอธิบายสั้นๆ ว่าคำสั่ง SQL นี้กำลังวิเคราะห์หรือดึงข้อมูลอะไร (ภาษาไทย)',
+        },
+        sql: {
+          type: 'STRING',
+          description: 'คำสั่ง PostgreSQL SELECT หรือ WITH ... SELECT แบบอ่านอย่างเดียวเท่านั้น (ไม่ใส่ ; ปิดท้าย)',
+        },
+      },
+      required: ['intentSummary', 'sql'],
     },
   },
 ];
@@ -781,7 +803,7 @@ export async function executeChatbotTool(
     }
 
     case 'get_ac_operation_logs': {
-      if (!isStaffOrAdmin(role) && role !== 'EXECUTIVE') {
+      if (!isStaffOrAdmin(role) && role !== 'EXECUTIVE' && !actor.isExecutive) {
         return denyPermission('เจ้าหน้าที่ห้องปฏิบัติการ ผู้ดูแลระบบ และผู้บริหาร');
       }
 
@@ -847,7 +869,7 @@ export async function executeChatbotTool(
           temperature: l.temperature,
           purpose: l.purpose,
           note: l.note,
-          recordedName: l.recordedName,
+          ...(role !== 'EXECUTIVE' ? { recordedName: l.recordedName } : {}),
         })),
       };
     }
@@ -973,6 +995,29 @@ export async function executeChatbotTool(
       return { guides };
     }
 
+    case 'run_rbac_analytics_query': {
+      const sql = typeof args.sql === 'string' ? args.sql : '';
+      const intentSummary = typeof args.intentSummary === 'string' ? args.intentSummary : 'วิเคราะห์ข้อมูล';
+      const result = await executeSafeRbacAnalyticsSql(sql, intentSummary, {
+        id: actor.id,
+        name: actor.name,
+        role,
+        isExecutive: actor.isExecutive,
+      });
+      if (result.denied) {
+        return {
+          authorized: false,
+          rbacTier: result.rbacTier,
+          intentSummary: result.intentSummary,
+          executedSql: result.executedSql,
+          durationMs: result.durationMs,
+          error: result.error,
+          hint: result.hint,
+        };
+      }
+      return result;
+    }
+
     default:
       return { error: `ไม่พบเครื่องมือชื่อ ${toolName}` };
   }
@@ -1013,6 +1058,10 @@ export function deriveSuggestedLinks(toolsUsed: string[], role: string): Suggest
       addLink(isStaff ? 'จัดการซ่อมบำรุง' : 'แจ้งอุปกรณ์ชำรุด', isStaff ? '/maintenance' : '/maintenance/report');
     } else if (t === 'get_practice_kits') {
       addLink('ชุดฝึกปฏิบัติการ (Kits)', '/kits');
+    } else if (t === 'run_rbac_analytics_query') {
+      if (isStaff) addLink('รายงานและสถิติระบบ', '/reports');
+      else if (r === 'EXECUTIVE') addLink('แดชบอร์ดผู้บริหาร', '/executive');
+      else if (isTeacher) addLink('รายวิชาและผู้เรียน', '/courses');
     }
   }
 

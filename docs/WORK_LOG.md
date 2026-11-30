@@ -17,6 +17,16 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-11-30] อัปเกรด AI Copilot สู่ Hybrid RBAC Read-Only Analytics & Natural Proactive Colleague (`v2.12.0`)
+- **หมวดหมู่**: AI Copilot, RBAC Read-Only SQL Analytics Engine, Query Inspector & Live Diagnostics (`v2.12.0`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.11.0` -> `v2.12.0`)**: รัน `node scripts/version-bump.mjs minor` ซิงก์ `package.json` และ `src/lib/version.ts` เป็น `v2.12.0`
+  - **สร้าง 4-Tier RBAC Read-Only SQL Analytics Engine (`src/lib/chatbot-sql-engine.ts`, `src/lib/chatbot-tools.ts`)**: เพิ่มเครื่องมือ `run_rbac_analytics_query` สำหรับตอบคำถามเชิงวิเคราะห์ข้ามหลายตาราง จัดอันดับ Top-N แนวโน้ม และเปรียบเทียบข้อมูล โดยใช้ SQL Tokenizer + AST guard (ห้ามแก้ไขข้อมูล ห้าม comment/semicolon/schema qualifier `public.`/ชื่อ CTE ชนตารางจริง และบล็อกฟิลด์ลับ เช่น `password`, `resetToken`, `emailOtp`) ครอบตารางด้วย Trusted Security CTE 4 ระดับ (`STAFF`, `EXECUTIVE` Zero-PII, `TEACHER` กรองตามรายวิชา/อาจารย์, `STUDENT` กรองเฉพาะของนิสิตเองและซ่อนงบ/ต้นทุน/ข้อมูลคนอื่น) และรันใน `SET LOCAL TRANSACTION READ ONLY` + `statement_timeout = '5000'` + `LIMIT 100`
+  - **สมอง AI ที่เป็นธรรมชาติขึ้น + Self-Repair SQL + Multi-Provider + Multi-Turn (`src/lib/chatbot-gemini.ts`, `src/lib/chatbot-engine.ts`, `src/types/chatbot.ts`)**: ปรับบุคลิกเป็นเพื่อนร่วมงานผู้เชี่ยวชาญที่ปรับโทนตามบทบาท (ใช้คำว่า **"นิสิต"** 100%), สร้างปุ่มคำถามต่อยอดอัตโนมัติ (`<!--FOLLOWUPS:...-->`), ขยายความจำใน Session เป็น 20 ข้อความพร้อมสรุปข้อมูลรอบก่อน, เพิ่ม OpenAI-Compatible Fallback (`OPENAI_API_KEY`) และระบบ Self-Repair SQL อัตโนมัติสูงสุด 6 รอบ
+  - **Admin Query Inspector & Live Diagnostics (`src/app/api/chatbot/diagnostics/route.ts`, `src/components/chatbot/QueryInspectorDrawer.tsx`, `LabCopilotWidget.tsx`, `src/app/admin/chatbot/page.tsx`)**: เพิ่มแผงกางดู SQL/แหล่งข้อมูลเฉพาะแอดมินและเจ้าหน้าที่ พร้อมการ์ดแสดงสถานะผู้ให้บริการ AI ปุ่มทดสอบการเชื่อมต่อสด (`POST /api/chatbot/diagnostics`) และเหตุผล `fallbackReason` หากระบบตกมาโหมดสำรอง
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/types/chatbot.ts`, `src/lib/chatbot-sql-engine.ts`, `src/lib/chatbot-tools.ts`, `src/lib/chatbot-briefing.ts`, `src/lib/chatbot-gemini.ts`, `src/lib/chatbot-engine.ts`, `src/app/api/chatbot/route.ts`, `src/app/api/chatbot/stream/route.ts`, `src/app/api/chatbot/diagnostics/route.ts`, `src/components/chatbot/QueryInspectorDrawer.tsx`, `src/components/chatbot/LabCopilotWidget.tsx`, `src/app/admin/chatbot/page.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, ทดสอบ RBAC Security & Multi-Turn E2E 10 กรณี, `npm run librarian:audit` และ `npm run graphify:update`)
+
 ### [2026-11-28] ยกระดับ AI Copilot สู่ Dual-Mode Command Center (`v2.11.0`)
 - **หมวดหมู่**: AI Copilot, Admin Write Actions, Streaming SSE, Daily Briefing & Feature Flag (`v2.11.0`)
 - **สิ่งที่ดำเนินการ**:

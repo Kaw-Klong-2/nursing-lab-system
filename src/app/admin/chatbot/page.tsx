@@ -16,11 +16,15 @@ import {
   Zap,
   Brain,
   SlidersHorizontal,
+  Activity,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ChatMarkdown from '@/components/chatbot/ChatMarkdown';
 import DailyBriefingCard from '@/components/chatbot/DailyBriefingCard';
 import PendingActionCard from '@/components/chatbot/PendingActionCard';
+import QueryInspectorDrawer from '@/components/chatbot/QueryInspectorDrawer';
 import { streamChatbotTurn } from '@/lib/chatbot-stream-client';
 import {
   AiCopilotConfigData,
@@ -30,6 +34,7 @@ import {
   ConfirmationSummaryCard,
   DailyBriefingData,
   PendingAdminAction,
+  QueryTraceItem,
   QuickReplyOption,
   SuggestedLink,
 } from '@/types/chatbot';
@@ -42,12 +47,44 @@ interface ChatMessage {
   confirmationSummary?: ConfirmationSummaryCard;
   pendingAdminAction?: PendingAdminAction | null;
   toolsUsed?: string[];
+  queryTraces?: QueryTraceItem[];
+  fallbackReason?: string;
+  providerUsed?: 'GEMINI' | 'OPENAI_COMPATIBLE' | 'FALLBACK';
   suggestedLinks?: SuggestedLink[];
   modelUsed?: string;
   executionResult?: {
     success: boolean;
     referenceCode?: string;
     viewUrl?: string;
+  };
+}
+
+interface DiagnosticsReportState {
+  checkedAt: string;
+  hasGeminiKey: boolean;
+  hasOpenAiFallback: boolean;
+  gemini: {
+    configured: boolean;
+    ok: boolean;
+    model: string;
+    latencyMs?: number;
+    status?: number;
+    errorDetail?: string;
+  };
+  openAiFallback: {
+    configured: boolean;
+    ok: boolean;
+    model?: string;
+    baseUrl?: string;
+    latencyMs?: number;
+    status?: number;
+    errorDetail?: string;
+  };
+  sqlSandbox: {
+    ok: boolean;
+    latencyMs: number;
+    roomsCount?: number;
+    errorDetail?: string;
   };
 }
 
@@ -64,6 +101,10 @@ export default function AdminChatbotCommandCenterPage() {
 
   const [config, setConfig] = useState<AiCopilotConfigData | null>(null);
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(true);
+  const [hasOpenAiFallback, setHasOpenAiFallback] = useState<boolean>(false);
+  const [activeProvider, setActiveProvider] = useState<'GEMINI' | 'OPENAI_COMPATIBLE' | 'FALLBACK'>('GEMINI');
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsReportState | null>(null);
+  const [isRunningDiagnostics, setIsRunningDiagnostics] = useState(false);
   const [showConfigPanel, setShowConfigPanel] = useState(false);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [configSavedNotice, setConfigSavedNotice] = useState('');
@@ -101,6 +142,12 @@ export default function AdminChatbotCommandCenterPage() {
         if (typeof data.aiStatus?.hasGeminiKey === 'boolean') {
           setHasGeminiKey(data.aiStatus.hasGeminiKey);
         }
+        if (typeof data.aiStatus?.hasOpenAiFallback === 'boolean') {
+          setHasOpenAiFallback(data.aiStatus.hasOpenAiFallback);
+        }
+        if (data.aiStatus?.activeProvider) {
+          setActiveProvider(data.aiStatus.activeProvider);
+        }
         if (data.config) {
           setConfig(data.config);
           if (!refreshBriefingOnly && data.config.defaultModelMode) {
@@ -123,6 +170,21 @@ export default function AdminChatbotCommandCenterPage() {
       console.error('Failed to load chatbot command center:', err);
     } finally {
       setIsRefreshingBriefing(false);
+    }
+  };
+
+  const handleRunDiagnostics = async () => {
+    setIsRunningDiagnostics(true);
+    try {
+      const res = await fetch('/api/chatbot/diagnostics', { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.report) setDiagnostics(data.report);
+      }
+    } catch (err) {
+      console.error('Failed to run diagnostics:', err);
+    } finally {
+      setIsRunningDiagnostics(false);
     }
   };
 
@@ -188,6 +250,9 @@ export default function AdminChatbotCommandCenterPage() {
         confirmationSummary: data.confirmationSummary,
         pendingAdminAction: data.pendingAdminAction,
         toolsUsed: data.toolsUsed,
+        queryTraces: data.queryTraces,
+        fallbackReason: data.fallbackReason,
+        providerUsed: data.providerUsed,
         suggestedLinks: data.suggestedLinks,
         modelUsed: data.modelUsed,
         executionResult: data.executionResult,
@@ -277,14 +342,105 @@ export default function AdminChatbotCommandCenterPage() {
         </div>
       </div>
 
-      {/* 1.5 Warning if GEMINI_API_KEY is not configured in environment */}
-      {!hasGeminiKey && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <strong>⚠️ ยังไม่ได้ตั้งค่า <code>GEMINI_API_KEY</code> บนสภาพแวดล้อมนี้:</strong> ขณะนี้ระบบกำลังใช้โหมดค้นหาฐานข้อมูลตรงอัตโนมัติ (Live-DB Fallback) สำหรับคำถามข้อมูลในระบบ หากต้องการเปิดความสามารถ AI วิเคราะห์และสั่งงานแอดมินเต็มรูปแบบ กรุณาตั้งค่า <code>GEMINI_API_KEY</code> ใน Environment Variables ของระบบ Hosting
+      {/* 1.5 AI Provider Status & Live Diagnostics Card */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-teal-600" />
+              สถานะสมอง AI:
+            </span>
+            {activeProvider === 'GEMINI' ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Gemini Primary พร้อมใช้งาน {hasOpenAiFallback ? '(+ OpenAI Fallback)' : ''}
+              </span>
+            ) : activeProvider === 'OPENAI_COMPATIBLE' ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 font-bold text-[11px]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                OpenAI-Compatible Fallback พร้อมใช้งาน
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold text-[11px]">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Fallback Only — ยังไม่มี API Key บนสภาพแวดล้อมนี้
+              </span>
+            )}
           </div>
+
+          <button
+            type="button"
+            onClick={handleRunDiagnostics}
+            disabled={isRunningDiagnostics}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800 transition cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <Activity className={`w-3.5 h-3.5 ${isRunningDiagnostics ? 'animate-spin' : ''}`} />
+            <span>{isRunningDiagnostics ? 'กำลังทดสอบ...' : 'ทดสอบการเชื่อมต่อ AI'}</span>
+          </button>
         </div>
-      )}
+
+        {!hasGeminiKey && !hasOpenAiFallback && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs">
+            <strong>⚠️ ยังไม่ได้ตั้งค่า API Key บน Hosting:</strong> กรุณาเพิ่มตัวแปร <code>GEMINI_API_KEY</code> (หรือ <code>OPENAI_API_KEY</code>) ใน Vercel &rarr; Project Settings &rarr; Environment Variables แล้ว Redeploy เพื่อเปิดโหมดวิเคราะห์และสั่งงานแอดมินอัจฉริยะเต็มรูปแบบ
+          </div>
+        )}
+
+        {diagnostics && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-0.5">
+              <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
+                <span>Gemini ({diagnostics.gemini.model})</span>
+                <span className={diagnostics.gemini.ok ? 'text-emerald-600' : 'text-rose-600'}>
+                  {diagnostics.gemini.ok ? 'OK' : 'FAIL'}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {diagnostics.gemini.ok
+                  ? `Latency ${diagnostics.gemini.latencyMs} ms • HTTP ${diagnostics.gemini.status}`
+                  : diagnostics.gemini.errorDetail}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-0.5">
+              <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
+                <span>OpenAI Fallback</span>
+                <span
+                  className={
+                    !diagnostics.openAiFallback.configured
+                      ? 'text-slate-400'
+                      : diagnostics.openAiFallback.ok
+                      ? 'text-emerald-600'
+                      : 'text-rose-600'
+                  }
+                >
+                  {!diagnostics.openAiFallback.configured ? 'ไม่ได้ตั้งค่า' : diagnostics.openAiFallback.ok ? 'OK' : 'FAIL'}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {!diagnostics.openAiFallback.configured
+                  ? 'รองรับ OPENAI_API_KEY / OPENAI_BASE_URL เสริมได้'
+                  : diagnostics.openAiFallback.ok
+                  ? `${diagnostics.openAiFallback.model} • ${diagnostics.openAiFallback.latencyMs} ms`
+                  : diagnostics.openAiFallback.errorDetail}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-0.5">
+              <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
+                <span>RBAC SQL Sandbox</span>
+                <span className={diagnostics.sqlSandbox.ok ? 'text-emerald-600' : 'text-rose-600'}>
+                  {diagnostics.sqlSandbox.ok ? 'OK' : 'FAIL'}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {diagnostics.sqlSandbox.ok
+                  ? `Read-Only Tx • ${diagnostics.sqlSandbox.latencyMs} ms (ห้อง ${diagnostics.sqlSandbox.roomsCount ?? '-'} ห้อง)`
+                  : diagnostics.sqlSandbox.errorDetail}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* 1.6 AI Feature Flag Panel (Admin Only) */}
       {isAdmin && showConfigPanel && config && (
@@ -377,7 +533,7 @@ export default function AdminChatbotCommandCenterPage() {
               </span>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Streaming Live • 10 Read Tools + 10 Admin Action Tools</span>
+                <span>Streaming Live • Hybrid RBAC Analytics SQL + 10 Read Tools + 10 Admin Action Tools</span>
               </span>
             </div>
           </div>
@@ -445,6 +601,14 @@ export default function AdminChatbotCommandCenterPage() {
                         {CHATBOT_TOOL_LABELS[t] || t}
                       </span>
                     ))}
+                  </div>
+                )}
+
+                {msg.sender === 'bot' && <QueryInspectorDrawer traces={msg.queryTraces} />}
+
+                {msg.sender === 'bot' && msg.fallbackReason && (
+                  <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10px] text-amber-800 dark:text-amber-200">
+                    ⚠️ ตกมาโหมดสำรอง (Fallback): {msg.fallbackReason}
                   </div>
                 )}
 

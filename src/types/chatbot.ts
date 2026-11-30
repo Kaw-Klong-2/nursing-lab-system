@@ -113,6 +113,19 @@ export interface PendingApprovalItemRef {
 export interface ChatHistoryItem {
   role: 'user' | 'model';
   text: string;
+  toolsSummary?: string;
+}
+
+export interface QueryTraceItem {
+  tool: string;
+  label: string;
+  intentSummary?: string;
+  sql?: string;
+  rowCount?: number;
+  durationMs?: number;
+  rbacTier?: string;
+  status: 'ok' | 'repaired' | 'error' | 'denied';
+  error?: string;
 }
 
 export interface SuggestedLink {
@@ -190,6 +203,7 @@ export const CHATBOT_TOOL_LABELS: Record<string, string> = {
   get_maintenance_and_issues: '🔧 งานซ่อมบำรุงและแจ้งชำรุด',
   get_practice_kits: '🩺 ชุดฝึกปฏิบัติการ (Kits)',
   search_system_guide: '📖 คู่มือการใช้งานระบบ',
+  run_rbac_analytics_query: '📊 วิเคราะห์ฐานข้อมูลเชิงลึก (RBAC SQL)',
   propose_batch_ac_logs: '❄️ เตรียมบันทึกแอร์แบบกลุ่ม',
   propose_manage_holiday: '🗓️ เตรียมจัดการวันหยุดพิเศษ',
   propose_review_approvals: '✅ เตรียมอนุมัติ/ปฏิเสธคำขอ',
@@ -205,6 +219,8 @@ export const CHATBOT_TOOL_LABELS: Record<string, string> = {
 export type ChatbotResponseSource =
   | 'GEMINI_TOOLS'
   | 'GEMINI_LLM'
+  | 'OPENAI_TOOLS'
+  | 'OPENAI_LLM'
   | 'LOCAL_KNOWLEDGE_BASE'
   | 'DATETIME_ENGINE'
   | 'ACTION_ENGINE';
@@ -253,6 +269,9 @@ export interface ChatbotTurnResponse {
   suggestedLinks?: SuggestedLink[];
   source?: ChatbotResponseSource;
   modelUsed?: string;
+  queryTraces?: QueryTraceItem[];
+  fallbackReason?: string;
+  providerUsed?: 'GEMINI' | 'OPENAI_COMPATIBLE' | 'FALLBACK';
   executionResult?: {
     success: boolean;
     referenceCode?: string;

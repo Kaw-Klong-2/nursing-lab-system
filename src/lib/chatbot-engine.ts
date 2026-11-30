@@ -75,19 +75,20 @@ export function checkIntentPermission(intent: ChatIntent, userRole: string): { a
 }
 
 /**
- * บันทึกประวัติบทสนทนาลงใน Session State (เก็บล่าสุด 12 ข้อความ)
+ * บันทึกประวัติบทสนทนาลงใน Session State (เก็บล่าสุด 20 ข้อความ / 10 รอบ)
  */
 function appendHistory(
   state: ChatSessionState,
   userText: string,
-  botText: string
+  botText: string,
+  toolsSummary?: string
 ): ChatSessionState {
   const prev = Array.isArray(state.conversationHistory) ? state.conversationHistory : [];
   const next = [
     ...prev,
     { role: 'user' as const, text: userText },
-    { role: 'model' as const, text: botText },
-  ].slice(-12);
+    { role: 'model' as const, text: botText, ...(toolsSummary ? { toolsSummary } : {}) },
+  ].slice(-20);
   return {
     ...state,
     conversationHistory: next,
@@ -266,10 +267,19 @@ export async function processChatbotTurn(
     return fastResp;
   }
 
-  // 2.5 ตรวจจับคำถามทั่วไป / คำถามการใช้งานระบบ / คำถามข้อมูลสด / คำสั่งแอดมินผ่าน Gemini Tool-Calling
+  // 2.5 ตรวจจับคำถามทั่วไป / คำถามการใช้งานระบบ / คำถามข้อมูลสด / คำสั่งแอดมินผ่าน Hybrid AI Tool-Calling
   if (isGeneralOrKnowledgeQuery(text, state, userRole)) {
     const resp = await handleKnowledgeAndGeneralInquiry(text, state, currentUser, options);
-    resp.sessionState = appendHistory(resp.sessionState, text, resp.replyText);
+    const toolsSummary = resp.queryTraces?.length
+      ? resp.queryTraces
+          .slice(0, 4)
+          .map((t) => (t.intentSummary ? `${t.tool}(${t.intentSummary})` : t.tool))
+          .join(', ')
+          .slice(0, 260)
+      : resp.toolsUsed?.length
+      ? resp.toolsUsed.join(', ')
+      : undefined;
+    resp.sessionState = appendHistory(resp.sessionState, text, resp.replyText, toolsSummary);
     return resp;
   }
 
@@ -1497,6 +1507,24 @@ function handleFaqRules(text: string): ChatbotTurnResponse {
   };
 }
 
+function isLlmSource(source: string): boolean {
+  return (
+    source === 'GEMINI_TOOLS' ||
+    source === 'GEMINI_LLM' ||
+    source === 'OPENAI_TOOLS' ||
+    source === 'OPENAI_LLM'
+  );
+}
+
+function formatFallbackReason(reason?: string): string | undefined {
+  if (!reason) return undefined;
+  if (reason.includes('NO_API_KEY')) return 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY (หรือ OPENAI_API_KEY) ในสภาพแวดล้อมนี้';
+  if (reason.includes('429')) return 'โควตา API เต็มชั่วคราว (HTTP 429)';
+  if (reason.includes('401') || reason.includes('403')) return `API Key ไม่ถูกต้องหรือถูกปฏิเสธสิทธิ์ (${reason})`;
+  if (reason.includes('TIMEOUT')) return 'การเชื่อมต่อ AI ใช้เวลานานเกินกำหนด (Timeout)';
+  return reason;
+}
+
 async function handleKnowledgeAndGeneralInquiry(
   text: string,
   state: ChatSessionState,
@@ -1504,11 +1532,12 @@ async function handleKnowledgeAndGeneralInquiry(
   options?: ProcessChatbotOptions
 ): Promise<ChatbotTurnResponse> {
   const userRole = (currentUser?.role || 'USER').toUpperCase();
+  const isStaff = userRole === 'ADMIN' || userRole === 'OFFICER';
 
   // 1. รวบรวมข้อมูลสรุปตามสิทธิ์ (RBAC Scoped System Context)
   const systemContext = await assembleUserScopedContext(currentUser, text);
 
-  // 2. ส่งให้ Gemini AI + Native Function Calling คิดวิเคราะห์และดึงข้อมูลสดจากฐานข้อมูล
+  // 2. ส่งให้ Gemini AI / OpenAI Fallback + Hybrid Function Calling คิดวิเคราะห์และดึงข้อมูลสดจากฐานข้อมูล
   const geminiResponse = await askGeminiLabBrain(
     text,
     currentUser,
@@ -1522,11 +1551,15 @@ async function handleKnowledgeAndGeneralInquiry(
   );
 
   if (geminiResponse.success && geminiResponse.replyText) {
-    // หาก Gemini ภายนอกไม่ได้ตอบเอง (เป็นแค่ static KB fallback) ให้ลองดึงข้อมูลสดจากฐานข้อมูลจริงก่อน
-    if (geminiResponse.source !== 'GEMINI_TOOLS' && geminiResponse.source !== 'GEMINI_LLM') {
+    // หาก LLM ภายนอกไม่ได้ตอบเอง (เป็นแค่ static KB fallback) ให้ลองดึงข้อมูลสดจากฐานข้อมูลจริงก่อน
+    if (!isLlmSource(geminiResponse.source)) {
       const liveFallback = await runLiveDbFallback(text, state, currentUser);
       if (liveFallback) {
-        return liveFallback;
+        return {
+          ...liveFallback,
+          providerUsed: 'FALLBACK',
+          ...(isStaff ? { fallbackReason: formatFallbackReason(geminiResponse.fallbackReason) } : {}),
+        };
       }
     }
 
@@ -1549,17 +1582,31 @@ async function handleKnowledgeAndGeneralInquiry(
       suggestedLinks: geminiResponse.suggestedLinks,
       source: geminiResponse.source,
       modelUsed: geminiResponse.modelUsed,
+      providerUsed: geminiResponse.providerUsed,
+      ...(isStaff && geminiResponse.queryTraces ? { queryTraces: geminiResponse.queryTraces } : {}),
+      ...(isStaff && geminiResponse.fallbackReason
+        ? { fallbackReason: formatFallbackReason(geminiResponse.fallbackReason) }
+        : {}),
     };
   }
 
   // 3. Fallback อัจฉริยะดึงข้อมูลสดจากฐานข้อมูลตรง (รองรับกรณีไม่มี GEMINI_API_KEY หรือ API ขัดข้อง)
   const liveFallback = await runLiveDbFallback(text, state, currentUser);
   if (liveFallback) {
-    return liveFallback;
+    return {
+      ...liveFallback,
+      providerUsed: 'FALLBACK',
+      ...(isStaff ? { fallbackReason: formatFallbackReason(geminiResponse.fallbackReason) } : {}),
+    };
   }
 
   // 4. Fallback คลังความรู้และวันเวลา
-  return handleGeneralInquiry(text, userRole);
+  const generalResp = handleGeneralInquiry(text, userRole);
+  return {
+    ...generalResp,
+    providerUsed: 'FALLBACK',
+    ...(isStaff ? { fallbackReason: formatFallbackReason(geminiResponse.fallbackReason) } : {}),
+  };
 }
 
 /**
@@ -1577,6 +1624,7 @@ async function runLiveDbFallback(
     name: currentUser?.name || 'ผู้ใช้งาน',
     role,
     email: currentUser?.email,
+    isExecutive: Boolean(currentUser?.isExecutive),
   };
 
   try {

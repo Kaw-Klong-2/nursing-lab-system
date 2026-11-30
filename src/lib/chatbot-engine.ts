@@ -1594,20 +1594,33 @@ async function runLiveDbFallback(
     ) {
       const lowStockOnly = lower.includes('ใกล้หมด');
       const expiringSoonDays = lower.includes('หมดอายุ') ? 30 : undefined;
-      const cleanedQuery = text
-        .replace(/(?:เหลือเท่าไหร่|เหลือเท่าไร|เท่าไหร่|เท่าไร|เหลือ|มีของไหม|มีไหม|อยู่ตู้ไหน|อยู่ไหน|คงเหลือ|สต็อก|เช็ก|ตรวจสอบ|ขอ|ดู|บ้าง|ไหม|อะไร|ในคลัง|ในระบบ|ใกล้หมด|หมดอายุ|ทั้งหมด|ช่วย|หน่อย|พัสดุ|เวชภัณฑ์|ครุภัณฑ์|ใน|30|วัน|ครับ|ค่ะ)/gi, ' ')
+      const rawCleaned = text
+        .replace(/(?:เหลือเท่าไหร่|เหลือเท่าไร|เท่าไหร่|เท่าไร|เหลือ|มีของไหม|มีไหม|อยู่ตู้ไหน|อยู่ไหน|คงเหลือ|สต็อก|เช็ก|ตรวจสอบ|ตรวจ|ขอ|ดู|บ้าง|ไหม|มั้ย|หรือเปล่า|อะไร|ไหน|ล็อตไหน|ล็อต|ตัวไหน|อันไหน|ชิ้นไหน|รายการ|ในคลัง|ในระบบ|ใกล้หมดอายุ|หมดอายุ|ใกล้หมด|ทั้งหมด|ช่วย|หน่อย|พัสดุ|เวชภัณฑ์|ครุภัณฑ์|อุปกรณ์|กำลังจะ|ภายใน|ตอนนี้|กี่|วัน|มี|ของ|ที่|จะ|ใน|30|60|ครับ|ค่ะ|นะ)/gi, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+      const cleanedQuery = rawCleaned.length >= 2 ? rawCleaned : '';
 
-      const res = await executeChatbotTool(
+      let res = await executeChatbotTool(
         'search_inventory_stock',
         { query: cleanedQuery || undefined, lowStockOnly, expiringSoonDays },
         actor
       );
+      if ((res?.items || []).length === 0 && cleanedQuery && (lowStockOnly || expiringSoonDays)) {
+        res = await executeChatbotTool(
+          'search_inventory_stock',
+          { lowStockOnly, expiringSoonDays },
+          actor
+        );
+      }
+
       const items: any[] = res?.items || [];
       if (items.length === 0) {
         return {
-          replyText: cleanedQuery
+          replyText: expiringSoonDays
+            ? `✅ ไม่พบเวชภัณฑ์ที่มีสถานะใช้งาน (ACTIVE) ที่ใกล้หมดอายุภายใน ${expiringSoonDays} วันครับ`
+            : lowStockOnly
+            ? '✅ ไม่พบพัสดุที่สต็อกต่ำกว่าเกณฑ์แจ้งเตือนครับ'
+            : cleanedQuery
             ? `ไม่พบรายการพัสดุที่ตรงกับ **"${cleanedQuery}"** ในคลังครับ ลองค้นหาด้วยคำสั้นลงหรือตรวจดูในเมนู [คลังพัสดุ](/inventory)`
             : 'ไม่พบรายการที่ตรงตามเงื่อนไขในขณะนี้ครับ',
           sessionState: state,
@@ -1618,7 +1631,8 @@ async function runLiveDbFallback(
         };
       }
 
-      const rows = items.slice(0, 12).map((it) => {
+      const displayItems = items.slice(0, 12);
+      const rows = displayItems.map((it) => {
         if (it.type === 'EQUIPMENT') {
           return `| \`${it.code}\` | ${it.name} | ว่าง **${it.availableCount}** / ${it.totalAssets} ${it.unit} | ${it.storage} |`;
         }
@@ -1626,12 +1640,19 @@ async function runLiveDbFallback(
           it.openPackRemainder > 0
             ? `**${it.totalRemaining}** ${it.unit} (+เศษ ${it.openPackRemainder})`
             : `**${it.totalRemaining}** ${it.unit}`;
+        const expText = expiringSoonDays && it.nearestExpiry ? ` • หมดอายุ ${it.nearestExpiry}` : '';
         const warn = it.isLowStock ? ' ⚠️' : '';
-        return `| \`${it.code}\` | ${it.name} | ${remText}${warn} | ${it.storage} |`;
+        return `| \`${it.code}\` | ${it.name} | ${remText}${warn}${expText} | ${it.storage} |`;
       });
 
+      const title = expiringSoonDays
+        ? `⏳ **เวชภัณฑ์ใกล้หมดอายุภายใน ${expiringSoonDays} วัน (พบ ${res.totalMatched} รายการ${res.totalMatched > displayItems.length ? ` — แสดง ${displayItems.length} รายการแรก` : ''}):**`
+        : lowStockOnly
+        ? `⚠️ **พัสดุใกล้หมดสต็อก (พบทั้งหมด ${res.totalMatched} รายการ${res.totalMatched > displayItems.length ? ` — แสดง ${displayItems.length} รายการคงเหลือน้อยสุด` : ''}):**`
+        : `📦 **ข้อมูลสต็อกคงเหลือในระบบ (${res.totalMatched} รายการ):**`;
+
       const table = [
-        `📦 **ข้อมูลสต็อกคงเหลือในระบบ (${res.totalMatched} รายการ):**`,
+        title,
         '',
         '| รหัส | รายการ | คงเหลือ / พร้อมยืม | ตำแหน่งจัดเก็บ |',
         '| :--- | :--- | :--- | :--- |',

@@ -272,6 +272,8 @@ export async function executeChatbotTool(
         ];
       }
 
+      const takeLimit = query ? 20 : lowStockOnly || expiringSoonDays !== null ? undefined : 60;
+
       const items = await prisma.item.findMany({
         where,
         include: {
@@ -290,7 +292,7 @@ export async function executeChatbotTool(
             orderBy: { expiryDate: 'asc' },
           },
         },
-        take: query ? 20 : 60,
+        ...(takeLimit ? { take: takeLimit } : {}),
         orderBy: { name: 'asc' },
       });
 
@@ -360,6 +362,18 @@ export async function executeChatbotTool(
       }
       if (expiringSoonDays !== null) {
         mapped = mapped.filter((m) => m.hasExpiringLot);
+      }
+
+      if (expiringSoonDays !== null) {
+        mapped.sort((a: any, b: any) =>
+          (a.nearestExpiry || '9999-12-31').localeCompare(b.nearestExpiry || '9999-12-31')
+        );
+      } else if (lowStockOnly) {
+        mapped.sort((a: any, b: any) => {
+          const aQty = a.type === 'EQUIPMENT' ? a.availableCount : a.totalRemaining;
+          const bQty = b.type === 'EQUIPMENT' ? b.availableCount : b.totalRemaining;
+          return aQty - bQty;
+        });
       }
 
       return {

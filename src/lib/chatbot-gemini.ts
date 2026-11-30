@@ -35,6 +35,7 @@ export interface GeminiChatResponse {
   replyText: string;
   source: ChatbotResponseSource;
   modelUsed?: string;
+  fallbackReason?: string;
   toolsUsed?: string[];
   suggestedLinks?: SuggestedLink[];
   pendingAdminAction?: PendingAdminAction | null;
@@ -148,7 +149,8 @@ function runFallbackKnowledge(
   userMessage: string,
   role: string,
   userName: string,
-  systemContext?: UserScopedSystemContext
+  systemContext?: UserScopedSystemContext,
+  fallbackReason?: string
 ): GeminiChatResponse {
   const dtResult = answerDateTimeAndGeneralQuery(userMessage, role);
   if (dtResult) {
@@ -156,6 +158,7 @@ function runFallbackKnowledge(
       success: true,
       replyText: dtResult.text,
       source: 'DATETIME_ENGINE',
+      fallbackReason,
       quickReplies: dtResult.quickReplies,
     };
   }
@@ -166,6 +169,7 @@ function runFallbackKnowledge(
       success: true,
       replyText: kbResult.answer(role, systemContext),
       source: 'LOCAL_KNOWLEDGE_BASE',
+      fallbackReason,
       quickReplies: kbResult.quickReplies,
       suggestedLinks: kbResult.route ? [{ label: kbResult.title, href: kbResult.route }] : undefined,
     };
@@ -175,6 +179,7 @@ function runFallbackKnowledge(
     success: false,
     replyText: `ขออภัยครับคุณ **${userName}** ขณะนี้ระบบ AI ภายนอกไม่พร้อมใช้งานชั่วคราว กรุณาลองถามอีกครั้งหรือเลือกจากเมนูลัดครับ`,
     source: 'LOCAL_KNOWLEDGE_BASE',
+    fallbackReason,
   };
 }
 
@@ -226,7 +231,7 @@ export async function askGeminiLabBrain(
   const onProgress = options?.onProgress;
 
   if (!apiKey) {
-    return runFallbackKnowledge(userMessage, role, userName, systemContext);
+    return runFallbackKnowledge(userMessage, role, userName, systemContext, 'NO_API_KEY');
   }
 
   const isStaff = role === 'ADMIN' || role === 'OFFICER';
@@ -243,6 +248,7 @@ export async function askGeminiLabBrain(
   };
 
   const candidateModels = modelMode === 'deep' ? DEEP_MODELS : FAST_MODELS;
+  let lastFailureReason = 'MODEL_UNAVAILABLE';
 
   for (const cfg of candidateModels) {
     try {
@@ -287,6 +293,7 @@ export async function askGeminiLabBrain(
 
         if (!res.ok) {
           const errBody = await res.text().catch(() => '');
+          lastFailureReason = `HTTP_${res.status}`;
           console.warn(`Gemini model ${cfg.model} HTTP ${res.status}:`, errBody.slice(0, 200));
           break;
         }
@@ -375,9 +382,10 @@ export async function askGeminiLabBrain(
         break;
       }
     } catch (err: any) {
+      lastFailureReason = err?.name === 'AbortError' ? 'TIMEOUT' : 'FETCH_ERROR';
       console.warn(`Gemini model ${cfg.model} failed or timed out:`, err?.message || err);
     }
   }
 
-  return runFallbackKnowledge(userMessage, role, userName, systemContext);
+  return runFallbackKnowledge(userMessage, role, userName, systemContext, lastFailureReason);
 }

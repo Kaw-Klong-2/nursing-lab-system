@@ -9,7 +9,7 @@
   "7": "invalidateCache",
   "8": "logActivity",
   "9": "@prisma/client",
-  "10": "AppLayout.tsx",
+  "10": "NotificationBell.tsx",
   "11": "room-bookings/route.ts",
   "12": "academicTerm.ts",
   "13": "ac-memo-docx.ts",
@@ -87,5 +87,10 @@
   "85": "convert_manual_to_pdf.ps1",
   "86": "@types/qrcode@^1.5.6",
   "87": "engines",
+  "88": "Sidebar.tsx",
+  "89": "executive/stats/route.ts",
+  "90": "layout.tsx",
+  "91": "AppLayout.tsx",
+  "92": "ViewerModeGuard.tsx",
   "93": "prisma@^6.4.1"
 }

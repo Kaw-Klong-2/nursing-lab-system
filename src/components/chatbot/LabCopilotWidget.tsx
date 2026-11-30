@@ -58,6 +58,7 @@ export default function LabCopilotWidget() {
   const [quickReplies, setQuickReplies] = useState<QuickReplyOption[]>([]);
   const [sessionState, setSessionState] = useState<ChatSessionState | null>(null);
   const [modelMode, setModelMode] = useState<AiModelMode>('fast');
+  const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(true);
   const [briefing, setBriefing] = useState<DailyBriefingData | null>(null);
   const [isRefreshingBriefing, setIsRefreshingBriefing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -145,6 +146,9 @@ export default function LabCopilotWidget() {
       if (res.ok) {
         const data = await res.json();
         setCanUseCopilot(true);
+        if (typeof data.aiStatus?.hasGeminiKey === 'boolean') {
+          setHasGeminiKey(data.aiStatus.hasGeminiKey);
+        }
         if (data.briefing) setBriefing(data.briefing);
         if (!refreshBriefingOnly) {
           if (data.config?.defaultModelMode) setModelMode(data.config.defaultModelMode);
@@ -335,6 +339,13 @@ export default function LabCopilotWidget() {
               </button>
             </div>
           </div>
+
+          {/* แจ้งเตือนเฉพาะแอดมินเมื่อ Hosting ยังไม่ได้ตั้งค่า GEMINI_API_KEY */}
+          {currentUser.role === 'ADMIN' && !hasGeminiKey && (
+            <div className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-[10px] text-amber-900 dark:text-amber-200">
+              ⚠️ โฮสติ้งยังไม่มี <code>GEMINI_API_KEY</code> — กำลังทำงานในโหมดฐานข้อมูลตรง (ถามข้อมูลระบบได้ แต่โหมดสั่งงานแอดมินต้องเพิ่มคีย์บน Vercel)
+            </div>
+          )}
 
           {/* Daily Briefing (สำหรับ Admin/Officer) */}
           {briefing && (

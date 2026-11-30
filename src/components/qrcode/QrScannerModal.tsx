@@ -212,7 +212,7 @@ export default function QrScannerModal({ isOpen, onClose, onScan }: QrScannerMod
 
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fadeIn font-sans">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden space-y-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto space-y-4">
         {/* Modal Header */}
         <div className="flex items-center justify-between p-5 pb-0">
           <div className="flex items-center gap-2.5">

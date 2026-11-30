@@ -9,21 +9,20 @@ import {
   ArrowLeft,
   Wrench,
   Camera,
-  AlertTriangle,
-  AlertOctagon,
-  AlertCircle,
   CheckCircle2,
-  Phone,
-  User,
-  Building2,
   MapPin,
   Tag,
-  Sparkles,
-  Upload,
-  X,
   Search,
+  Cloud,
+  ExternalLink,
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
+import MaintenanceAttachmentUploader from '@/components/maintenance/MaintenanceAttachmentUploader';
+import {
+  MaintenanceAttachment,
+  extractPrimaryPhotoUrl,
+  normalizeMaintenanceAttachments,
+} from '@/lib/maintenance-attachments';
 
 function MaintenanceReportContent() {
   const router = useRouter();
@@ -49,7 +48,8 @@ function MaintenanceReportContent() {
   const [contactPhone, setContactPhone] = useState('');
   const [issueDescription, setIssueDescription] = useState('');
   const [urgency, setUrgency] = useState<'NORMAL' | 'URGENT' | 'CRITICAL'>('NORMAL');
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [attachments, setAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [quickSymptom, setQuickSymptom] = useState('');
 
   // Common Symptom presets
@@ -111,26 +111,13 @@ function MaintenanceReportContent() {
     };
   }, [initialAssetId, initialAssetCode, currentUser]);
 
-  // Handle Photo File Upload / Camera
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      alert('ขนาดไฟล์รูปภาพต้องไม่เกิน 5MB');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPhotoUrl(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
-
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingFiles) {
+      alert('กรุณารอให้อัปโหลดไฟล์เข้า KU Drive เสร็จสิ้นก่อนกดยืนยัน');
+      return;
+    }
     if (!selectedAsset) {
       alert('กรุณาเลือกครุภัณฑ์ที่ต้องการแจ้งซ่อมหรือพบปัญหา');
       return;
@@ -158,7 +145,9 @@ function MaintenanceReportContent() {
           contactPhone,
           issueDescription: finalDescription,
           urgency,
-          photoUrl: photoUrl || null,
+          photoUrl: extractPrimaryPhotoUrl(attachments),
+          attachments,
+          userId: currentUser?.id,
         }),
       });
 
@@ -232,6 +221,35 @@ function MaintenanceReportContent() {
               <span className="text-slate-500">ระดับความเร่งด่วน:</span>
               <span className="font-bold text-amber-600 dark:text-amber-400">{successReport.urgency}</span>
             </div>
+            {(() => {
+              const savedFiles = normalizeMaintenanceAttachments(
+                successReport.attachments,
+                successReport.photoUrl
+              );
+              if (savedFiles.length === 0) return null;
+              return (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <div className="text-slate-500 font-semibold flex items-center gap-1">
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>ไฟล์หลักฐานที่แนบไว้ ({savedFiles.length} ไฟล์):</span>
+                  </div>
+                  <div className="space-y-1">
+                    {savedFiles.map((f, i) => (
+                      <a
+                        key={`${f.id}_${i}`}
+                        href={f.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-teal-700 dark:text-teal-300 hover:underline font-medium"
+                      >
+                        <span className="truncate">{f.name}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -246,7 +264,7 @@ function MaintenanceReportContent() {
               onClick={() => {
                 setSuccessReport(null);
                 setIssueDescription('');
-                setPhotoUrl('');
+                setAttachments([]);
                 setQuickSymptom('');
               }}
               className="px-5 py-3 border border-slate-300 dark:border-slate-700 rounded-2xl text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -275,8 +293,10 @@ function MaintenanceReportContent() {
       </div>
 
       {/* Hero Banner */}
-      <div className="bg-gradient-to-br from-amber-600 to-orange-600 text-white rounded-3xl p-6 md:p-8 shadow-xl mb-8 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+      <div className="bg-gradient-to-br from-amber-600 to-orange-600 text-white rounded-3xl p-6 md:p-8 shadow-xl mb-8 relative">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+        </div>
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur-md rounded-lg text-xs font-semibold mb-3">
@@ -491,52 +511,34 @@ function MaintenanceReportContent() {
           </div>
         </div>
 
-        {/* SECTION 3: Photo Capture & Reporter Contact */}
+        {/* SECTION 3: Evidence Files / Photo Capture (Google Drive) & Reporter Contact */}
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 dark:text-amber-400 font-bold border border-amber-200 dark:border-amber-900">
               3
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-800 dark:text-white">ภาพถ่ายความเสียหายและข้อมูลผู้แจ้ง</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">แนบรูปถ่ายจากมือถือเพื่อให้เจ้าหน้าที่ประเมินอะไหล่ได้แม่นยำ</p>
+              <h2 className="text-lg font-bold text-slate-800 dark:text-white">
+                แนบไฟล์รายงาน รูปภาพหลักฐาน และข้อมูลผู้แจ้ง
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                อัปโหลดรูปความเสียหายหรือไฟล์รายงานแจ้งซ่อมเข้าสู่ KU Drive โดยตรง เพื่อให้เจ้าหน้าที่ตรวจสอบและส่งซ่อมได้แม่นยำ
+              </p>
             </div>
           </div>
 
-          {/* Photo Capture */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-              ภาพถ่ายครุภัณฑ์ / จุดที่ชำรุด (ไม่บังคับ แต่แนะนำ)
-            </label>
-
-            {photoUrl ? (
-              <div className="relative inline-block rounded-2xl overflow-hidden border border-slate-300 dark:border-slate-700">
-                <img src={photoUrl} alt="Issue preview" className="w-48 h-48 object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setPhotoUrl('')}
-                  className="absolute top-2 right-2 p-1.5 bg-black/70 text-white rounded-full hover:bg-black transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
-              <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-3xl hover:border-amber-500 hover:bg-amber-50/20 dark:hover:bg-amber-950/10 cursor-pointer transition-all">
-                <Camera className="w-8 h-8 text-amber-600 dark:text-amber-400 mb-2" />
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  แตะเพื่อถ่ายรูปจากกล้องมือถือ หรือเลือกไฟล์ภาพ
-                </span>
-                <span className="text-[11px] text-slate-400 mt-1">รองรับ JPG, PNG ไม่เกิน 5MB</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
-              </label>
-            )}
-          </div>
+          {/* Cloud Drive Evidence Uploader */}
+          <MaintenanceAttachmentUploader
+            attachments={attachments}
+            onChange={setAttachments}
+            assetId={selectedAsset?.id}
+            assetCode={selectedAsset?.assetCode}
+            uploadedBy={reporterName || currentUser?.name}
+            userId={currentUser?.id}
+            onUploadingChange={setUploadingFiles}
+            label="ไฟล์รายงานแจ้งซ่อม / รูปถ่ายจุดที่ชำรุด (จัดเก็บใน KU Drive)"
+            helperText="รองรับรูปถ่าย (JPG, PNG, WebP, HEIC) และไฟล์รายงานเอกสาร (PDF, Word, Excel, PowerPoint) สูงสุด 5 ไฟล์"
+          />
 
           {/* Reporter Contact Info */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
@@ -595,12 +597,16 @@ function MaintenanceReportContent() {
 
             <button
               type="submit"
-              disabled={submitting || !selectedAsset}
+              disabled={submitting || uploadingFiles || !selectedAsset}
               className="flex-1 sm:flex-none sm:min-w-[260px] px-5 sm:px-6 py-2.5 sm:py-3.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-2xl font-bold text-xs sm:text-sm shadow-md shadow-amber-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>
                   <LoadingSpinner /> กำลังส่งเรื่อง...
+                </>
+              ) : uploadingFiles ? (
+                <>
+                  <LoadingSpinner /> กำลังอัปโหลดไฟล์...
                 </>
               ) : (
                 <>

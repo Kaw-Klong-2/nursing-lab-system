@@ -1988,8 +1988,10 @@ export default function SchedulePage() {
   return (
     <div className="space-y-6">
       {/* Header - Luminous Amber & Golden Sun Card */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-amber-50/70 via-white to-orange-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-amber-950/40 rounded-3xl p-5 sm:p-6 border border-amber-200/80 dark:border-amber-900/60 shadow-lg shadow-amber-900/5 dark:shadow-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
-        <div className="absolute right-0 top-0 w-72 h-72 bg-amber-400/15 dark:bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="relative bg-gradient-to-r from-amber-50/70 via-white to-orange-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-amber-950/40 rounded-3xl p-5 sm:p-6 border border-amber-200/80 dark:border-amber-900/60 shadow-lg shadow-amber-900/5 dark:shadow-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute right-0 top-0 w-72 h-72 bg-amber-400/15 dark:bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        </div>
 
         <div className="relative z-10">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200/90 dark:border-amber-800/80 text-xs font-bold uppercase tracking-wide mb-1.5">
@@ -2670,7 +2672,7 @@ export default function SchedulePage() {
       {/* Modal: Edit Dates (Admin & Officer) */}
       {editingItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-teal-600 dark:text-teal-400" />

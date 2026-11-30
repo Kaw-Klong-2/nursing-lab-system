@@ -1059,8 +1059,10 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
           {activeTab === 'ABOUT' && (
             <div className="space-y-4 animate-fadeIn">
               {/* Brand Banner Card */}
-              <div className="p-5 rounded-2xl bg-gradient-to-br from-teal-50/80 via-white to-cyan-50/70 dark:from-slate-900 dark:via-slate-850 dark:to-teal-950/40 text-slate-900 dark:text-white border border-teal-200/80 dark:border-teal-800/80 shadow-lg shadow-teal-900/5 relative overflow-hidden">
-                <div className="absolute top-0 right-0 translate-x-4 -translate-y-4 w-32 h-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-teal-50/80 via-white to-cyan-50/70 dark:from-slate-900 dark:via-slate-850 dark:to-teal-950/40 text-slate-900 dark:text-white border border-teal-200/80 dark:border-teal-800/80 shadow-lg shadow-teal-900/5 relative">
+                <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
+                  <div className="absolute top-0 right-0 translate-x-4 -translate-y-4 w-32 h-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none" />
+                </div>
                 <div className="flex items-start justify-between relative z-10">
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/10 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-500/20 text-[10px] font-bold">

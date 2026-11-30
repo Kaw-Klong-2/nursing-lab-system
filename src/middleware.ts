@@ -44,10 +44,15 @@ export async function middleware(req: NextRequest) {
 
   const rawCookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
 
-  // Special public QR issue reporter route: POST /api/maintenance/issues
+  // Special public QR issue reporter routes:
+  // - POST /api/maintenance/issues
+  // - GET/POST /api/maintenance/attachments (status check & evidence upload validated by assetId/assetCode)
   // Allows unauthenticated QR reporters, but still blocks signed-in VIEWER accounts.
-  if (pathname === '/api/maintenance/issues' && method === 'POST') {
-    if (rawCookieToken) {
+  if (
+    (pathname === '/api/maintenance/issues' && method === 'POST') ||
+    (pathname === '/api/maintenance/attachments' && (method === 'GET' || method === 'POST'))
+  ) {
+    if (method === 'POST' && rawCookieToken) {
       const session = await verifySessionToken(rawCookieToken);
       if (session?.role === 'VIEWER') {
         return NextResponse.json(

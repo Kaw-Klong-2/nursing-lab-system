@@ -52,9 +52,16 @@ import {
   ShieldCheck,
   ClipboardCheck,
   Sparkles,
+  Cloud,
+  ExternalLink,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { TableLoadingRow } from '@/components/common/LoadingSpinner';
+import MaintenanceAttachmentUploader from '@/components/maintenance/MaintenanceAttachmentUploader';
+import {
+  MaintenanceAttachment,
+  normalizeMaintenanceAttachments,
+} from '@/lib/maintenance-attachments';
 
 export default function InventoryPage() {
   const { currentUser, isOfficer, isAdmin } = useAuth();
@@ -134,9 +141,14 @@ export default function InventoryPage() {
   });
 
   const [maintenanceSubmitting, setMaintenanceSubmitting] = useState(false);
+  const [repairAttachments, setRepairAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [repairUploading, setRepairUploading] = useState(false);
+  const [completeAttachments, setCompleteAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [completeUploading, setCompleteUploading] = useState(false);
 
   const handleSendRepair = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (repairUploading) return;
     if (!repairTarget || !repairForm.issue) {
       alert('กรุณาระบุอาการชำรุด');
       return;
@@ -154,10 +166,12 @@ export default function InventoryPage() {
           repairCost: repairForm.repairCost,
           technicianNote: repairForm.technicianNote,
           userId: currentUser?.id,
+          attachments: repairAttachments,
         }),
       });
       if (res.ok) {
         setRepairTarget(null);
+        setRepairAttachments([]);
         setRepairForm({
           issue: '',
           repairShop: 'ศูนย์ซ่อมบำรุงพัสดุ / ช่างประจำคณะ',
@@ -178,7 +192,7 @@ export default function InventoryPage() {
 
   const handleCompleteRepair = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!completeTarget) return;
+    if (!completeTarget || completeUploading) return;
     setMaintenanceSubmitting(true);
     try {
       const activeLog = completeTarget.asset.maintenanceLogs?.find((l: any) => l.status === 'UNDER_REPAIR');
@@ -192,10 +206,12 @@ export default function InventoryPage() {
           technicianNote: completeForm.technicianNote,
           repairCost: completeForm.repairCost || activeLog?.repairCost || 0,
           repairShop: completeForm.repairShop || activeLog?.repairShop,
+          attachments: completeAttachments,
         }),
       });
       if (res.ok) {
         setCompleteTarget(null);
+        setCompleteAttachments([]);
         setCompleteForm({
           technicianNote: 'ซ่อมแซมเสร็จสมบูรณ์ ทดสอบระบบใช้งานได้ปกติ คืนเข้าสต็อก',
           repairCost: 0,
@@ -1338,8 +1354,10 @@ export default function InventoryPage() {
     <div className="space-y-6">
       {/* Header */}
       {/* Header - Luminous Sapphire Blue & Sky Inventory Card */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-blue-50/70 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-blue-950/40 rounded-3xl p-5 sm:p-6 border border-blue-200/80 dark:border-blue-900/60 shadow-lg shadow-blue-900/5 dark:shadow-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
-        <div className="absolute right-0 top-0 w-72 h-72 bg-blue-400/15 dark:bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="relative z-20 bg-gradient-to-r from-blue-50/70 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-blue-950/40 rounded-3xl p-5 sm:p-6 border border-blue-200/80 dark:border-blue-900/60 shadow-lg shadow-blue-900/5 dark:shadow-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute right-0 top-0 w-72 h-72 bg-blue-400/15 dark:bg-blue-500/10 rounded-full blur-3xl"></div>
+        </div>
 
         <div className="relative z-10">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-100/80 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 border border-blue-200/90 dark:border-blue-800/80 text-xs font-bold uppercase tracking-wide mb-1.5">
@@ -1404,7 +1422,7 @@ export default function InventoryPage() {
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200/90 dark:border-slate-700 z-50 p-1.5 space-y-1 animate-fadeIn">
+                <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200/90 dark:border-slate-700 z-50 p-1.5 space-y-1 animate-fadeIn">
                   <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider border-b border-slate-100 dark:border-slate-700/60 mb-1">
                     เลือกรูปแบบการส่งออก (.xlsx)
                   </div>
@@ -2909,7 +2927,7 @@ export default function InventoryPage() {
       {/* Modal: Send to Repair */}
       {repairTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-rose-600 dark:text-rose-400" />
@@ -2991,21 +3009,44 @@ export default function InventoryPage() {
                 />
               </div>
 
+              <MaintenanceAttachmentUploader
+                attachments={repairAttachments}
+                onChange={setRepairAttachments}
+                assetId={repairTarget.asset.id}
+                assetCode={repairTarget.asset.assetCode}
+                uploadedBy={currentUser?.name}
+                userId={currentUser?.id}
+                defaultCategory="REPORT"
+                compact
+                onUploadingChange={setRepairUploading}
+                label="แนบไฟล์รายงานชำรุด / รูปหลักฐานแจ้งซ่อม (KU Drive)"
+                helperText="รูปถ่ายความเสียหายหรือเอกสาร PDF/Word/Excel สูงสุด 5 ไฟล์"
+              />
+
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setRepairTarget(null)}
+                  onClick={() => {
+                    setRepairTarget(null);
+                    setRepairAttachments([]);
+                  }}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  disabled={maintenanceSubmitting}
+                  disabled={maintenanceSubmitting || repairUploading}
                   className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md shadow-rose-600/20 transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Wrench className="w-3.5 h-3.5" />
-                  <span>{maintenanceSubmitting ? 'กำลังบันทึก...' : 'ยืนยันส่งซ่อมบำรุง'}</span>
+                  <span>
+                    {maintenanceSubmitting
+                      ? 'กำลังบันทึก...'
+                      : repairUploading
+                        ? 'กำลังอัปโหลดไฟล์...'
+                        : 'ยืนยันส่งซ่อมบำรุง'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -3016,7 +3057,7 @@ export default function InventoryPage() {
       {/* Modal: Complete Repair & Restore to Stock */}
       {completeTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -3088,6 +3129,20 @@ export default function InventoryPage() {
                 </div>
               </div>
 
+              <MaintenanceAttachmentUploader
+                attachments={completeAttachments}
+                onChange={setCompleteAttachments}
+                assetId={completeTarget.asset.id}
+                assetCode={completeTarget.asset.assetCode}
+                uploadedBy={currentUser?.name}
+                userId={currentUser?.id}
+                defaultCategory="RECEIPT"
+                compact
+                onUploadingChange={setCompleteUploading}
+                label="แนบใบเสร็จ / รายงานผลการซ่อม / รูปหลังซ่อม (KU Drive)"
+                helperText="ไฟล์แนบใหม่จะถูกเพิ่มต่อจากหลักฐานการแจ้งซ่อมเดิม"
+              />
+
               <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[11px] leading-relaxed">
                 * เมื่อกดยืนยัน อุปกรณ์ชิ้นนี้จะเปลี่ยนสถานะเป็น <strong>"พร้อมใช้ (AVAILABLE)"</strong> และนิสิต/อาจารย์จะสามารถเลือกยืมได้ทันที
               </div>
@@ -3095,18 +3150,27 @@ export default function InventoryPage() {
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setCompleteTarget(null)}
+                  onClick={() => {
+                    setCompleteTarget(null);
+                    setCompleteAttachments([]);
+                  }}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  disabled={maintenanceSubmitting}
+                  disabled={maintenanceSubmitting || completeUploading}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{maintenanceSubmitting ? 'กำลังบันทึก...' : 'คืนเข้าสต็อกพร้อมใช้'}</span>
+                  <span>
+                    {maintenanceSubmitting
+                      ? 'กำลังบันทึก...'
+                      : completeUploading
+                        ? 'กำลังอัปโหลดไฟล์...'
+                        : 'คืนเข้าสต็อกพร้อมใช้'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -3189,6 +3253,33 @@ export default function InventoryPage() {
                         <strong>บันทึกผลการซ่อม:</strong> {log.technicianNote}
                       </div>
                     )}
+
+                    {(() => {
+                      const logFiles = normalizeMaintenanceAttachments(log.attachments);
+                      if (logFiles.length === 0) return null;
+                      return (
+                        <div className="space-y-1 pt-1">
+                          <div className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
+                            <Cloud className="w-3 h-3 text-emerald-600" />
+                            <span>ไฟล์รายงาน/หลักฐานที่แนบไว้ ({logFiles.length} ไฟล์)</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {logFiles.map((f, idx) => (
+                              <a
+                                key={`${f.id}_${idx}`}
+                                href={f.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold transition"
+                              >
+                                <span className="max-w-[160px] truncate">{f.name}</span>
+                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-100">
                       <span>ผู้บันทึก: {log.handledBy?.name || 'เจ้าหน้าที่ห้องปฏิบัติการ'}</span>

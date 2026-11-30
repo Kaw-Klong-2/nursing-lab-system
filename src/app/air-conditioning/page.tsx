@@ -1206,8 +1206,10 @@ export default function AirConditioningPage() {
   return (
     <div className="space-y-5 pb-12">
       {/* Top Banner Navigation - Luminous Cyan & Ice Glacier Card */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-cyan-50/70 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-cyan-950/40 rounded-3xl p-5 sm:p-6 border border-cyan-200/80 dark:border-cyan-900/60 shadow-lg shadow-cyan-900/5 dark:shadow-black/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all">
-        <div className="absolute right-0 top-0 w-80 h-80 bg-cyan-400/15 dark:bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="relative bg-gradient-to-r from-cyan-50/70 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-cyan-950/40 rounded-3xl p-5 sm:p-6 border border-cyan-200/80 dark:border-cyan-900/60 shadow-lg shadow-cyan-900/5 dark:shadow-black/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute right-0 top-0 w-80 h-80 bg-cyan-400/15 dark:bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        </div>
 
         <div className="relative z-10">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyan-100/80 dark:bg-cyan-950/70 text-cyan-800 dark:text-cyan-300 border border-cyan-200/90 dark:border-cyan-800/80 text-xs font-bold uppercase tracking-wide mb-1.5">
@@ -1904,7 +1906,7 @@ export default function AirConditioningPage() {
       {/* Print Options Modal */}
       {showPrintModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -2108,7 +2110,7 @@ export default function AirConditioningPage() {
       {/* Holiday Modal (Double-click Date Cell) */}
       {showHolidayModal && selectedHolidayDate && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">

@@ -669,7 +669,7 @@ export default function BorrowSlipModal({ borrow, onClose }: BorrowSlipModalProp
                 <span>ครุภัณฑ์คงทนที่ยืม ({borrow.items?.length || 0} รายการ - ต้องส่งคืน):</span>
               </span>
             </div>
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
                   <tr>
@@ -708,7 +708,7 @@ export default function BorrowSlipModal({ borrow, onClose }: BorrowSlipModalProp
                 <Boxes className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 <span>วัสดุสิ้นเปลืองที่จ่ายร่วม ({borrow.requisitionRequest.items.length} รายการ):</span>
               </div>
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/50 dark:bg-slate-900/40">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto bg-slate-50/50 dark:bg-slate-900/40">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
                     <tr>

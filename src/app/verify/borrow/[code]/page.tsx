@@ -363,7 +363,7 @@ export default function BorrowSlipVerificationPage() {
               </span>
             </div>
 
-            <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
                   <tr>
@@ -413,7 +413,7 @@ export default function BorrowSlipVerificationPage() {
                 <Boxes className="w-4 h-4 text-teal-600" />
                 <span>วัสดุสิ้นเปลืองที่จ่ายร่วม:</span>
               </div>
-              <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-slate-50/50 dark:bg-slate-950/30">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto bg-slate-50/50 dark:bg-slate-950/30">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
                     <tr>

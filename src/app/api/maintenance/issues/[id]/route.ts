@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { invalidateCache } from '@/lib/cache';
 import { logActivity } from '@/lib/activity-log';
+import {
+  mergeMaintenanceAttachments,
+  normalizeMaintenanceAttachments,
+} from '@/lib/maintenance-attachments';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +17,7 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { action, actionNote, userId, repairShop, repairCost } = body;
+    const { action, actionNote, userId, repairShop, repairCost, attachments } = body;
 
     const issue = await prisma.equipmentIssueReport.findUnique({
       where: { id },
@@ -57,6 +61,13 @@ export async function PUT(
         },
       });
 
+      // รวมไฟล์หลักฐานเดิมจากใบแจ้งปัญหากับไฟล์ที่เจ้าหน้าที่แนบเพิ่มตอนส่งซ่อม
+      const existingIssueAttachments = normalizeMaintenanceAttachments(
+        issue.attachments,
+        issue.photoUrl
+      );
+      const mergedAttachments = mergeMaintenanceAttachments(existingIssueAttachments, attachments);
+
       // สร้างบันทึกส่งซ่อม MaintenanceLog
       await prisma.maintenanceLog.create({
         data: {
@@ -67,6 +78,7 @@ export async function PUT(
           status: 'UNDER_REPAIR',
           handledById: userId || null,
           technicianNote: actionNote || 'ส่งซ่อมจากเรื่องที่ได้รับแจ้งผ่าน QR Code',
+          attachments: mergedAttachments.length > 0 ? (mergedAttachments as any) : undefined,
         },
       });
 
@@ -76,6 +88,7 @@ export async function PUT(
           status: 'SENT_TO_REPAIR',
           actionNote: actionNote || `ส่งซ่อมเรียบร้อย (${repairShop || 'ช่างประจำคณะ'})`,
           resolvedById: userId || null,
+          attachments: mergedAttachments.length > 0 ? (mergedAttachments as any) : undefined,
         },
       });
 
@@ -96,6 +109,15 @@ export async function PUT(
 
     // 3. ปิดเรื่อง/แก้ไขเสร็จสิ้น (RESOLVE)
     if (action === 'RESOLVE') {
+      const existingIssueAttachments = normalizeMaintenanceAttachments(
+        issue.attachments,
+        issue.photoUrl
+      );
+      const mergedResolveAttachments = mergeMaintenanceAttachments(
+        existingIssueAttachments,
+        attachments
+      );
+
       const updated = await prisma.equipmentIssueReport.update({
         where: { id },
         data: {
@@ -103,6 +125,9 @@ export async function PUT(
           actionNote: actionNote || 'ตรวจสอบและแก้ไขปัญหาเรียบร้อยแล้ว อุปกรณ์พร้อมใช้งาน',
           resolvedById: userId || null,
           resolvedAt: new Date(),
+          ...(mergedResolveAttachments.length > 0
+            ? { attachments: mergedResolveAttachments as any }
+            : {}),
         },
       });
 

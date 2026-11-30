@@ -368,10 +368,12 @@ export default function ExecutiveDashboardPage() {
       {/* ---------------------------------------------------- */}
       {/* 1. EXECUTIVE COCKPIT 360° BANNER HEADER              */}
       {/* ---------------------------------------------------- */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-purple-50/70 via-white to-fuchsia-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-purple-950/40 rounded-3xl p-6 sm:p-7 shadow-lg shadow-purple-900/5 dark:shadow-black/20 border border-purple-200/80 dark:border-purple-900/60 transition-all">
+      <div className="relative bg-gradient-to-r from-purple-50/70 via-white to-fuchsia-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-purple-950/40 rounded-3xl p-6 sm:p-7 shadow-lg shadow-purple-900/5 dark:shadow-black/20 border border-purple-200/80 dark:border-purple-900/60 transition-all">
         {/* Subtle Background Glow */}
-        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-purple-400/15 dark:bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-1/3 -mb-16 w-80 h-80 bg-fuchsia-400/15 dark:bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-purple-400/15 dark:bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute bottom-0 left-1/3 -mb-16 w-80 h-80 bg-fuchsia-400/15 dark:bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        </div>
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
           <div>

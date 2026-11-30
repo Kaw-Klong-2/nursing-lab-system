@@ -220,6 +220,13 @@ export const SUB_APPS: Record<SubAppId, SubAppConfig> = {
         icon: Wrench,
         roles: ['ADMIN', 'OFFICER', 'APPROVER', 'TEACHER', 'EXECUTIVE'],
       },
+      {
+        label: 'ทะเบียนรายการซ่อมแซม',
+        href: '/maintenance?tab=repairs',
+        icon: History,
+        roles: ['ADMIN', 'OFFICER', 'APPROVER', 'TEACHER', 'EXECUTIVE'],
+        isImportant: true,
+      },
     ],
   },
 
@@ -356,6 +363,13 @@ export const SUB_APPS: Record<SubAppId, SubAppConfig> = {
         href: '/maintenance',
         icon: Wrench,
         roles: ['ADMIN', 'OFFICER'],
+      },
+      {
+        label: 'ทะเบียนรายการซ่อมแซม',
+        href: '/maintenance?tab=repairs',
+        icon: History,
+        roles: ['ADMIN', 'OFFICER'],
+        isImportant: true,
       },
       {
         label: 'จัดการผู้ใช้ & สิทธิ์',

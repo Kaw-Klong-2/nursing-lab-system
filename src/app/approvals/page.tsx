@@ -1743,8 +1743,10 @@ export default function ApprovalsPage() {
   return (
     <div className="space-y-6">
       {/* Header - Luminous Emerald & Teal Approvals Card */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-emerald-50/70 via-white to-teal-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-emerald-950/40 rounded-3xl p-5 sm:p-6 border border-emerald-200/80 dark:border-emerald-900/60 shadow-lg shadow-emerald-900/5 dark:shadow-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
-        <div className="absolute right-0 top-0 w-72 h-72 bg-emerald-400/15 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="relative bg-gradient-to-r from-emerald-50/70 via-white to-teal-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-emerald-950/40 rounded-3xl p-5 sm:p-6 border border-emerald-200/80 dark:border-emerald-900/60 shadow-lg shadow-emerald-900/5 dark:shadow-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute right-0 top-0 w-72 h-72 bg-emerald-400/15 dark:bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        </div>
 
         <div className="relative z-10">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 text-xs font-bold uppercase tracking-wide mb-1.5">
@@ -3383,7 +3385,7 @@ export default function ApprovalsPage() {
       {/* Reject Modal */}
       {rejectItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <XCircle className="w-5 h-5 text-rose-600" />
               ระบุเหตุผลที่ไม่อนุมัติคำขอ

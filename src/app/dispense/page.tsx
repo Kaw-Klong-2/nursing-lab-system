@@ -766,7 +766,7 @@ export default function DispenseCenterPage() {
                   </span>
                 </h4>
 
-                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden max-h-56 overflow-y-auto">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-auto max-h-56">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 font-bold sticky top-0">
                       <tr>
@@ -842,7 +842,7 @@ export default function DispenseCenterPage() {
                     <Boxes className="w-3.5 h-3.5" />
                     <span>วัสดุสิ้นเปลืองที่เบิกควบคู่ ({activeItem.linkedRequisitionNumber}):</span>
                   </h4>
-                  <div className="border border-teal-200 dark:border-teal-900/60 rounded-2xl overflow-hidden max-h-48 overflow-y-auto">
+                  <div className="border border-teal-200 dark:border-teal-900/60 rounded-2xl overflow-auto max-h-48">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-teal-50/70 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 font-bold sticky top-0">
                         <tr>
@@ -1099,7 +1099,7 @@ export default function DispenseCenterPage() {
                     <span>รายการพัสดุ/อุปกรณ์ ({detailItem.items.length} รายการ)</span>
                   </h4>
                 </div>
-                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">

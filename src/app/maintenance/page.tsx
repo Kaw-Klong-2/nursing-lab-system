@@ -52,16 +52,38 @@ import {
   MapPin,
   CheckCheck,
   XCircle,
+  Cloud,
+  Paperclip,
+  Edit3,
+  History,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import LoadingSpinner, { TableLoadingRow } from '@/components/common/LoadingSpinner';
+import MaintenanceAttachmentUploader from '@/components/maintenance/MaintenanceAttachmentUploader';
+import MaintenanceAttachmentViewerModal from '@/components/maintenance/MaintenanceAttachmentViewerModal';
+import GoogleDriveSetupModal from '@/components/maintenance/GoogleDriveSetupModal';
+import ServiceRecordFormModal from '@/components/maintenance/ServiceRecordFormModal';
+import ServiceRecordDetailModal from '@/components/maintenance/ServiceRecordDetailModal';
+import AssetRepairHistoryModal from '@/components/maintenance/AssetRepairHistoryModal';
+import {
+  MaintenanceAttachment,
+  normalizeMaintenanceAttachments,
+} from '@/lib/maintenance-attachments';
+import {
+  MaintenanceLogRecord,
+  getRepairStatusLabel,
+  getServiceTypeLabel,
+  getWarrantyStatusLabel,
+  sanitizePartsUsed,
+} from '@/lib/maintenance-records';
 
 export default function MaintenanceDashboardPage() {
   const { currentUser, isOfficer, isAdmin, isApprover } = useAuth();
   const isStaff = isOfficer || isAdmin || isApprover;
+  const canManageRepairs = isOfficer || isAdmin;
 
   // Active Tab: 'issues' | 'repairs' | 'inspections' | 'plans' | 'analytics'
-  const [activeTab, setActiveTab] = useState<'issues' | 'repairs' | 'inspections' | 'plans' | 'analytics'>('issues');
+  const [activeTab, setActiveTab] = useState<'issues' | 'repairs' | 'inspections' | 'plans' | 'analytics'>('repairs');
 
   // Loading & Refresh
   const [loading, setLoading] = useState(true);
@@ -85,6 +107,9 @@ export default function MaintenanceDashboardPage() {
 
   // Filters for Repairs
   const [repairStatusFilter, setRepairStatusFilter] = useState<string>('ALL');
+  const [repairTypeFilter, setRepairTypeFilter] = useState<string>('ALL');
+  const [repairDateFrom, setRepairDateFrom] = useState<string>('');
+  const [repairDateTo, setRepairDateTo] = useState<string>('');
   const [repairSearch, setRepairSearch] = useState<string>('');
 
   // Filters for Inspections
@@ -97,8 +122,22 @@ export default function MaintenanceDashboardPage() {
   const [planSearch, setPlanSearch] = useState<string>('');
 
   // Modals
-  // 1. Photo Preview Modal
-  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
+  // 1. Attachment Viewer Modal + Drive Setup Modal + Service Record Modals
+  const [attachmentViewer, setAttachmentViewer] = useState<{
+    title: string;
+    attachments: MaintenanceAttachment[];
+    initialIndex?: number;
+  } | null>(null);
+  const [showDriveSetupModal, setShowDriveSetupModal] = useState(false);
+  const [driveConfigured, setDriveConfigured] = useState<boolean | null>(null);
+  const [driveProviderName, setDriveProviderName] = useState<string>('KU Drive');
+  const [serviceRecordFormState, setServiceRecordFormState] = useState<{
+    open: boolean;
+    record?: MaintenanceLogRecord | null;
+    defaultAssetId?: string;
+  }>({ open: false, record: null });
+  const [detailRepairRecord, setDetailRepairRecord] = useState<MaintenanceLogRecord | null>(null);
+  const [assetHistoryId, setAssetHistoryId] = useState<string | null>(null);
 
   // 2. Acknowledge Issue Modal / State
   const [actionIssueTarget, setActionIssueTarget] = useState<any | null>(null);
@@ -106,6 +145,8 @@ export default function MaintenanceDashboardPage() {
   const [issueActionNote, setIssueActionNote] = useState('');
   const [issueRepairShop, setIssueRepairShop] = useState('ศูนย์ซ่อมบำรุง / ช่างประจำคณะ');
   const [issueRepairCost, setIssueRepairCost] = useState<number>(0);
+  const [issueActionAttachments, setIssueActionAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [issueActionUploading, setIssueActionUploading] = useState(false);
   const [issueActionSubmitting, setIssueActionSubmitting] = useState(false);
 
   // 3. New Repair Ticket Modal (Manual)
@@ -117,6 +158,8 @@ export default function MaintenanceDashboardPage() {
     repairCost: 0,
     technicianNote: '',
   });
+  const [newRepairAttachments, setNewRepairAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [newRepairUploading, setNewRepairUploading] = useState(false);
   const [newRepairSubmitting, setNewRepairSubmitting] = useState(false);
 
   // 4. Complete Repair Modal (Return to stock)
@@ -126,6 +169,8 @@ export default function MaintenanceDashboardPage() {
     repairShop: '',
     technicianNote: 'ซ่อมแซมและทดสอบระบบการทำงานเรียบร้อย สมบูรณ์พร้อมใช้งาน คืนเข้าสต็อก',
   });
+  const [completeAttachments, setCompleteAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [completeUploading, setCompleteUploading] = useState(false);
   const [completeSubmitting, setCompleteSubmitting] = useState(false);
 
   // 5. Digital Checklist Inspection Modal
@@ -181,7 +226,7 @@ export default function MaintenanceDashboardPage() {
     else setLoading(true);
 
     try {
-      const [issuesRes, repairsRes, inspectionsRes, assetsRes, plansRes, locsRes, catsRes, coursesRes] = await Promise.all([
+      const [issuesRes, repairsRes, inspectionsRes, assetsRes, plansRes, locsRes, catsRes, coursesRes, driveRes] = await Promise.all([
         fetch('/api/maintenance/issues'),
         fetch('/api/maintenance'),
         fetch('/api/maintenance/inspections'),
@@ -190,6 +235,7 @@ export default function MaintenanceDashboardPage() {
         fetch('/api/storage/locations'),
         fetch('/api/categories'),
         fetch('/api/courses?compact=true'),
+        fetch('/api/maintenance/attachments'),
       ]);
 
       if (issuesRes.ok) setIssues(await issuesRes.json());
@@ -200,6 +246,13 @@ export default function MaintenanceDashboardPage() {
       if (locsRes.ok) setStorageLocations(await locsRes.json());
       if (catsRes.ok) setCategories(await catsRes.json());
       if (coursesRes.ok) setCourses(await coursesRes.json());
+      if (driveRes.ok) {
+        const driveInfo = await driveRes.json().catch(() => null);
+        if (driveInfo && typeof driveInfo.configured === 'boolean') {
+          setDriveConfigured(driveInfo.configured);
+          if (driveInfo.providerName) setDriveProviderName(driveInfo.providerName);
+        }
+      }
 
       setLastRefreshed(new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (err) {
@@ -211,6 +264,19 @@ export default function MaintenanceDashboardPage() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (
+        tab === 'issues' ||
+        tab === 'repairs' ||
+        tab === 'inspections' ||
+        tab === 'plans' ||
+        tab === 'analytics'
+      ) {
+        setActiveTab(tab);
+      }
+    }
     loadData();
   }, []);
 
@@ -238,17 +304,99 @@ export default function MaintenanceDashboardPage() {
   const filteredRepairs = useMemo(() => {
     return repairs.filter((log) => {
       if (repairStatusFilter !== 'ALL' && log.status !== repairStatusFilter) return false;
+      if (repairTypeFilter !== 'ALL' && (log.serviceType || 'REPAIR') !== repairTypeFilter) return false;
+      if (repairDateFrom) {
+        const logTime = new Date(log.sentDate).getTime();
+        const fromTime = new Date(`${repairDateFrom}T00:00:00+07:00`).getTime();
+        if (logTime < fromTime) return false;
+      }
+      if (repairDateTo) {
+        const logTime = new Date(log.sentDate).getTime();
+        const toTime = new Date(`${repairDateTo}T23:59:59+07:00`).getTime();
+        if (logTime > toTime) return false;
+      }
       if (repairSearch) {
         const q = repairSearch.toLowerCase();
         const code = log.asset?.assetCode?.toLowerCase() || '';
+        const gov = log.asset?.govAssetCode?.toLowerCase() || '';
         const name = log.asset?.item?.name?.toLowerCase() || '';
         const shop = log.repairShop?.toLowerCase() || '';
+        const tech = log.technicianName?.toLowerCase() || '';
+        const recNo = log.serviceRecordNo?.toLowerCase() || '';
         const issueText = log.issue?.toLowerCase() || '';
-        if (!code.includes(q) && !name.includes(q) && !shop.includes(q) && !issueText.includes(q)) return false;
+        const diag = log.diagnosis?.toLowerCase() || '';
+        if (
+          !code.includes(q) &&
+          !gov.includes(q) &&
+          !name.includes(q) &&
+          !shop.includes(q) &&
+          !tech.includes(q) &&
+          !recNo.includes(q) &&
+          !issueText.includes(q) &&
+          !diag.includes(q)
+        ) {
+          return false;
+        }
       }
       return true;
     });
-  }, [repairs, repairStatusFilter, repairSearch]);
+  }, [repairs, repairStatusFilter, repairTypeFilter, repairDateFrom, repairDateTo, repairSearch]);
+
+  // Delete Repair Record (ADMIN / OFFICER only)
+  const handleDeleteRepairRecord = async (record: MaintenanceLogRecord) => {
+    try {
+      const res = await fetch(`/api/maintenance/${record.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        await loadData(true);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'ลบรายการซ่อมไม่สำเร็จ');
+      }
+    } catch {
+      alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    }
+  };
+
+  // Export Repairs Registry to Excel
+  const handleExportRepairsExcel = () => {
+    if (filteredRepairs.length === 0) {
+      alert('ไม่มีรายการซ่อมบำรุงตามเงื่อนไขที่กรองไว้สำหรับส่งออก');
+      return;
+    }
+    const rows = filteredRepairs.map((log, index) => {
+      const parts = sanitizePartsUsed(log.partsUsed);
+      const files = normalizeMaintenanceAttachments(log.attachments);
+      return {
+        ลำดับ: index + 1,
+        เลขที่ใบงาน: log.serviceRecordNo || '-',
+        ประเภทงาน: getServiceTypeLabel(log.serviceType),
+        รหัสแล็บ: log.asset?.assetCode || '-',
+        เลขครุภัณฑ์ราชการ: log.asset?.govAssetCode || '-',
+        ชื่อครุภัณฑ์: log.asset?.item?.name || '-',
+        อาการชำรุด: log.issue || '-',
+        สาเหตุที่ตรวจพบ: log.diagnosis || '-',
+        รายการอะไหล่: parts.length > 0 ? parts.map((p) => `${p.name} x${p.qty}`).join(', ') : '-',
+        สรุปผลการแก้ไข: log.technicianNote || '-',
+        คำแนะนำ: log.recommendation || '-',
+        บริษัท_ศูนย์ซ่อม: log.repairShop || '-',
+        ช่างผู้ซ่อม: log.technicianName || '-',
+        สถานะประกัน: getWarrantyStatusLabel(log.warrantyStatus),
+        ค่าใช้จ่าย_บาท: Number(log.repairCost) || 0,
+        วันที่แจ้งซ่อม: log.reportedDate ? new Date(log.reportedDate).toLocaleDateString('th-TH') : '-',
+        วันที่ส่งซ่อม: log.sentDate ? new Date(log.sentDate).toLocaleDateString('th-TH') : '-',
+        วันที่ปิดงาน: log.completedDate ? new Date(log.completedDate).toLocaleDateString('th-TH') : '-',
+        สถานะ: getRepairStatusLabel(log.status),
+        จำนวนไฟล์แนบ: files.length,
+        ผู้บันทึก: log.handledBy?.name || '-',
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'ทะเบียนซ่อมบำรุง');
+    const stamp = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(wb, `ทะเบียนประวัติการซ่อมบำรุง_${stamp}.xlsx`);
+  };
 
   // Filtered Assets for PM
   const filteredAssets = useMemo(() => {
@@ -344,7 +492,7 @@ export default function MaintenanceDashboardPage() {
   // Handle Issue Action (Acknowledge, Send to Repair, Resolve)
   const handleExecuteIssueAction = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!actionIssueTarget || !issueActionType) return;
+    if (!actionIssueTarget || !issueActionType || issueActionUploading) return;
     setIssueActionSubmitting(true);
     try {
       const res = await fetch(`/api/maintenance/issues/${actionIssueTarget.id}`, {
@@ -356,6 +504,7 @@ export default function MaintenanceDashboardPage() {
           userId: currentUser?.id,
           repairShop: issueRepairShop,
           repairCost: issueRepairCost,
+          attachments: issueActionAttachments,
         }),
       });
 
@@ -363,6 +512,7 @@ export default function MaintenanceDashboardPage() {
         setActionIssueTarget(null);
         setIssueActionType(null);
         setIssueActionNote('');
+        setIssueActionAttachments([]);
         await loadData(true);
       } else {
         const err = await res.json();
@@ -378,6 +528,7 @@ export default function MaintenanceDashboardPage() {
   // Handle Manual Repair Creation
   const handleCreateNewRepair = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newRepairUploading) return;
     if (!newRepairForm.assetId || !newRepairForm.issue) {
       alert('กรุณาเลือกอุปกรณ์และระบุอาการชำรุด');
       return;
@@ -395,6 +546,7 @@ export default function MaintenanceDashboardPage() {
           repairCost: newRepairForm.repairCost,
           technicianNote: newRepairForm.technicianNote,
           userId: currentUser?.id,
+          attachments: newRepairAttachments,
         }),
       });
 
@@ -407,6 +559,7 @@ export default function MaintenanceDashboardPage() {
           repairCost: 0,
           technicianNote: '',
         });
+        setNewRepairAttachments([]);
         await loadData(true);
       } else {
         const err = await res.json();
@@ -422,7 +575,7 @@ export default function MaintenanceDashboardPage() {
   // Handle Complete Repair (Return to stock)
   const handleCompleteRepairSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!completeRepairTarget) return;
+    if (!completeRepairTarget || completeUploading) return;
     setCompleteSubmitting(true);
     try {
       const res = await fetch('/api/maintenance', {
@@ -435,11 +588,13 @@ export default function MaintenanceDashboardPage() {
           technicianNote: completeForm.technicianNote,
           repairCost: completeForm.repairCost,
           repairShop: completeForm.repairShop || completeRepairTarget.repairShop,
+          attachments: completeAttachments,
         }),
       });
 
       if (res.ok) {
         setCompleteRepairTarget(null);
+        setCompleteAttachments([]);
         await loadData(true);
       } else {
         const err = await res.json();
@@ -852,6 +1007,26 @@ export default function MaintenanceDashboardPage() {
           </Link>
           {isStaff && (
             <>
+              {canManageRepairs && (
+                <button
+                  type="button"
+                  onClick={() => setShowDriveSetupModal(true)}
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                    driveConfigured
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                      : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                  }`}
+                  title="สถานะและคู่มือเชื่อมต่อพื้นที่เก็บไฟล์หลักฐานแจ้งซ่อม (KU Drive / Google Drive)"
+                >
+                  <Cloud className="w-4 h-4" />
+                  <span>{driveProviderName}</span>
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      driveConfigured ? 'bg-emerald-500' : 'bg-amber-400'
+                    }`}
+                  />
+                </button>
+              )}
               <button
                 onClick={() => setShowCreatePlanModal(true)}
                 className="px-3.5 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
@@ -859,13 +1034,16 @@ export default function MaintenanceDashboardPage() {
                 <CalendarCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 <span>+ สร้างแผนงานตรวจ</span>
               </button>
-              <button
-                onClick={() => setShowNewRepairModal(true)}
-                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-600/20 transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>แจ้งส่งซ่อมใหม่</span>
-              </button>
+              {canManageRepairs && (
+                <button
+                  type="button"
+                  onClick={() => setServiceRecordFormState({ open: true, record: null })}
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md shadow-teal-600/20 transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>บันทึกใบงานซ่อม</span>
+                </button>
+              )}
             </>
           )}
         </div>
@@ -948,6 +1126,27 @@ export default function MaintenanceDashboardPage() {
       {/* Tabs Navigation */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-200/70 dark:bg-slate-850 rounded-2xl max-w-fit">
         <button
+          onClick={() => setActiveTab('repairs')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'repairs'
+              ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />
+          <span>ทะเบียนรายการซ่อมแซม</span>
+          {stats.underRepair > 0 ? (
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">
+              {stats.underRepair}
+            </span>
+          ) : repairs.length > 0 ? (
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+              {repairs.length}
+            </span>
+          ) : null}
+        </button>
+
+        <button
           onClick={() => setActiveTab('issues')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
             activeTab === 'issues'
@@ -960,23 +1159,6 @@ export default function MaintenanceDashboardPage() {
           {stats.pendingIssues > 0 && (
             <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-500 text-white">
               {stats.pendingIssues}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('repairs')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'repairs'
-              ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <Wrench className="w-4 h-4" />
-          <span>ทะเบียนส่งซ่อมบำรุง</span>
-          {stats.underRepair > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">
-              {stats.underRepair}
             </span>
           )}
         </button>
@@ -1182,16 +1364,30 @@ export default function MaintenanceDashboardPage() {
                         </div>
                       </div>
 
-                      {issue.photoUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setPreviewPhoto(issue.photoUrl)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-teal-700 dark:text-teal-300 text-[10px] font-bold transition cursor-pointer"
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                          <span>ดูรูปภาพ</span>
-                        </button>
-                      )}
+                      {(() => {
+                        const issueFiles = normalizeMaintenanceAttachments(
+                          issue.attachments,
+                          issue.photoUrl
+                        );
+                        if (issueFiles.length === 0) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAttachmentViewer({
+                                title: `หลักฐานการแจ้งซ่อม ${issue.reportNumber}`,
+                                attachments: issueFiles,
+                              })
+                            }
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[10px] font-bold transition cursor-pointer"
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
+                            <span>
+                              หลักฐาน ({issueFiles.length} ไฟล์)
+                            </span>
+                          </button>
+                        );
+                      })()}
                     </div>
 
                     {/* Action Buttons for Staff */}
@@ -1204,6 +1400,7 @@ export default function MaintenanceDashboardPage() {
                               setActionIssueTarget(issue);
                               setIssueActionType('ACKNOWLEDGE');
                               setIssueActionNote('เจ้าหน้าที่รับเรื่องเรียบร้อย กำลังเข้าตรวจสอบสภาพอุปกรณ์');
+                              setIssueActionAttachments([]);
                             }}
                             className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
                           >
@@ -1217,6 +1414,7 @@ export default function MaintenanceDashboardPage() {
                             setActionIssueTarget(issue);
                             setIssueActionType('RESOLVE');
                             setIssueActionNote('ตรวจสอบและแก้ไขเรียบร้อย พร้อมใช้งานในห้องแล็บ');
+                            setIssueActionAttachments([]);
                           }}
                           className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition cursor-pointer"
                         >
@@ -1231,6 +1429,7 @@ export default function MaintenanceDashboardPage() {
                               setIssueActionType('SEND_TO_REPAIR');
                               setIssueActionNote(`ส่งซ่อมจากเรื่องแจ้ง ${issue.reportNumber}`);
                               setIssueRepairShop('ศูนย์ซ่อมบำรุง / บริษัทผู้ผลิต');
+                              setIssueActionAttachments([]);
                             }}
                             className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow transition flex items-center gap-1 cursor-pointer"
                           >
@@ -1248,32 +1447,112 @@ export default function MaintenanceDashboardPage() {
         </div>
       )}
 
-      {/* TAB 2: REPAIRS TABLE */}
+      {/* TAB 2: REPAIRS / SERVICE RECORDS REGISTRY */}
       {activeTab === 'repairs' && (
         <div className="space-y-4">
-          {/* Filter & Search Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="ค้นหารหัสแล็บ, ชื่ออุปกรณ์, ร้านซ่อม, อาการชำรุด..."
-                value={repairSearch}
-                onChange={(e) => setRepairSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 text-slate-900 dark:text-slate-100"
-              />
+          {/* Filter, Search & Actions Bar */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="ค้นหารหัสแล็บ, ชื่อครุภัณฑ์, เลขที่ใบงาน (Service Record No.), บริษัท, ช่าง, อาการชำรุด..."
+                  value={repairSearch}
+                  onChange={(e) => setRepairSearch(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={repairStatusFilter}
+                  onChange={(e) => setRepairStatusFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 font-medium"
+                >
+                  <option value="ALL">สถานะทั้งหมด</option>
+                  <option value="UNDER_REPAIR">กำลังส่งซ่อม</option>
+                  <option value="COMPLETED">ซ่อมเสร็จแล้ว</option>
+                  <option value="CANNOT_REPAIR">ซ่อมไม่ได้ / รอจำหน่าย</option>
+                </select>
+
+                <select
+                  value={repairTypeFilter}
+                  onChange={(e) => setRepairTypeFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 font-medium"
+                >
+                  <option value="ALL">ประเภทงานทั้งหมด</option>
+                  <option value="REPAIR">งานซ่อมแซม</option>
+                  <option value="PART_REPLACEMENT">เปลี่ยนอะไหล่ / บำรุงรักษา</option>
+                  <option value="INSPECTION">ตรวจเช็ค / สอบเทียบ</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleExportRepairsExcel}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>ส่งออก Excel</span>
+                </button>
+
+                {canManageRepairs && (
+                  <button
+                    type="button"
+                    onClick={() => setServiceRecordFormState({ open: true, record: null })}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ บันทึกใบงาน / ประวัติซ่อม</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <select
-                value={repairStatusFilter}
-                onChange={(e) => setRepairStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 font-medium"
-              >
-                <option value="ALL">สถานะทั้งหมด</option>
-                <option value="UNDER_REPAIR">กำลังส่งซ่อม (Under Repair)</option>
-                <option value="COMPLETED">ซ่อมเสร็จแล้ว (Completed)</option>
-              </select>
+            {/* Optional Date Range Row */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-slate-600 dark:text-slate-400">ช่วงวันที่ส่งซ่อม:</span>
+                <input
+                  type="date"
+                  value={repairDateFrom}
+                  onChange={(e) => setRepairDateFrom(e.target.value)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200"
+                />
+                <span>ถึง</span>
+                <input
+                  type="date"
+                  value={repairDateTo}
+                  onChange={(e) => setRepairDateTo(e.target.value)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200"
+                />
+                {(repairDateFrom || repairDateTo || repairTypeFilter !== 'ALL' || repairStatusFilter !== 'ALL' || repairSearch) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRepairDateFrom('');
+                      setRepairDateTo('');
+                      setRepairTypeFilter('ALL');
+                      setRepairStatusFilter('ALL');
+                      setRepairSearch('');
+                    }}
+                    className="text-teal-600 dark:text-teal-400 font-bold hover:underline cursor-pointer"
+                  >
+                    ล้างตัวกรอง
+                  </button>
+                )}
+              </div>
+              <div>
+                แสดง <b className="text-slate-800 dark:text-slate-200">{filteredRepairs.length}</b> รายการ
+                (รวมค่าซ่อม{' '}
+                <b className="font-mono text-teal-700 dark:text-teal-400">
+                  ฿
+                  {filteredRepairs
+                    .reduce((s, r) => s + (Number(r.repairCost) || 0), 0)
+                    .toLocaleString('th-TH')}
+                </b>
+                )
+              </div>
             </div>
           </div>
 
@@ -1283,18 +1562,18 @@ export default function MaintenanceDashboardPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                   <tr>
-                    <th className="py-3.5 px-4">รหัส / อุปกรณ์</th>
-                    <th className="py-3.5 px-4">อาการชำรุด</th>
-                    <th className="py-3.5 px-4">ศูนย์ซ่อม / ร้าน</th>
-                    <th className="py-3.5 px-4">วันที่ส่งซ่อม</th>
-                    <th className="py-3.5 px-4">ค่าใช้จ่าย (฿)</th>
+                    <th className="py-3.5 px-4">ครุภัณฑ์ / เลขที่ใบงาน</th>
+                    <th className="py-3.5 px-4">อาการชำรุด / สาเหตุ / หลักฐาน</th>
+                    <th className="py-3.5 px-4">บริษัท / ช่างผู้ซ่อม</th>
+                    <th className="py-3.5 px-4">วันที่ซ่อม - ปิดงาน</th>
+                    <th className="py-3.5 px-4">ค่าใช้จ่าย / ประกัน</th>
                     <th className="py-3.5 px-4">สถานะ</th>
                     <th className="py-3.5 px-4 text-right">การจัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {loading ? (
-                    <TableLoadingRow colSpan={7} message="กำลังโหลดข้อมูลการส่งซ่อม..." />
+                    <TableLoadingRow colSpan={7} message="กำลังโหลดทะเบียนประวัติการซ่อมบำรุง..." />
                   ) : filteredRepairs.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
@@ -1304,76 +1583,156 @@ export default function MaintenanceDashboardPage() {
                   ) : (
                     filteredRepairs.map((log) => {
                       const isUnderRepair = log.status === 'UNDER_REPAIR';
+                      const isCannotRepair = log.status === 'CANNOT_REPAIR';
+                      const logFiles = normalizeMaintenanceAttachments(log.attachments);
+
                       return (
                         <tr key={log.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
                           <td className="py-3 px-4">
-                            <div className="font-bold text-slate-900 dark:text-slate-100">
-                              {log.asset?.item?.name}
-                            </div>
-                            <div className="font-mono text-[11px] text-teal-700 dark:text-teal-400">
-                              {log.asset?.assetCode}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 max-w-xs text-slate-700 dark:text-slate-300">
-                            {log.issue}
-                            {log.technicianNote && (
-                              <div className="text-[10px] text-slate-400 mt-0.5">
-                                หมายเหตุ: {log.technicianNote}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                            {log.repairShop || 'ช่างประจำคณะ'}
-                          </td>
-                          <td className="py-3 px-4 text-slate-500 text-[11px]">
-                            <div>{new Date(log.sentDate).toLocaleDateString('th-TH')}</div>
-                            {log.completedDate && (
-                              <div className="text-[10px] text-emerald-600">
-                                เสร็จ: {new Date(log.completedDate).toLocaleDateString('th-TH')}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">
-                            {Number(log.repairCost) > 0
-                              ? `฿${Number(log.repairCost).toLocaleString('th-TH')}`
-                              : '-'}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span
-                              className={`px-2.5 py-1 rounded-xl text-[10px] font-bold ${
-                                isUnderRepair
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                              }`}
+                            <button
+                              type="button"
+                              onClick={() => log.assetId && setAssetHistoryId(log.assetId)}
+                              className="text-left group cursor-pointer"
+                              title="คลิกเพื่อดูไทม์ไลน์ประวัติการซ่อมทั้งหมดของครุภัณฑ์ชิ้นนี้"
                             >
-                              {isUnderRepair ? 'กำลังซ่อมแซม' : 'ซ่อมเสร็จแล้ว'}
-                            </span>
+                              <div className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-600 transition flex items-center gap-1">
+                                <span>{log.asset?.item?.name}</span>
+                                <History className="w-3 h-3 opacity-0 group-hover:opacity-100 text-teal-600 transition" />
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                <span className="font-mono text-[11px] font-bold text-teal-700 dark:text-teal-400">
+                                  {log.asset?.assetCode}
+                                </span>
+                                {log.serviceRecordNo && (
+                                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
+                                    {log.serviceRecordNo}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">
+                                {getServiceTypeLabel(log.serviceType)}
+                              </div>
+                            </button>
                           </td>
-                          <td className="py-3 px-4 text-right">
-                            {isStaff && isUnderRepair ? (
+
+                          <td className="py-3 px-4 max-w-xs text-slate-700 dark:text-slate-300">
+                            <div className="font-medium leading-snug">{log.issue}</div>
+                            {log.diagnosis && (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                <b>สาเหตุ:</b> {log.diagnosis}
+                              </div>
+                            )}
+                            {log.technicianNote && (
+                              <div className="text-[10px] text-slate-400 mt-0.5 line-clamp-2">
+                                <b>ผลซ่อม:</b> {log.technicianNote}
+                              </div>
+                            )}
+                            {logFiles.length > 0 && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setCompleteRepairTarget(log);
-                                  setCompleteForm({
-                                    repairCost: log.repairCost || 0,
-                                    repairShop: log.repairShop || '',
-                                    technicianNote: 'ซ่อมแซมและทดสอบระบบการทำงานเรียบร้อย สมบูรณ์พร้อมใช้งาน คืนเข้าสต็อก',
-                                  });
-                                }}
-                                className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] shadow transition cursor-pointer"
+                                onClick={() =>
+                                  setAttachmentViewer({
+                                    title: `หลักฐานการซ่อม ${log.serviceRecordNo || log.asset?.assetCode || ''} (${log.asset?.item?.name || ''})`,
+                                    attachments: logFiles,
+                                  })
+                                }
+                                className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold transition cursor-pointer"
                               >
-                                ตรวจรับคืนสต็อก
+                                <Cloud className="w-3 h-3" />
+                                <span>หลักฐาน ({logFiles.length} ไฟล์)</span>
                               </button>
-                            ) : (
-                              <Link
-                                href={`/asset/${encodeURIComponent(log.asset?.assetCode || '')}`}
-                                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition inline-flex items-center gap-1"
-                              >
-                                <span>ดูข้อมูล</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </Link>
                             )}
+                          </td>
+
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                            <div className="font-medium text-slate-800 dark:text-slate-200">
+                              {log.repairShop || 'ช่างประจำคณะ'}
+                            </div>
+                            {log.technicianName && (
+                              <div className="text-[10px] text-slate-400 mt-0.5">
+                                ช่าง: {log.technicianName}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 text-slate-500 text-[11px] whitespace-nowrap">
+                            <div>ส่ง: {new Date(log.sentDate).toLocaleDateString('th-TH')}</div>
+                            {log.completedDate && (
+                              <div className="text-[10px] text-emerald-600 font-semibold">
+                                ปิดงาน: {new Date(log.completedDate).toLocaleDateString('th-TH')}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4">
+                            <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                              {Number(log.repairCost) > 0
+                                ? `฿${Number(log.repairCost).toLocaleString('th-TH')}`
+                                : '฿0'}
+                            </div>
+                            {log.warrantyStatus && (
+                              <div className="text-[10px] text-slate-400 mt-0.5">
+                                {getWarrantyStatusLabel(log.warrantyStatus)}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap ${
+                                isUnderRepair
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                  : isCannotRepair
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              }`}
+                            >
+                              {getRepairStatusLabel(log.status)}
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setDetailRepairRecord(log)}
+                                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                                title="ดูรายละเอียดใบงานซ่อม / พิมพ์ PDF"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>ดูใบงาน</span>
+                              </button>
+
+                              {canManageRepairs && (
+                                <button
+                                  type="button"
+                                  onClick={() => setServiceRecordFormState({ open: true, record: log })}
+                                  className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                                  title="แก้ไขข้อมูลหรือแนบไฟล์เพิ่ม"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>แก้ไข</span>
+                                </button>
+                              )}
+
+                              {canManageRepairs && isUnderRepair && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCompleteRepairTarget(log);
+                                    setCompleteForm({
+                                      repairCost: log.repairCost || 0,
+                                      repairShop: log.repairShop || '',
+                                      technicianNote: 'ซ่อมแซมและทดสอบระบบการทำงานเรียบร้อย สมบูรณ์พร้อมใช้งาน คืนเข้าสต็อก',
+                                    });
+                                    setCompleteAttachments([]);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] shadow transition cursor-pointer"
+                                >
+                                  รับคืนสต็อก
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -2002,27 +2361,89 @@ export default function MaintenanceDashboardPage() {
         </div>
       )}
 
-      {/* MODAL 1: PREVIEW PHOTO */}
-      {previewPhoto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fadeIn">
-          <div className="relative max-w-2xl w-full bg-white dark:bg-slate-900 rounded-3xl overflow-hidden shadow-2xl p-4">
-            <button
-              onClick={() => setPreviewPhoto(null)}
-              className="absolute top-4 right-4 p-2 rounded-full bg-slate-900/60 text-white hover:bg-slate-900 transition z-10"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="max-h-[80vh] overflow-auto rounded-2xl">
-              <img src={previewPhoto} alt="จุดชำรุด" className="w-full h-auto object-contain rounded-2xl" />
-            </div>
-          </div>
-        </div>
+      {/* MODAL 1: ATTACHMENT VIEWER (KU Drive / Google Drive Photos & Reports) */}
+      {attachmentViewer && (
+        <MaintenanceAttachmentViewerModal
+          title={attachmentViewer.title}
+          attachments={attachmentViewer.attachments}
+          initialIndex={attachmentViewer.initialIndex}
+          onClose={() => setAttachmentViewer(null)}
+        />
+      )}
+
+      {/* GOOGLE DRIVE / KU DRIVE SETUP MODAL (ADMIN / OFFICER Only) */}
+      {showDriveSetupModal && canManageRepairs && (
+        <GoogleDriveSetupModal
+          onClose={() => {
+            setShowDriveSetupModal(false);
+            loadData(true);
+          }}
+        />
+      )}
+
+      {/* SERVICE RECORD CREATE / EDIT MODAL (ADMIN / OFFICER Only) */}
+      {serviceRecordFormState.open && canManageRepairs && (
+        <ServiceRecordFormModal
+          assets={assets}
+          initialRecord={serviceRecordFormState.record}
+          defaultAssetId={serviceRecordFormState.defaultAssetId}
+          currentUser={currentUser}
+          onClose={() => setServiceRecordFormState({ open: false, record: null })}
+          onSaved={async () => {
+            await loadData(true);
+          }}
+        />
+      )}
+
+      {/* SERVICE RECORD DETAIL & PRINT MODAL */}
+      {detailRepairRecord && (
+        <ServiceRecordDetailModal
+          record={detailRepairRecord}
+          canManage={canManageRepairs}
+          onClose={() => setDetailRepairRecord(null)}
+          onEdit={(rec) => {
+            setDetailRepairRecord(null);
+            setServiceRecordFormState({ open: true, record: rec });
+          }}
+          onDelete={handleDeleteRepairRecord}
+          onViewAttachments={(title, files, idx) =>
+            setAttachmentViewer({ title, attachments: files, initialIndex: idx })
+          }
+          onOpenAssetHistory={(aId) => {
+            setDetailRepairRecord(null);
+            setAssetHistoryId(aId);
+          }}
+        />
+      )}
+
+      {/* PER-ASSET REPAIR TIMELINE MODAL */}
+      {assetHistoryId && (
+        <AssetRepairHistoryModal
+          asset={
+            assets.find((a) => a.id === assetHistoryId) ||
+            repairs.find((r) => r.assetId === assetHistoryId)?.asset
+          }
+          logs={repairs.filter((r) => r.assetId === assetHistoryId)}
+          canManage={canManageRepairs}
+          onClose={() => setAssetHistoryId(null)}
+          onSelectRecord={(rec) => {
+            setAssetHistoryId(null);
+            setDetailRepairRecord(rec);
+          }}
+          onCreateNewForAsset={(aId) => {
+            setAssetHistoryId(null);
+            setServiceRecordFormState({ open: true, record: null, defaultAssetId: aId });
+          }}
+          onViewAttachments={(title, files) =>
+            setAttachmentViewer({ title, attachments: files })
+          }
+        />
       )}
 
       {/* MODAL 2: EXECUTE ISSUE ACTION (Acknowledge / Send to Repair / Resolve) */}
       {actionIssueTarget && issueActionType && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 flex items-center justify-center font-bold">
@@ -2098,6 +2519,26 @@ export default function MaintenanceDashboardPage() {
                 />
               </div>
 
+              {(issueActionType === 'SEND_TO_REPAIR' || issueActionType === 'RESOLVE') && (
+                <MaintenanceAttachmentUploader
+                  attachments={issueActionAttachments}
+                  onChange={setIssueActionAttachments}
+                  assetId={actionIssueTarget.assetId}
+                  assetCode={actionIssueTarget.asset?.assetCode}
+                  uploadedBy={currentUser?.name}
+                  userId={currentUser?.id}
+                  defaultCategory={issueActionType === 'SEND_TO_REPAIR' ? 'REPORT' : 'RECEIPT'}
+                  compact
+                  onUploadingChange={setIssueActionUploading}
+                  label={
+                    issueActionType === 'SEND_TO_REPAIR'
+                      ? 'แนบไฟล์รายงานส่งซ่อม / ใบเสนอราคาเพิ่มเติม (KU Drive)'
+                      : 'แนบหลักฐานการแก้ไขเสร็จสิ้นเพิ่มเติม (KU Drive)'
+                  }
+                  helperText="ไฟล์หลักฐานเดิมจากใบแจ้งปัญหาจะถูกโอนแนบติดไปด้วยอัตโนมัติ"
+                />
+              )}
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -2108,10 +2549,14 @@ export default function MaintenanceDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={issueActionSubmitting}
+                  disabled={issueActionSubmitting || issueActionUploading}
                   className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold shadow transition disabled:opacity-50 cursor-pointer"
                 >
-                  {issueActionSubmitting ? 'กำลังบันทึก...' : 'ยืนยันทำรายการ'}
+                  {issueActionSubmitting
+                    ? 'กำลังบันทึก...'
+                    : issueActionUploading
+                      ? 'กำลังอัปโหลดไฟล์...'
+                      : 'ยืนยันทำรายการ'}
                 </button>
               </div>
             </form>
@@ -2122,7 +2567,7 @@ export default function MaintenanceDashboardPage() {
       {/* MODAL 3: NEW REPAIR TICKET (MANUAL) */}
       {showNewRepairModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950 text-rose-600 flex items-center justify-center">
@@ -2202,6 +2647,20 @@ export default function MaintenanceDashboardPage() {
                 />
               </div>
 
+              <MaintenanceAttachmentUploader
+                attachments={newRepairAttachments}
+                onChange={setNewRepairAttachments}
+                assetId={newRepairForm.assetId || undefined}
+                assetCode={assets.find((a) => a.id === newRepairForm.assetId)?.assetCode}
+                uploadedBy={currentUser?.name}
+                userId={currentUser?.id}
+                defaultCategory="REPORT"
+                compact
+                onUploadingChange={setNewRepairUploading}
+                label="แนบไฟล์รายงานชำรุด / ใบแจ้งซ่อม / รูปหลักฐาน (KU Drive)"
+                helperText="รูปถ่ายความเสียหายหรือเอกสาร PDF/Word/Excel สูงสุด 5 ไฟล์"
+              />
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -2212,10 +2671,14 @@ export default function MaintenanceDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={newRepairSubmitting}
+                  disabled={newRepairSubmitting || newRepairUploading}
                   className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold shadow transition disabled:opacity-50 cursor-pointer"
                 >
-                  {newRepairSubmitting ? 'กำลังบันทึก...' : 'บันทึกส่งซ่อม'}
+                  {newRepairSubmitting
+                    ? 'กำลังบันทึก...'
+                    : newRepairUploading
+                      ? 'กำลังอัปโหลดไฟล์...'
+                      : 'บันทึกส่งซ่อม'}
                 </button>
               </div>
             </form>
@@ -2226,7 +2689,7 @@ export default function MaintenanceDashboardPage() {
       {/* MODAL 4: COMPLETE REPAIR (RETURN TO STOCK) */}
       {completeRepairTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center">
@@ -2280,6 +2743,20 @@ export default function MaintenanceDashboardPage() {
                 />
               </div>
 
+              <MaintenanceAttachmentUploader
+                attachments={completeAttachments}
+                onChange={setCompleteAttachments}
+                assetId={completeRepairTarget.assetId}
+                assetCode={completeRepairTarget.asset?.assetCode}
+                uploadedBy={currentUser?.name}
+                userId={currentUser?.id}
+                defaultCategory="RECEIPT"
+                compact
+                onUploadingChange={setCompleteUploading}
+                label="แนบใบเสร็จ / รายงานผลการซ่อม / รูปหลังซ่อม (KU Drive)"
+                helperText="ไฟล์แนบใหม่จะถูกเพิ่มต่อจากหลักฐานการแจ้งซ่อมเดิมโดยไม่ทับไฟล์เก่า"
+              />
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -2290,10 +2767,14 @@ export default function MaintenanceDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={completeSubmitting}
+                  disabled={completeSubmitting || completeUploading}
                   className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold shadow transition disabled:opacity-50 cursor-pointer"
                 >
-                  {completeSubmitting ? 'กำลังบันทึก...' : 'ยืนยันคืนสต็อกพร้อมใช้'}
+                  {completeSubmitting
+                    ? 'กำลังบันทึก...'
+                    : completeUploading
+                      ? 'กำลังอัปโหลดไฟล์...'
+                      : 'ยืนยันคืนสต็อกพร้อมใช้'}
                 </button>
               </div>
             </form>
@@ -2304,7 +2785,7 @@ export default function MaintenanceDashboardPage() {
       {/* MODAL 5: DIGITAL CHECKLIST INSPECTION (PM) */}
       {checklistTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 flex items-center justify-center">
@@ -2459,7 +2940,7 @@ export default function MaintenanceDashboardPage() {
       {/* MODAL 6: QUICK INTERVAL CONFIGURATION */}
       {intervalModalTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600 flex items-center justify-center">

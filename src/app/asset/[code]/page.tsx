@@ -37,6 +37,11 @@ import {
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ThemeToggle from '@/components/common/ThemeToggle';
+import MaintenanceAttachmentUploader from '@/components/maintenance/MaintenanceAttachmentUploader';
+import {
+  MaintenanceAttachment,
+  extractPrimaryPhotoUrl,
+} from '@/lib/maintenance-attachments';
 
 export default function PublicAssetPage() {
   const params = useParams();
@@ -59,8 +64,9 @@ export default function PublicAssetPage() {
     reporterName: '',
     reporterRole: 'STUDENT',
     contactPhone: '',
-    photoUrl: '',
   });
+  const [issueAttachments, setIssueAttachments] = useState<MaintenanceAttachment[]>([]);
+  const [issueUploadingFiles, setIssueUploadingFiles] = useState(false);
 
   // Digital Checklist Inspection Modal (Staff only)
   const isStaff = currentUser && ['ADMIN', 'OFFICER', 'APPROVER'].includes(currentUser.role);
@@ -126,24 +132,12 @@ export default function PublicAssetPage() {
     }
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert('ขนาดไฟล์ภาพต้องไม่เกิน 5 MB');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        setIssueForm((prev) => ({ ...prev, photoUrl: String(event.target?.result) }));
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleSubmitIssue = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (issueUploadingFiles) {
+      alert('กรุณารอให้อัปโหลดไฟล์เข้า KU Drive เสร็จสิ้นก่อนกดส่ง');
+      return;
+    }
     if (!issueForm.issueDescription.trim()) {
       alert('กรุณาระบุอาการชำรุดหรือปัญหาที่พบ');
       return;
@@ -162,13 +156,16 @@ export default function PublicAssetPage() {
           reporterName: issueForm.reporterName,
           reporterRole: issueForm.reporterRole,
           contactPhone: issueForm.contactPhone,
-          photoUrl: issueForm.photoUrl,
+          photoUrl: extractPrimaryPhotoUrl(issueAttachments),
+          attachments: issueAttachments,
+          userId: currentUser?.id,
         }),
       });
 
       const data = await res.json();
       if (res.ok) {
         setReportSuccessCode(data.report?.reportNumber || 'REP-SUCCESS');
+        setIssueAttachments([]);
         // Refresh asset details
         const refreshRes = await fetch(`/api/assets/public/${encodeURIComponent(rawCode)}`);
         if (refreshRes.ok) setAsset(await refreshRes.json());
@@ -752,7 +749,7 @@ export default function PublicAssetPage() {
       {/* Quick Issue Report Modal */}
       {reportModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-y-auto max-h-[90vh] p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
@@ -888,23 +885,18 @@ export default function PublicAssetPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                    แนบรูปภาพจุดที่ชำรุด (ถ้ามี)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handlePhotoUpload}
-                    className="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 dark:file:bg-teal-950 dark:file:text-teal-300"
-                  />
-                  {issueForm.photoUrl && (
-                    <div className="mt-2 w-20 h-20 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                      <img src={issueForm.photoUrl} alt="Preview" className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                </div>
+                <MaintenanceAttachmentUploader
+                  attachments={issueAttachments}
+                  onChange={setIssueAttachments}
+                  assetId={asset.id}
+                  assetCode={asset.assetCode}
+                  uploadedBy={issueForm.reporterName || currentUser?.name}
+                  userId={currentUser?.id}
+                  compact
+                  onUploadingChange={setIssueUploadingFiles}
+                  label="แนบไฟล์รายงานหรือรูปภาพจุดที่ชำรุด (KU Drive)"
+                  helperText="รูปถ่าย JPG/PNG หรือเอกสาร PDF/Word สูงสุด 5 ไฟล์"
+                />
 
                 <div className="pt-2 flex items-center justify-end gap-2">
                   <button
@@ -916,11 +908,17 @@ export default function PublicAssetPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={reportSubmitting}
+                    disabled={reportSubmitting || issueUploadingFiles}
                     className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold shadow-md transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{reportSubmitting ? 'กำลังส่งข้อมูล...' : 'ส่งเรื่องแจ้งปัญหา'}</span>
+                    <span>
+                      {reportSubmitting
+                        ? 'กำลังส่งข้อมูล...'
+                        : issueUploadingFiles
+                          ? 'กำลังอัปโหลดไฟล์...'
+                          : 'ส่งเรื่องแจ้งปัญหา'}
+                    </span>
                   </button>
                 </div>
               </form>
@@ -932,7 +930,7 @@ export default function PublicAssetPage() {
       {/* Staff Digital Checklist Modal */}
       {inspectModalOpen && isStaff && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">

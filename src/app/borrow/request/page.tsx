@@ -301,8 +301,10 @@ function BorrowRequestContent() {
       </div>
 
       {/* Hero Banner */}
-      <div className="bg-gradient-to-br from-indigo-600 to-blue-700 text-white rounded-3xl p-6 md:p-8 shadow-xl mb-8 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+      <div className="bg-gradient-to-br from-indigo-600 to-blue-700 text-white rounded-3xl p-6 md:p-8 shadow-xl mb-8 relative">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+        </div>
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur-md rounded-lg text-xs font-semibold mb-3">

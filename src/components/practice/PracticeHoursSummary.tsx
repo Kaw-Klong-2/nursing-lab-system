@@ -1527,7 +1527,7 @@ export default function PracticeHoursSummary({
             </div>
 
             {/* Itemized Session Table in Modal */}
-            <div className="flex-1 overflow-y-auto space-y-2 border border-slate-100 dark:border-slate-800 rounded-2xl p-1">
+            <div className="flex-1 overflow-auto space-y-2 border border-slate-100 dark:border-slate-800 rounded-2xl p-1">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-black sticky top-0">

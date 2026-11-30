@@ -17,6 +17,46 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-11-30] ปรับปรุงความปลอดภัยด้าน Layout / Overflow ทั่วทั้งระบบ (28 Modals + 11 ตาราง + 20 การ์ดส่วนหัว)
+- **หมวดหมู่**: Cross-Module UI Hardening & Responsive Overflow Protection
+- **สิ่งที่ดำเนินการ**:
+  - **ป้องกัน Modal ล้นหน้าจอมือถือ/โน้ตบุ๊ก (28 จุด)**: เพิ่ม `max-h-[90vh] overflow-y-auto` ให้ Modal ฟอร์มและรายละเอียดที่ยังไม่มี Scroll ป้องกันล้นจอใน `/practice` (7 จุด), `/rooms` (4 จุด), `/air-conditioning` (2 จุด), `/maintenance` (2 จุด), `/users` (2 จุด), `/asset/[code]`, `/approvals`, `/audit-logs`, `/courses`, `/requisitions`, `/schedule`, `/settings/terms`, `BorrowCatalogBrowser`, `MasterRoomCalendar`, `PostActionFeedbackModal`, `QrScannerModal`
+  - **ป้องกันตารางล้นจอบนมือถือ (11 จุด)**: เปลี่ยนกรอบหุ้มตารางจาก `overflow-hidden` เป็น `overflow-x-auto` / `overflow-auto` ใน `/dispense` (3 ตาราง), `/verify/borrow/[code]` (2 ตาราง), `/verify/[code]`, `BorrowSlipModal` (2 ตาราง), `RequisitionSlipModal`, `ServiceRecordDetailModal`, `PracticeHoursSummary`
+  - **ป้องกัน Dropdown/Popover โดนตัดขอบบนการ์ดส่วนหัวทั้งระบบ (20 จุด)**: ย้าย `overflow-hidden` ออกจากกรอบการ์ดส่วนหัวไปครอบเฉพาะเลเยอร์แสงตกแต่งพื้นหลัง (`absolute inset-0 overflow-hidden rounded-3xl pointer-events-none`) ใน 20 หน้า/คอมโพเนนต์ให้เป็นมาตรฐานเดียวกับ `/inventory`
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/{page,admin/page,admin/feedback/page,admin/sandbox/page,admin/sandbox/ebooks/page,air-conditioning/page,approvals/page,asset/[code]/page,audit-logs/page,borrow/page,borrow/request/page,courses/page,dispense/page,executive/page,maintenance/page,maintenance/report/page,practice/page,practice/book/page,requisitions/page,rooms/page,schedule/page,settings/notifications/page,settings/terms/page,users/page,verify/[code]/page,verify/borrow/[code]/page}.tsx`, `src/components/{borrow/BorrowCatalogBrowser,calendar/MasterRoomCalendar,dashboard/StudentDashboard,feedback/PostActionFeedbackModal,maintenance/ServiceRecordDetailModal,practice/PracticeHoursSummary,profile/ProfileModal,qrcode/QrScannerModal,slips/BorrowSlipModal,slips/RequisitionSlipModal}.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และ `npm run graphify:update` อัปเดต 1,927 nodes)
+
+### [2026-11-30] แก้ไขเมนู Dropdown "ส่งออกรายการพัสดุ" ในหน้า `/inventory` ถูกตัดขอบด้านล่าง
+- **หมวดหมู่**: Inventory & Stock-In UI Fix
+- **สิ่งที่ดำเนินการ**:
+  - ย้าย `overflow-hidden` ออกจากกรอบหัวการ์ดหลักของหน้า `/inventory` ไปครอบเฉพาะเลเยอร์แสงตกแต่งพื้นหลัง (`absolute inset-0 overflow-hidden rounded-3xl pointer-events-none`) และเพิ่ม `z-20` ให้ส่วนหัวการ์ด พร้อมจัดตำแหน่ง Dropdown ให้รองรับทั้งมือถือและเดสก์ท็อป (`left-0 sm:left-auto sm:right-0`) เพื่อให้เมนู **เลือกรูปแบบการส่งออก (.xlsx)** แสดงครบทั้ง 3 ตัวเลือกโดยไม่ถูกตัดขอบ
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/inventory/page.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
+### [2026-11-30] พัฒนาเมนูทะเบียนรายการซ่อมแซมแบบ Service Record ครบวงจร (AI อ่าน PDF, พิมพ์, Export Excel, ไทม์ไลน์รายครุภัณฑ์)
+- **หมวดหมู่**: Maintenance & Repair Service Record Hub, AI Document Parsing & KU Drive Attachments
+- **สิ่งที่ดำเนินการ**:
+  - **ขยายโครงสร้างฐานข้อมูล (`prisma/schema.prisma`, `src/lib/maintenance-records.ts`)**: เพิ่มฟิลด์มาตรฐาน Service Record ให้ `MaintenanceLog` แบบไม่บังคับกรอกทุกช่อง ได้แก่ `serviceRecordNo`, `serviceType`, `reportedDate`, `diagnosis`, `partsUsed` (JSON array รายการอะไหล่), `technicianName`, `warrantyStatus`, `recommendation` พร้อม Index และเติมข้อมูลจริงจากใบงาน `UR-SER-MAT-MSH-2026-00561` ลงในรายการซ่อมของเครื่องชั่งน้ำหนัก (`EQ-MED-0004`)
+  - **API CRUD + AI อ่านใบงานซ่อม (`src/app/api/maintenance/route.ts`, `src/app/api/maintenance/[id]/route.ts`, `src/app/api/maintenance/parse-service-record/route.ts`)**:
+    - รองรับสร้างใบงานได้ทั้ง 3 สถานะ (`COMPLETED` บันทึกประวัติซ่อมย้อนหลัง/ซ่อมหน้างานโดยไม่ล็อกเครื่อง, `UNDER_REPAIR`, `CANNOT_REPAIR`), แก้ไขข้อมูลและเพิ่ม/ลบไฟล์แนบ KU Drive ย้อนหลังได้ทุกสถานะ และลบรายการที่บันทึกผิดพลาดได้ (สงวนสิทธิ์การเขียนเฉพาะ `ADMIN` และ `OFFICER`)
+    - เพิ่ม `POST /api/maintenance/parse-service-record` ให้ Gemini AI อ่านไฟล์ PDF/รูปถ่ายใบงานซ่อมจากบริษัท แปลงวันที่ พ.ศ.→ค.ศ. อัตโนมัติ จับคู่ครุภัณฑ์ในฐานข้อมูล และอัปโหลดไฟล์แนบเข้า KU Drive ให้ในขั้นตอนเดียว
+  - **UI ทะเบียนรายการซ่อมแซมและคอมโพเนนต์ใหม่ (`ServiceRecordFormModal.tsx`, `ServiceRecordDetailModal.tsx`, `AssetRepairHistoryModal.tsx`, `src/app/maintenance/page.tsx`, `src/lib/sub-apps.ts`)**:
+    - เพิ่มเมนูลัด **"ทะเบียนรายการซ่อมแซม"** (`/maintenance?tab=repairs`) ในแถบนำทาง และตั้งเป็นแท็บหลักของหน้า `/maintenance`
+    - รองรับกรองตามสถานะ ประเภทงาน ช่วงวันที่ คำค้นหา, ส่งออก **Excel**, หน้าต่างดูใบงานทางการพร้อมปุ่ม **พิมพ์ / บันทึก PDF (A4)**, และไทม์ไลน์ประวัติการซ่อมรายครุภัณฑ์พร้อมสรุปจำนวนครั้ง ค่าซ่อมสะสม และเปิดดูไฟล์แนบทั้งหมดได้ (`APPROVER`/`TEACHER`/`EXECUTIVE` อ่าน-พิมพ์-ส่งออกได้เต็มรูปแบบ)
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `prisma/schema.prisma`, `src/lib/maintenance-records.ts`, `src/app/api/maintenance/route.ts`, `src/app/api/maintenance/[id]/route.ts`, `src/app/api/maintenance/parse-service-record/route.ts`, `src/components/maintenance/ServiceRecordFormModal.tsx`, `src/components/maintenance/ServiceRecordDetailModal.tsx`, `src/components/maintenance/AssetRepairHistoryModal.tsx`, `src/app/maintenance/page.tsx`, `src/lib/sub-apps.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx prisma db push`, เติมข้อมูล `EQ-MED-0004` ใบงาน `UR-SER-MAT-MSH-2026-00561` เรียบร้อย, `npx tsc --noEmit`, `npm run build`, `npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และ `npm run graphify:update` อัปเดต 1,927 nodes)
+
+### [2026-11-30] เพิ่มระบบแนบไฟล์รายงานและรูปหลักฐานการแจ้งซ่อมจัดเก็บใน KU Drive / Google Drive
+- **หมวดหมู่**: Maintenance & Inspection, KU Drive (Nextcloud WebDAV) / Google Drive Integration & Asset QR Reporting
+- **สิ่งที่ดำเนินการ**:
+  - **ฐานข้อมูล (`prisma/schema.prisma`)**: เพิ่มคอลัมน์ `attachments Json?` ให้ทั้งโมเดล `EquipmentIssueReport` และ `MaintenanceLog` พร้อม `npx prisma db push` โดยคง `photoUrl` เดิมเพื่อรองรับข้อมูลย้อนหลัง 100%
+  - **เชื่อมต่อ KU Drive (`src/lib/ku-drive.ts`, `src/app/api/maintenance/attachments/file/route.ts`)**: เชื่อมต่อตรงกับโฟลเดอร์ **"ห้องปฏิบัติการทางการพยาบาล"** บน KU Drive (`kudrive.ku.ac.th` — Nextcloud 31 WebDAV) ผ่าน `KU_DRIVE_SHARE_URL` และ `KU_DRIVE_SUBFOLDER="การแจ้งซ่อมบำรุง"` แยกโฟลเดอร์ย่อยตามปี-เดือนอัตโนมัติ (เช่น `การแจ้งซ่อมบำรุง/2569-11/`) พร้อม API Proxy สตรีมรูปภาพและ PDF พรีวิว/ดาวน์โหลดในระบบอย่างปลอดภัย (ป้องกัน Path Traversal และ Stored XSS)
+  - **โมดูล Cloud Drive อเนกประสงค์ (`src/lib/google-drive.ts`, `src/lib/maintenance-attachments.ts`, `scripts/google-drive-apps-script.gs`, `.env.example`)**: รองรับทั้ง **KU Drive (Priority 1)**, **Google Apps Script Bridge**, **Google Drive OAuth 2.0**, **Service Account (Shared Drive)** และการวางลิงก์แชร์จาก KU Drive / Google Drive โดยตรง รองรับรูปภาพ (`JPG, PNG, WebP, HEIC`) และเอกสารรายงาน (`PDF, Word, Excel, PowerPoint, TXT`) สูงสุด 5 ไฟล์/รายการ
+  - **API & Middleware (`src/app/api/maintenance/attachments/route.ts`, `src/middleware.ts`, `src/app/api/maintenance/issues/route.ts`, `src/app/api/maintenance/issues/[id]/route.ts`, `src/app/api/maintenance/route.ts`)**: เพิ่ม `GET/POST /api/maintenance/attachments` (ตรวจสถานะ, ทดสอบการเชื่อมต่อสดสำหรับ `ADMIN`/`OFFICER`, และอัปโหลดพร้อม Rate Limit + ตรวจสอบ `EquipmentAsset` จริงสำหรับผู้แจ้งผ่าน QR และบล็อก `VIEWER`), โอนไฟล์หลักฐานเดิมจาก `EquipmentIssueReport` ไปยัง `MaintenanceLog` อัตโนมัติเมื่อกดส่งซ่อมต่อ และแนบเอกสารรับคืนเพิ่มต่อท้ายได้
+  - **UI Components & หน้าจอที่เกี่ยวข้อง (`MaintenanceAttachmentUploader.tsx`, `MaintenanceAttachmentViewerModal.tsx`, `GoogleDriveSetupModal.tsx`)**: เชื่อมต่อครบทั้ง `/maintenance/report`, `/asset/[code]`, `/maintenance` และ `/inventory` พร้อมบีบอัดรูปถ่ายมือถือขนาดใหญ่อัตโนมัติก่อนอัปโหลด
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `prisma/schema.prisma`, `src/lib/ku-drive.ts`, `src/lib/maintenance-attachments.ts`, `src/lib/google-drive.ts`, `scripts/google-drive-apps-script.gs`, `.env.example`, `src/app/api/maintenance/attachments/route.ts`, `src/app/api/maintenance/attachments/file/route.ts`, `src/middleware.ts`, `src/app/api/maintenance/issues/route.ts`, `src/app/api/maintenance/issues/[id]/route.ts`, `src/app/api/maintenance/route.ts`, `src/components/maintenance/MaintenanceAttachmentUploader.tsx`, `src/components/maintenance/MaintenanceAttachmentViewerModal.tsx`, `src/components/maintenance/GoogleDriveSetupModal.tsx`, `src/app/maintenance/report/page.tsx`, `src/app/asset/[code]/page.tsx`, `src/app/maintenance/page.tsx`, `src/app/inventory/page.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (ทดสอบอัปโหลด/อ่าน/ลบไฟล์ภาษาไทยบน KU Drive จริงผ่าน, `npx prisma db push`, `npx tsc --noEmit`, `npm run build`, `npm run librarian:audit` และ `npm run graphify:update`)
+
 ### [2026-11-30] ปรับปรุงคู่มือ JOIN Schema และคำแนะนำ Self-Repair SQL ของ AI Copilot (`v2.12.1`)
 - **หมวดหมู่**: AI Copilot, RBAC SQL Analytics Engine & Query Inspector (`v2.12.1`)
 - **สิ่งที่ดำเนินการ**:

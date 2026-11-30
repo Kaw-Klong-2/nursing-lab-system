@@ -206,17 +206,30 @@ model MaintenanceLog {
   id             String         @id @default(cuid())
   assetId        String
   asset          EquipmentAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  issue          String         // อาการชำรุด / ปัญหาที่พบ
+  serviceRecordNo String?        // เลขที่ใบงานซ่อม / Service Record No. (เช่น UR-SER-MAT-MSH-2026-00561)
+  serviceType     String         @default("REPAIR") // "REPAIR" (งานซ่อม), "INSPECTION" (ตรวจเช็ค/สอบเทียบ), "PART_REPLACEMENT" (เปลี่ยนอะไหล่)
+  issue           String         // อาการชำรุด / ปัญหาที่พบ (Problem Description)
+  diagnosis       String?        // สาเหตุที่ตรวจพบ (Cause / Diagnosis)
+  partsUsed       Json?          // รายการอะไหล่ที่เปลี่ยน [{ name, partNo, qty, cost }]
+  reportedDate    DateTime?      // วันที่แจ้งซ่อม
   sentDate       DateTime       @default(now()) // วันที่ส่งซ่อม
   completedDate  DateTime?      // วันที่ซ่อมเสร็จ
-  repairShop     String?        // ผู้รับซ่อม / ศูนย์ซ่อม / ซ่อมเอง
+  repairShop      String?        // บริษัทผู้รับซ่อม / ศูนย์ซ่อม / ซ่อมเอง
+  technicianName  String?        // ชื่อช่างผู้ดำเนินการ
+  warrantyStatus  String?        // "IN_WARRANTY" (ในประกัน), "OUT_OF_WARRANTY" (นอกประกัน), "FREE_SERVICE" (บริการฟรี/ซ่อมเอง)
   repairCost     Float          @default(0) // ค่าใช้จ่ายในการซ่อม
   status         String         @default("UNDER_REPAIR") // "UNDER_REPAIR", "COMPLETED", "CANNOT_REPAIR"
-  technicianNote String?        // บันทึกผลการซ่อม / หมายเหตุช่าง
+  technicianNote  String?        // สรุปผลการแก้ไข / บันทึกผลการซ่อม (Conclusion)
+  recommendation  String?        // คำแนะนำ / ข้อเสนอแนะหลังการซ่อม (Recommendation)
+  attachments     Json?          // รายการไฟล์รายงาน/รูปหลักฐานการซ่อมใน KU Drive / Google Drive
   handledById    String?
   handledBy      User?          @relation(fields: [handledById], references: [id])
   createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  updatedAt       DateTime       @updatedAt
+
+  @@index([assetId, sentDate])
+  @@index([status])
+  @@index([serviceType])
 }
 
 model StockLot {
@@ -763,7 +776,8 @@ model EquipmentIssueReport {
   
   issueDescription String          // อาการชำรุดที่พบ
   urgency          String          @default("NORMAL") // "NORMAL", "URGENT", "CRITICAL"
-  photoUrl         String?         // ภาพถ่ายจุดชำรุด
+  photoUrl         String?         // ภาพถ่ายจุดชำรุด (Legacy / Primary preview URL)
+  attachments      Json?           // รายการไฟล์รายงานและรูปหลักฐานใน Google Drive
   
   status           String          @default("PENDING") // "PENDING", "ACKNOWLEDGED", "SENT_TO_REPAIR", "RESOLVED", "REJECTED"
   actionNote       String?         // บันทึกของเจ้าหน้าที่

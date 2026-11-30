@@ -131,8 +131,10 @@ export default function AdminSandboxHubPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* 1. Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-teal-500/10 via-cyan-500/10 to-blue-500/10 dark:from-slate-900 dark:via-teal-950/40 dark:to-slate-900 p-6 sm:p-8 border border-teal-200/80 dark:border-teal-900/60 shadow-lg shadow-teal-900/5">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-teal-400/10 dark:bg-teal-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+      <div className="relative rounded-3xl bg-gradient-to-r from-teal-500/10 via-cyan-500/10 to-blue-500/10 dark:from-slate-900 dark:via-teal-950/40 dark:to-slate-900 p-6 sm:p-8 border border-teal-200/80 dark:border-teal-900/60 shadow-lg shadow-teal-900/5">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-teal-400/10 dark:bg-teal-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+        </div>
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2">

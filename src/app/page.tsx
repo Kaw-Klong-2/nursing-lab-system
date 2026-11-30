@@ -112,10 +112,12 @@ export default function DashboardPage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Welcome & Quick Actions Bar - Luminous Glass Card */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-teal-50/70 via-white to-emerald-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-teal-950/40 rounded-3xl p-5 sm:p-7 border border-teal-200/80 dark:border-teal-900/60 shadow-lg shadow-teal-900/5 dark:shadow-black/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all">
+      <div className="relative bg-gradient-to-r from-teal-50/70 via-white to-emerald-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-teal-950/40 rounded-3xl p-5 sm:p-7 border border-teal-200/80 dark:border-teal-900/60 shadow-lg shadow-teal-900/5 dark:shadow-black/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all">
         {/* Soft Ambient Aura Glow (Non-blocking, beautiful depth) */}
-        <div className="absolute -top-12 -right-12 w-64 h-64 bg-teal-400/15 dark:bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-8 -left-8 w-48 h-48 bg-emerald-400/15 dark:bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute -top-12 -right-12 w-64 h-64 bg-teal-400/15 dark:bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="absolute -bottom-8 -left-8 w-48 h-48 bg-emerald-400/15 dark:bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
+        </div>
 
         <div className="relative z-10 min-w-0 w-full md:w-auto space-y-1">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-teal-100/80 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300 border border-teal-200/90 dark:border-teal-800/80 text-[11px] sm:text-xs font-bold uppercase tracking-wide">

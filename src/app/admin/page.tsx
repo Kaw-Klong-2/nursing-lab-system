@@ -193,8 +193,10 @@ export default function AdminConsolePage() {
   return (
     <div className="space-y-6">
       {/* 1. Header Banner - Luminous Cyan/Slate Theme */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-cyan-50/70 via-white to-blue-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-cyan-950/40 p-6 sm:p-7 border border-cyan-200/80 dark:border-cyan-900/60 shadow-lg shadow-cyan-900/5 dark:shadow-black/20">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-cyan-400/10 dark:bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+      <div className="relative rounded-3xl bg-gradient-to-r from-cyan-50/70 via-white to-blue-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-cyan-950/40 p-6 sm:p-7 border border-cyan-200/80 dark:border-cyan-900/60 shadow-lg shadow-cyan-900/5 dark:shadow-black/20">
+        <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-cyan-400/10 dark:bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+        </div>
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2 bg-cyan-100/80 dark:bg-cyan-950/70 text-cyan-800 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/80">

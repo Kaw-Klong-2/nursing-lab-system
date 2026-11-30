@@ -3,6 +3,10 @@ import { prisma } from '@/lib/prisma';
 import { notifyRoles } from '@/lib/notifications';
 import { getBangkokParts, getBangkokStartOfDay } from '@/lib/date-time-utils';
 import { isViewerUser, VIEWER_FORBIDDEN_MESSAGE } from '@/lib/viewer-guard';
+import {
+  extractPrimaryPhotoUrl,
+  sanitizeAttachmentsForStorage,
+} from '@/lib/maintenance-attachments';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +62,7 @@ export async function POST(req: Request) {
       issueDescription,
       urgency = 'NORMAL',
       photoUrl,
+      attachments,
       userId,
     } = body;
 
@@ -106,6 +111,9 @@ export async function POST(req: Request) {
 
     const reportNumber = `REP-${datePart}-${String(countToday + 1).padStart(3, '0')}`;
 
+    const cleanAttachments = sanitizeAttachmentsForStorage(attachments);
+    const resolvedPhotoUrl = extractPrimaryPhotoUrl(cleanAttachments, photoUrl);
+
     // บันทึกรายการแจ้งปัญหา
     const report = await prisma.equipmentIssueReport.create({
       data: {
@@ -116,7 +124,8 @@ export async function POST(req: Request) {
         contactPhone: contactPhone || null,
         issueDescription,
         urgency: ['NORMAL', 'URGENT', 'CRITICAL'].includes(urgency) ? urgency : 'NORMAL',
-        photoUrl: photoUrl || null,
+        photoUrl: resolvedPhotoUrl,
+        attachments: cleanAttachments.length > 0 ? (cleanAttachments as any) : undefined,
         status: 'PENDING',
       },
       include: {
@@ -142,10 +151,19 @@ export async function POST(req: Request) {
     const roleThai = reporterRole === 'STUDENT' ? 'นิสิต' : reporterRole === 'TEACHER' ? 'อาจารย์' : 'ผู้ใช้งาน';
     const urgencyLabel = urgency === 'CRITICAL' ? '🔴 วิกฤติ' : urgency === 'URGENT' ? '🟡 ด่วน' : 'ปกติ';
 
+    const attachmentNote =
+      cleanAttachments.length > 0
+        ? ` (แนบหลักฐาน ${cleanAttachments.length} ไฟล์ใน ${
+            cleanAttachments[0]?.storage === 'KU_DRIVE' || cleanAttachments[0]?.storage === 'KU_DRIVE_LINK'
+              ? 'KU Drive'
+              : 'Google Drive'
+          })`
+        : '';
+
     try {
       await notifyRoles(['OFFICER', 'ADMIN'], {
         title: `📢 แจ้งปัญหาอุปกรณ์: ${targetAsset.assetCode} (${urgencyLabel})`,
-        message: `${roleThai} ${reporterName || ''} แจ้งปัญหา "${targetAsset.item.name}" (${targetAsset.assetCode}): ${issueDescription}`,
+        message: `${roleThai} ${reporterName || ''} แจ้งปัญหา "${targetAsset.item.name}" (${targetAsset.assetCode}): ${issueDescription}${attachmentNote}`,
         type: 'MAINTENANCE',
         priority: urgency === 'CRITICAL' ? 'URGENT' : urgency === 'URGENT' ? 'HIGH' : 'NORMAL',
         linkUrl: `/maintenance?tab=issues&id=${report.id}`,

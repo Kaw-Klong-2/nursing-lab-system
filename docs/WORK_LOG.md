@@ -25,8 +25,9 @@
   - **ปรับปรุงกราฟที่ 1 แบบเจาะลึก 3 ระดับและ Excel Export (`src/app/executive/page.tsx`)**:
     - ระดับ 1 → 2: Interactive Zoom-in Donut Chart คลิกกลุ่มหลักเพื่อซูมเจาะหมวดย่อย (แสดงครบทุกหมวดย่อยและ % ภายในกลุ่มรวม 100%) พร้อมปรับเลเยอร์ `z-index` ไม่ให้ข้อความกลางวงโดนัทซ้อนทับ Tooltip
     - ระดับ 2 → 3: คลิกชิ้นกราฟหรือการ์ดหมวดย่อยเพื่อซ่อน Donut ชั่วคราวและเปิดตารางครุภัณฑ์รายชิ้นเต็มพื้นที่การ์ด (เรียงมูลค่ามาก→น้อย พร้อมช่องค้นหารหัส/ชื่อ/ห้อง, Scroll ภายในกรอบ, คลิกแถวเพื่อเปิด Modal รายละเอียดเครื่อง และปุ่มย้อนกลับทีละขั้น)
+    - **เพิ่มแอนิเมชันและลูกเล่น Interactive ครบทั้ง 7 กราฟ (`ChartMotionCard.tsx`, `src/app/executive/page.tsx`)**: ตรวจจับการเลื่อนหน้าจอ (`IntersectionObserver`) ให้กราฟยืด/กวาดตอนเลื่อนลงมาเจอ, ซิงก์ไฮไลต์และขยายชิ้น Donut ↔ การ์ดด้านขวาพร้อมสไลด์ซูมเข้า/ถอยออกตามทิศทางกดเจาะ, กราฟ 2 แถบยืดเข้าและคลิกสถานะข้ามไปกรองแท็บครุภัณฑ์ได้, กราฟ 3–6 และกราฟงบประมาณเล่นแอนิเมชันเมื่อเปิด/เปลี่ยนเดือนพร้อม `activeBar` และคลิกแท่งเดือนในกราฟ 6 เพื่อสลับดูเดือนนั้นได้ทันที
     - ปรับกล่อง Strategic Insight ใต้กราฟให้เปลี่ยนตามทั้ง 3 ระดับอัตโนมัติ และเพิ่มชีต `"โครงสร้างครุภัณฑ์ 6 กลุ่ม"` ในไฟล์ส่งออก Excel
-- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/lib/constants/executive-category-groups.ts`, `src/app/api/executive/stats/route.ts`, `src/app/executive/page.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/lib/constants/executive-category-groups.ts`, `src/components/executive/ChartMotionCard.tsx`, `src/app/api/executive/stats/route.ts`, `src/app/executive/page.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
 
 ### [2026-11-30] ปรับปรุงความปลอดภัยด้าน Layout / Overflow ทั่วทั้งระบบ (28 Modals + 11 ตาราง + 20 การ์ดส่วนหัว)

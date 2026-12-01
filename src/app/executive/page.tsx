@@ -50,6 +50,7 @@ import {
 import * as XLSX from 'xlsx';
 import { useAuth } from '@/lib/auth-context';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ChartMotionCard from '@/components/executive/ChartMotionCard';
 import { formatUserName, getRoleLabel } from '@/lib/user-utils';
 import { formatImageUrl } from '@/lib/image-helper';
 import { ORG_CONFIG } from '@/lib/constants/organization';
@@ -68,7 +69,9 @@ import {
   PieChart,
   Pie,
   Cell,
+  Sector,
   Legend,
+  type PieSectorShapeProps,
 } from 'recharts';
 
 export default function ExecutiveDashboardPage() {
@@ -92,6 +95,45 @@ export default function ExecutiveDashboardPage() {
   const [zoomedCategoryGroupId, setZoomedCategoryGroupId] = useState<string | null>(null);
   const [zoomedSubCategoryKey, setZoomedSubCategoryKey] = useState<string | null>(null);
   const [subCategoryAssetSearch, setSubCategoryAssetSearch] = useState<string>('');
+  const [drillDirection, setDrillDirection] = useState<'in' | 'out'>('in');
+  const [hoveredDonutIndex, setHoveredDonutIndex] = useState<number | null>(null);
+  const [hoveredReadinessStatus, setHoveredReadinessStatus] = useState<'AVAILABLE' | 'BORROWED' | 'MAINTENANCE' | null>(null);
+
+  const drillIntoCategoryGroup = (groupId: string) => {
+    setDrillDirection('in');
+    setHoveredDonutIndex(null);
+    setZoomedCategoryGroupId(groupId);
+    setZoomedSubCategoryKey(null);
+    setSubCategoryAssetSearch('');
+  };
+
+  const drillIntoSubCategory = (code: string | undefined, name: string) => {
+    setDrillDirection('in');
+    setHoveredDonutIndex(null);
+    setZoomedSubCategoryKey(`${code || '-'}::${name}`);
+    setSubCategoryAssetSearch('');
+  };
+
+  const stepBackFromSubCategory = () => {
+    setDrillDirection('out');
+    setHoveredDonutIndex(null);
+    setZoomedSubCategoryKey(null);
+    setSubCategoryAssetSearch('');
+  };
+
+  const stepBackToMacroGroups = () => {
+    setDrillDirection('out');
+    setHoveredDonutIndex(null);
+    setZoomedCategoryGroupId(null);
+    setZoomedSubCategoryKey(null);
+    setSubCategoryAssetSearch('');
+  };
+
+  const jumpToAssetsWithStatus = (status: 'AVAILABLE' | 'BORROWED' | 'MAINTENANCE') => {
+    setStatusFilter(status);
+    setSearchQuery('');
+    setActiveTab('ASSETS');
+  };
 
   // Equipment Drill-down search & filter
   const [searchQuery, setSearchQuery] = useState('');
@@ -439,6 +481,50 @@ export default function ExecutiveDashboardPage() {
   // Colors for category donut chart
   const DONUT_COLORS = ['#0d9488', '#0284c7', '#8b5cf6', '#f59e0b', '#3b82f6', '#10b981', '#ec4899'];
 
+  // Custom interactive sector shape for Donut Chart (pops outward & glows on hover / synced card hover)
+  const renderInteractiveDonutSector = (props: PieSectorShapeProps) => {
+    const {
+      cx,
+      cy,
+      innerRadius,
+      outerRadius,
+      startAngle,
+      endAngle,
+      fill,
+      index,
+      isActive,
+    } = props;
+    const isHighlighted = Boolean(isActive) || hoveredDonutIndex === index;
+    const isDimmed = hoveredDonutIndex !== null && !isHighlighted;
+
+    return (
+      <g style={{ transition: 'opacity 200ms ease', opacity: isDimmed ? 0.65 : 1 }}>
+        {isHighlighted && (
+          <Sector
+            cx={cx}
+            cy={cy}
+            innerRadius={innerRadius - 2}
+            outerRadius={outerRadius + 10}
+            startAngle={startAngle}
+            endAngle={endAngle}
+            fill={fill}
+            fillOpacity={0.2}
+          />
+        )}
+        <Sector
+          cx={cx}
+          cy={cy}
+          innerRadius={isHighlighted ? innerRadius - 1 : innerRadius}
+          outerRadius={isHighlighted ? outerRadius + 6 : outerRadius}
+          startAngle={startAngle}
+          endAngle={endAngle}
+          fill={fill}
+          stroke="transparent"
+        />
+      </g>
+    );
+  };
+
   if (loading) {
     return (
       <LoadingSpinner
@@ -474,6 +560,52 @@ export default function ExecutiveDashboardPage() {
   return (
     <div className={`space-y-6 pb-16 transition-all duration-300 ${isFocusMode ? 'max-w-full px-2' : ''}`}>
       <style>{`
+        @keyframes execZoomIn {
+          from {
+            opacity: 0;
+            transform: translateX(18px) scale(0.975);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+          }
+        }
+        @keyframes execZoomOut {
+          from {
+            opacity: 0;
+            transform: translateX(-18px) scale(1.02);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+          }
+        }
+        @keyframes execPopIn {
+          from {
+            opacity: 0;
+            transform: scale(0.92);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+        .exec-drill-in {
+          animation: execZoomIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .exec-drill-out {
+          animation: execZoomOut 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .exec-pop-in {
+          animation: execPopIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .exec-drill-in,
+          .exec-drill-out,
+          .exec-pop-in {
+            animation: none !important;
+          }
+        }
         @media print {
           @page { size: A4 portrait; margin: 12mm; }
           body { background: #ffffff !important; color: #0f172a !important; }
@@ -810,949 +942,1265 @@ export default function ExecutiveDashboardPage() {
           {/* ROW 1: CAPITAL ALLOCATION DONUT & ASSET READINESS MATRIX */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* CHART 1: Interactive 3-Level Drill-Down (6 Macro Groups -> Sub-categories -> Individual Assets) */}
-            <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="min-w-0">
-                    {zoomedCategoryGroup && zoomedSubCategory ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setZoomedSubCategoryKey(null);
-                            setSubCategoryAssetSearch('');
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800 transition mb-2 cursor-pointer"
-                        >
-                          <ArrowLeft className="w-3.5 h-3.5" />
-                          <span>ย้อนกลับไปหมวดย่อย ({zoomedCategoryGroup.shortName})</span>
-                        </button>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: zoomedSubCategoryInfo?.color || zoomedCategoryGroup.color }}
-                          ></span>
-                          <h3 className="text-base font-black text-slate-900 dark:text-white truncate" title={zoomedSubCategory.name}>
-                            {zoomedSubCategory.name}
-                          </h3>
-                          {zoomedSubCategory.code && zoomedSubCategory.code !== '-' && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0">
-                              {zoomedSubCategory.code}
-                            </span>
+            <ChartMotionCard className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+              {(isChart1Visible) => {
+                const chart1LevelKey = zoomedSubCategory
+                  ? `L3-${zoomedCategoryGroup?.id}-${zoomedSubCategory.code}-${zoomedSubCategory.name}`
+                  : zoomedCategoryGroup
+                  ? `L2-${zoomedCategoryGroup.id}`
+                  : 'L1-macro';
+                const drillAnimClass = drillDirection === 'in' ? 'exec-drill-in' : 'exec-drill-out';
+
+                return (
+                  <>
+                    <div key={chart1LevelKey} className={drillAnimClass}>
+                      <div className="flex items-start justify-between gap-3 mb-2">
+                        <div className="min-w-0">
+                          {zoomedCategoryGroup && zoomedSubCategory ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={stepBackFromSubCategory}
+                                className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800 transition-all active:scale-95 mb-2 cursor-pointer"
+                              >
+                                <ArrowLeft className="w-3.5 h-3.5" />
+                                <span>ย้อนกลับไปหมวดย่อย ({zoomedCategoryGroup.shortName})</span>
+                              </button>
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: zoomedSubCategoryInfo?.color || zoomedCategoryGroup.color }}
+                                ></span>
+                                <h3 className="text-base font-black text-slate-900 dark:text-white truncate" title={zoomedSubCategory.name}>
+                                  {zoomedSubCategory.name}
+                                </h3>
+                                {zoomedSubCategory.code && zoomedSubCategory.code !== '-' && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                                    {zoomedSubCategory.code}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                มูลค่ารวม {formatValuationCompact(zoomedSubCategory.value)} • {zoomedSubCategory.count} ชิ้น ({zoomedSubCategory.percentage}% ของกลุ่ม) • คลิกที่แถวเพื่อดูรายละเอียดเครื่อง
+                              </p>
+                            </>
+                          ) : zoomedCategoryGroup ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={stepBackToMacroGroups}
+                                className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 hover:text-teal-800 dark:hover:text-teal-200 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 px-2.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 transition-all active:scale-95 mb-2 cursor-pointer"
+                              >
+                                <ArrowLeft className="w-3.5 h-3.5" />
+                                <span>ย้อนกลับภาพรวม {categoryDistribution.length} กลุ่มหลัก</span>
+                              </button>
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: zoomedCategoryGroup.color }}
+                                ></span>
+                                <h3 className="text-base font-black text-slate-900 dark:text-white truncate">
+                                  {zoomedCategoryGroup.name}
+                                </h3>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                เจาะลึก {zoomedCategoryGroup.subCategoryCount} หมวดย่อย • มูลค่ากลุ่มนี้ {formatValuationCompact(zoomedCategoryGroup.value)} ({zoomedCategoryGroup.count} ชิ้น) • คลิกหมวดย่อยเพื่อดูรายการครุภัณฑ์
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0"></span>
+                                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                                  1. สัดส่วนมูลค่าการลงทุนในครุภัณฑ์แยกตามหมวดหมู่
+                                </h3>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                พอร์ตสินทรัพย์รวม ฿{((kpis?.totalValuation || 0) / 1000000).toFixed(2)}M ({kpis?.totalAssetsCount || 0} ชิ้น) • คลิกกลุ่มหลักเพื่อซูมดูหมวดย่อย
+                              </p>
+                            </>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          มูลค่ารวม {formatValuationCompact(zoomedSubCategory.value)} • {zoomedSubCategory.count} ชิ้น ({zoomedSubCategory.percentage}% ของกลุ่ม) • คลิกที่แถวเพื่อดูรายละเอียดเครื่อง
-                        </p>
-                      </>
-                    ) : zoomedCategoryGroup ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setZoomedCategoryGroupId(null);
-                            setZoomedSubCategoryKey(null);
-                            setSubCategoryAssetSearch('');
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 hover:text-teal-800 dark:hover:text-teal-200 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 px-2.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 transition mb-2 cursor-pointer"
+                        <span
+                          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border shrink-0 transition-colors ${
+                            zoomedSubCategory
+                              ? 'bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                              : zoomedCategoryGroup
+                              ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                              : 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-200 dark:border-teal-800'
+                          }`}
                         >
-                          <ArrowLeft className="w-3.5 h-3.5" />
-                          <span>ย้อนกลับภาพรวม {categoryDistribution.length} กลุ่มหลัก</span>
-                        </button>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: zoomedCategoryGroup.color }}
-                          ></span>
-                          <h3 className="text-base font-black text-slate-900 dark:text-white truncate">
-                            {zoomedCategoryGroup.name}
-                          </h3>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          เจาะลึก {zoomedCategoryGroup.subCategoryCount} หมวดย่อย • มูลค่ากลุ่มนี้ {formatValuationCompact(zoomedCategoryGroup.value)} ({zoomedCategoryGroup.count} ชิ้น) • คลิกหมวดย่อยเพื่อดูรายการครุภัณฑ์
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0"></span>
-                          <h3 className="text-base font-black text-slate-900 dark:text-white">
-                            1. สัดส่วนมูลค่าการลงทุนในครุภัณฑ์แยกตามหมวดหมู่
-                          </h3>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          พอร์ตสินทรัพย์รวม ฿{((kpis?.totalValuation || 0) / 1000000).toFixed(2)}M ({kpis?.totalAssetsCount || 0} ชิ้น) • คลิกกลุ่มหลักเพื่อซูมดูหมวดย่อย
-                        </p>
-                      </>
-                    )}
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border shrink-0 ${
-                      zoomedSubCategory
-                        ? 'bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-200 dark:border-purple-800'
-                        : zoomedCategoryGroup
-                        ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
-                        : 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-200 dark:border-teal-800'
-                    }`}
-                  >
-                    {zoomedSubCategory
-                      ? `${zoomedSubCategory.count} ชิ้น`
-                      : zoomedCategoryGroup
-                      ? `${zoomedCategoryGroup.subCategoryCount} หมวดย่อย`
-                      : `${categoryDistribution.length || 6} กลุ่มหลัก`}
-                  </span>
-                </div>
+                          {zoomedSubCategory
+                            ? `${zoomedSubCategory.count} ชิ้น`
+                            : zoomedCategoryGroup
+                            ? `${zoomedCategoryGroup.subCategoryCount} หมวดย่อย`
+                            : `${categoryDistribution.length || 6} กลุ่มหลัก`}
+                        </span>
+                      </div>
 
-                {zoomedCategoryGroup && zoomedSubCategory ? (
-                  /* LEVEL 3: Full-width Individual Assets Table inside Sub-category */
-                  <div className="my-4 space-y-2.5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="relative flex-1">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={subCategoryAssetSearch}
-                          onChange={(e) => setSubCategoryAssetSearch(e.target.value)}
-                          placeholder="ค้นหารหัสเครื่อง ชื่อครุภัณฑ์ รุ่น หรือห้องเก็บ..."
-                          className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400"
-                        />
-                        {subCategoryAssetSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setSubCategoryAssetSearch('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                            title="ล้างคำค้นหา"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                      {zoomedCategoryGroup && zoomedSubCategory ? (
+                        /* LEVEL 3: Full-width Individual Assets Table inside Sub-category */
+                        <div className="my-4 space-y-2.5">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="relative flex-1">
+                              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                type="text"
+                                value={subCategoryAssetSearch}
+                                onChange={(e) => setSubCategoryAssetSearch(e.target.value)}
+                                placeholder="ค้นหารหัสเครื่อง ชื่อครุภัณฑ์ รุ่น หรือห้องเก็บ..."
+                                className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition"
+                              />
+                              {subCategoryAssetSearch && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSubCategoryAssetSearch('')}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                                  title="ล้างคำค้นหา"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                              แสดง {zoomedSubCategoryAssetData.filteredAssets.length} / {zoomedSubCategoryAssetData.allAssets.length} ชิ้น (เรียงมูลค่ามาก→น้อย)
+                            </span>
+                          </div>
+
+                          <div className="max-h-[258px] overflow-y-auto overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800">
+                            <table className="w-full text-left text-xs border-collapse">
+                              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                                <tr>
+                                  <th className="py-2 px-3">รหัส / รายการครุภัณฑ์</th>
+                                  <th className="py-2 px-2.5 whitespace-nowrap">ห้องจัดเก็บ</th>
+                                  <th className="py-2 px-2.5 text-center whitespace-nowrap">สถานะ</th>
+                                  <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่า</th>
+                                  <th className="py-2 px-2 text-center w-9"></th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
+                                {zoomedSubCategoryAssetData.filteredAssets.length === 0 ? (
+                                  <tr>
+                                    <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                                      ไม่พบครุภัณฑ์ที่ตรงกับคำค้นหา &ldquo;{subCategoryAssetSearch}&rdquo;
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  zoomedSubCategoryAssetData.filteredAssets.map((asset: any) => (
+                                    <tr
+                                      key={asset.id}
+                                      onClick={() => setSelectedAsset(asset)}
+                                      className="hover:bg-indigo-50/70 dark:hover:bg-slate-800/70 active:bg-indigo-100/70 transition-colors cursor-pointer group"
+                                      title="คลิกเพื่อดูรายละเอียดครุภัณฑ์"
+                                    >
+                                      <td className="py-2 px-3 max-w-[240px]">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                                            {asset.assetCode}
+                                          </span>
+                                          <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate transition">
+                                            {asset.itemName}
+                                          </span>
+                                        </div>
+                                        {(asset.brand && asset.brand !== '-') || (asset.model && asset.model !== '-') ? (
+                                          <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                                            {[asset.brand !== '-' ? asset.brand : null, asset.model !== '-' ? asset.model : null]
+                                              .filter(Boolean)
+                                              .join(' • ')}
+                                          </div>
+                                        ) : null}
+                                      </td>
+                                      <td className="py-2 px-2.5 text-[11px] text-slate-600 dark:text-slate-300 max-w-[140px] truncate" title={asset.roomName}>
+                                        {asset.roomName}
+                                      </td>
+                                      <td className="py-2 px-2.5 text-center whitespace-nowrap">
+                                        <span
+                                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                            asset.status === 'AVAILABLE'
+                                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                              : asset.status === 'BORROWED'
+                                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                              : asset.status === 'MAINTENANCE'
+                                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                          }`}
+                                        >
+                                          {asset.status === 'AVAILABLE'
+                                            ? 'พร้อมใช้'
+                                            : asset.status === 'BORROWED'
+                                            ? 'ถูกยืม'
+                                            : asset.status === 'MAINTENANCE'
+                                            ? 'ส่งซ่อม'
+                                            : 'จำหน่าย'}
+                                        </span>
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                                        ฿{Number(asset.cost || 0).toLocaleString('th-TH')}
+                                      </td>
+                                      <td className="py-2 px-2 text-center">
+                                        <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:scale-110 inline-block transition-transform" />
+                                      </td>
+                                    </tr>
+                                  ))
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center my-4">
+                          {/* Recharts Pie Donut */}
+                          <div className="md:col-span-5 h-64 relative flex items-center justify-center">
+                            <div
+                              key={`center-${chart1LevelKey}`}
+                              className="exec-pop-in absolute inset-0 z-0 flex flex-col items-center justify-center pointer-events-none text-center px-3"
+                            >
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {zoomedCategoryGroup ? 'มูลค่ากลุ่มนี้' : 'มูลค่ารวม'}
+                              </span>
+                              <span className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums leading-tight">
+                                {zoomedCategoryGroup
+                                  ? formatValuationCompact(zoomedCategoryGroup.value)
+                                  : `฿${((kpis?.totalValuation || 0) / 1000000).toFixed(2)}M`}
+                              </span>
+                              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                                {zoomedCategoryGroup
+                                  ? `${zoomedCategoryGroup.count} ชิ้น (100%)`
+                                  : `${categoryDistribution.length} กลุ่มหลัก`}
+                              </span>
+                            </div>
+                            <div className="relative z-10 w-full h-full">
+                              {isChart1Visible && (
+                                <ResponsiveContainer width="100%" height="100%">
+                                  <PieChart key={`pie-${chart1LevelKey}`}>
+                                    <Pie
+                                      data={activeDonutItems.length > 0 ? activeDonutItems : [{ name: 'ครุภัณฑ์', value: 100, count: 0, percentage: 100 }]}
+                                      cx="50%"
+                                      cy="50%"
+                                      innerRadius={60}
+                                      outerRadius={90}
+                                      paddingAngle={activeDonutItems.length > 1 ? 3 : 0}
+                                      dataKey="value"
+                                      shape={renderInteractiveDonutSector}
+                                      isAnimationActive={true}
+                                      animationBegin={0}
+                                      animationDuration={550}
+                                      animationEasing="ease-out"
+                                      onMouseEnter={(_, idx) => setHoveredDonutIndex(idx)}
+                                      onMouseLeave={() => setHoveredDonutIndex(null)}
+                                      onClick={(entry: any) => {
+                                        if (!zoomedCategoryGroup && entry?.id) {
+                                          drillIntoCategoryGroup(entry.id);
+                                        } else if (zoomedCategoryGroup && entry?.name) {
+                                          drillIntoSubCategory(entry.code, entry.name);
+                                        }
+                                      }}
+                                      style={{ cursor: 'pointer', outline: 'none' }}
+                                    >
+                                      {activeDonutItems.map((entry: any, index: number) => (
+                                        <Cell
+                                          key={`cell-${zoomedCategoryGroup ? zoomedCategoryGroup.id : 'macro'}-${entry.id || entry.code || index}`}
+                                          fill={
+                                            zoomedCategoryGroup
+                                              ? SUB_CATEGORY_DONUT_COLORS[index % SUB_CATEGORY_DONUT_COLORS.length]
+                                              : entry.color || DONUT_COLORS[index % DONUT_COLORS.length]
+                                          }
+                                          stroke="transparent"
+                                        />
+                                      ))}
+                                    </Pie>
+                                    <RechartsTooltip
+                                      wrapperStyle={{ zIndex: 50, pointerEvents: 'none' }}
+                                      content={({ active, payload }) => {
+                                        if (!active || !payload || !payload.length) return null;
+                                        const item = payload[0].payload;
+                                        return (
+                                          <div className="bg-slate-900 text-white p-3 rounded-xl text-[11px] shadow-2xl border border-slate-700 space-y-1 max-w-[240px]">
+                                            <div className="font-bold text-teal-300 leading-snug">
+                                              {item.name}
+                                              {zoomedCategoryGroup && item.code && item.code !== '-' ? (
+                                                <span className="ml-1.5 text-[10px] font-mono text-slate-400">({item.code})</span>
+                                              ) : null}
+                                            </div>
+                                            <div className="flex items-center justify-between gap-4 text-slate-200">
+                                              <span>มูลค่า:</span>
+                                              <span className="font-mono font-bold text-white">
+                                                ฿{Number(item.value || 0).toLocaleString('th-TH')}
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-4 text-slate-300">
+                                              <span>สัดส่วน{zoomedCategoryGroup ? 'ในกลุ่มนี้' : 'พอร์ตรวม'}:</span>
+                                              <span className="font-mono font-bold text-emerald-300">
+                                                {item.percentage}%
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-4 text-slate-300">
+                                              <span>จำนวนครุภัณฑ์:</span>
+                                              <span className="font-mono font-semibold text-white">
+                                                {item.count || 0} ชิ้น
+                                              </span>
+                                            </div>
+                                            {!zoomedCategoryGroup && item.subCategoryCount ? (
+                                              <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-cyan-300 font-semibold">
+                                                คลิกเพื่อซูมดู {item.subCategoryCount} หมวดย่อยข้างใน →
+                                              </div>
+                                            ) : zoomedCategoryGroup ? (
+                                              <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-indigo-300 font-semibold">
+                                                คลิกเพื่อดูรายการครุภัณฑ์ {item.count || 0} ชิ้นข้างใน →
+                                              </div>
+                                            ) : null}
+                                          </div>
+                                        );
+                                      }}
+                                    />
+                                  </PieChart>
+                                </ResponsiveContainer>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Breakdown List (All 6 Macro Groups OR All Sub-categories of Zoomed Group) */}
+                          <div className="md:col-span-7 space-y-1.5 text-xs max-h-[296px] overflow-y-auto pr-1">
+                            {zoomedCategoryGroup
+                              ? zoomedCategoryGroup.subCategories.map((sub, idx) => {
+                                  const isSyncedHover = hoveredDonutIndex === idx;
+                                  return (
+                                    <button
+                                      key={`${sub.code}-${sub.name}`}
+                                      type="button"
+                                      onMouseEnter={() => setHoveredDonutIndex(idx)}
+                                      onMouseLeave={() => setHoveredDonutIndex(null)}
+                                      onClick={() => drillIntoSubCategory(sub.code, sub.name)}
+                                      className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all duration-200 cursor-pointer group active:scale-[0.985] ${
+                                        isSyncedHover
+                                          ? 'bg-indigo-50/90 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-600 shadow-xs translate-x-0.5'
+                                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:bg-indigo-50/80 dark:hover:bg-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700'
+                                      }`}
+                                      title={`คลิกเพื่อดูรายการครุภัณฑ์ทั้งหมดในหมวด ${sub.name}`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span
+                                          className={`w-3 h-3 rounded-md shrink-0 transition-transform duration-200 ${
+                                            isSyncedHover ? 'scale-125' : ''
+                                          }`}
+                                          style={{
+                                            backgroundColor:
+                                              SUB_CATEGORY_DONUT_COLORS[idx % SUB_CATEGORY_DONUT_COLORS.length],
+                                          }}
+                                        ></span>
+                                        <div className="min-w-0">
+                                          <div
+                                            className={`font-bold truncate transition ${
+                                              isSyncedHover
+                                                ? 'text-indigo-800 dark:text-indigo-300'
+                                                : 'text-slate-800 dark:text-slate-200 group-hover:text-indigo-800 dark:group-hover:text-indigo-300'
+                                            }`}
+                                            title={sub.name}
+                                          >
+                                            {sub.name}
+                                          </div>
+                                          <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                            {sub.code && sub.code !== '-' && (
+                                              <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">
+                                                {sub.code}
+                                              </span>
+                                            )}
+                                            <span>• {sub.count} ชิ้น</span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <div className="text-right font-mono tabular-nums">
+                                          <div className="font-bold text-slate-900 dark:text-slate-100">
+                                            {formatValuationCompact(sub.value)}
+                                          </div>
+                                          <div className="text-[10px] font-bold text-teal-700 dark:text-teal-400">
+                                            {sub.percentage}% ของกลุ่ม
+                                          </div>
+                                        </div>
+                                        <ChevronRight
+                                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                            isSyncedHover
+                                              ? 'text-indigo-600 dark:text-indigo-400 translate-x-1'
+                                              : 'text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5'
+                                          }`}
+                                        />
+                                      </div>
+                                    </button>
+                                  );
+                                })
+                              : categoryDistribution.map((cat, idx) => {
+                                  const isSyncedHover = hoveredDonutIndex === idx;
+                                  return (
+                                    <button
+                                      key={cat.id}
+                                      type="button"
+                                      onMouseEnter={() => setHoveredDonutIndex(idx)}
+                                      onMouseLeave={() => setHoveredDonutIndex(null)}
+                                      onClick={() => drillIntoCategoryGroup(cat.id)}
+                                      className={`w-full text-left p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all duration-200 cursor-pointer group active:scale-[0.985] ${
+                                        isSyncedHover
+                                          ? 'bg-teal-50/90 dark:bg-teal-950/40 border-teal-300 dark:border-teal-600 shadow-xs translate-x-0.5'
+                                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:bg-teal-50/80 dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700'
+                                      }`}
+                                      title={`คลิกเพื่อซูมดู ${cat.subCategoryCount} หมวดย่อยในกลุ่ม ${cat.name}`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span
+                                          className={`w-3 h-3 rounded-md shrink-0 transition-transform duration-200 ${
+                                            isSyncedHover ? 'scale-125' : ''
+                                          }`}
+                                          style={{
+                                            backgroundColor: cat.color || DONUT_COLORS[idx % DONUT_COLORS.length],
+                                          }}
+                                        ></span>
+                                        <div className="min-w-0">
+                                          <div
+                                            className={`font-bold truncate transition ${
+                                              isSyncedHover
+                                                ? 'text-teal-800 dark:text-teal-300'
+                                                : 'text-slate-800 dark:text-slate-200 group-hover:text-teal-800 dark:group-hover:text-teal-300'
+                                            }`}
+                                            title={cat.name}
+                                          >
+                                            {cat.name}
+                                          </div>
+                                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                            {cat.subCategoryCount} หมวดย่อย • {cat.count} ชิ้น
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                                          {formatValuationCompact(cat.value)} ({cat.percentage}%)
+                                        </span>
+                                        <ChevronRight
+                                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                            isSyncedHover
+                                              ? 'text-teal-600 dark:text-teal-400 translate-x-1'
+                                              : 'text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 group-hover:translate-x-0.5'
+                                          }`}
+                                        />
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Strategic Decision Insight (Dynamic: Level 1 Macro vs Level 2 Sub-categories vs Level 3 Assets) */}
+                    <div
+                      key={`insight-${chart1LevelKey}`}
+                      className="exec-pop-in p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-500/30 text-xs text-teal-900 dark:text-teal-200 flex items-start gap-2.5"
+                    >
+                      <span className="text-base shrink-0">💡</span>
+                      <div>
+                        <strong className="font-bold text-teal-950 dark:text-teal-100 block mb-0.5">
+                          {zoomedSubCategory
+                            ? `สรุปสถานะหมวดย่อย: ${zoomedSubCategory.name}`
+                            : zoomedCategoryGroup
+                            ? `บทวิเคราะห์เจาะลึก: ${zoomedCategoryGroup.name}`
+                            : 'ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):'}
+                        </strong>
+                        {zoomedSubCategory ? (
+                          <>
+                            มีครุภัณฑ์ทั้งหมด <strong>{zoomedSubCategoryAssetData.allAssets.length} ชิ้น</strong> (พร้อมใช้ {zoomedSubCategoryAssetData.availableCount} • ถูกยืม {zoomedSubCategoryAssetData.borrowedCount} • ส่งซ่อม {zoomedSubCategoryAssetData.maintenanceCount})
+                            {zoomedSubCategoryAssetData.topAsset ? (
+                              <>
+                                {' '}โดยรายการที่มีมูลค่าสูงสุดคือ <strong>{zoomedSubCategoryAssetData.topAsset.itemName}</strong> ({zoomedSubCategoryAssetData.topAsset.assetCode} • ฿{Number(zoomedSubCategoryAssetData.topAsset.cost || 0).toLocaleString('th-TH')})
+                              </>
+                            ) : null}
+                          </>
+                        ) : zoomedCategoryGroup ? (
+                          zoomedCategoryGroup.subCategories[0] ? (
+                            <>
+                              กลุ่ม <strong>{zoomedCategoryGroup.name}</strong> มีมูลค่ารวม{' '}
+                              <strong>{formatValuationCompact(zoomedCategoryGroup.value)}</strong> ({zoomedCategoryGroup.count} ชิ้น จาก {zoomedCategoryGroup.subCategoryCount} หมวดย่อย) โดยหมวดย่อยที่ครองสัดส่วนสูงสุดคือ{' '}
+                              <strong>{zoomedCategoryGroup.subCategories[0].name}</strong> ({formatValuationCompact(zoomedCategoryGroup.subCategories[0].value)} หรือ{' '}
+                              <strong>{zoomedCategoryGroup.subCategories[0].percentage}%</strong> ของกลุ่มนี้
+                              {zoomedCategoryGroup.subCategories[1]
+                                ? ` รองลงมาคือ ${zoomedCategoryGroup.subCategories[1].name} ${zoomedCategoryGroup.subCategories[1].percentage}%`
+                                : ''}
+                              )
+                            </>
+                          ) : (
+                            'ไม่พบข้อมูลหมวดย่อยในกลุ่มนี้'
+                          )
+                        ) : categoryDistribution[0] ? (
+                          <>
+                            กลุ่ม <strong>{categoryDistribution[0].name}</strong> มีมูลค่าลงทุนสูงสุดในพอร์ตสินทรัพย์ ({formatValuationCompact(categoryDistribution[0].value)} หรือ <strong>{categoryDistribution[0].percentage}%</strong> ของทั้งหมด ครอบคลุม {categoryDistribution[0].subCategoryCount} หมวดย่อย / {categoryDistribution[0].count} ชิ้น
+                            {categoryDistribution[1] ? ` รองลงมาคือ ${categoryDistribution[1].name} ${categoryDistribution[1].percentage}%` : ''}
+                            ) จึงควรให้ความสำคัญกับแผนบำรุงรักษาเชิงป้องกัน (Preventive Maintenance) และการควบคุมอุณหภูมิห้องแล็บเป็นพิเศษ
+                          </>
+                        ) : (
+                          'ยังไม่มีข้อมูลมูลค่าครุภัณฑ์แยกหมวดหมู่ในระบบ'
                         )}
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-                        แสดง {zoomedSubCategoryAssetData.filteredAssets.length} / {zoomedSubCategoryAssetData.allAssets.length} ชิ้น (เรียงมูลค่ามาก→น้อย)
-                      </span>
                     </div>
+                  </>
+                );
+              }}
+            </ChartMotionCard>
 
-                    <div className="max-h-[258px] overflow-y-auto overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-                          <tr>
-                            <th className="py-2 px-3">รหัส / รายการครุภัณฑ์</th>
-                            <th className="py-2 px-2.5 whitespace-nowrap">ห้องจัดเก็บ</th>
-                            <th className="py-2 px-2.5 text-center whitespace-nowrap">สถานะ</th>
-                            <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่า</th>
-                            <th className="py-2 px-2 text-center w-9"></th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
-                          {zoomedSubCategoryAssetData.filteredAssets.length === 0 ? (
-                            <tr>
-                              <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
-                                ไม่พบครุภัณฑ์ที่ตรงกับคำค้นหา &ldquo;{subCategoryAssetSearch}&rdquo;
-                              </td>
-                            </tr>
-                          ) : (
-                            zoomedSubCategoryAssetData.filteredAssets.map((asset: any) => (
-                              <tr
-                                key={asset.id}
-                                onClick={() => setSelectedAsset(asset)}
-                                className="hover:bg-indigo-50/60 dark:hover:bg-slate-800/70 transition cursor-pointer group"
-                                title="คลิกเพื่อดูรายละเอียดครุภัณฑ์"
-                              >
-                                <td className="py-2 px-3 max-w-[240px]">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                                      {asset.assetCode}
-                                    </span>
-                                    <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate transition">
-                                      {asset.itemName}
-                                    </span>
-                                  </div>
-                                  {(asset.brand && asset.brand !== '-') || (asset.model && asset.model !== '-') ? (
-                                    <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                                      {[asset.brand !== '-' ? asset.brand : null, asset.model !== '-' ? asset.model : null]
-                                        .filter(Boolean)
-                                        .join(' • ')}
-                                    </div>
-                                  ) : null}
-                                </td>
-                                <td className="py-2 px-2.5 text-[11px] text-slate-600 dark:text-slate-300 max-w-[140px] truncate" title={asset.roomName}>
-                                  {asset.roomName}
-                                </td>
-                                <td className="py-2 px-2.5 text-center whitespace-nowrap">
-                                  <span
-                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                      asset.status === 'AVAILABLE'
-                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                        : asset.status === 'BORROWED'
-                                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                        : asset.status === 'MAINTENANCE'
-                                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                                    }`}
-                                  >
-                                    {asset.status === 'AVAILABLE'
-                                      ? 'พร้อมใช้'
-                                      : asset.status === 'BORROWED'
-                                      ? 'ถูกยืม'
-                                      : asset.status === 'MAINTENANCE'
-                                      ? 'ส่งซ่อม'
-                                      : 'จำหน่าย'}
-                                  </span>
-                                </td>
-                                <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
-                                  ฿{Number(asset.cost || 0).toLocaleString('th-TH')}
-                                </td>
-                                <td className="py-2 px-2 text-center">
-                                  <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 inline-block transition" />
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center my-4">
-                    {/* Recharts Pie Donut */}
-                    <div className="md:col-span-5 h-64 relative flex items-center justify-center">
-                      <div className="absolute inset-0 z-0 flex flex-col items-center justify-center pointer-events-none text-center px-3">
-                        <span className="text-[10px] font-bold text-slate-400">
-                          {zoomedCategoryGroup ? 'มูลค่ากลุ่มนี้' : 'มูลค่ารวม'}
-                        </span>
-                        <span className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums leading-tight">
-                          {zoomedCategoryGroup
-                            ? formatValuationCompact(zoomedCategoryGroup.value)
-                            : `฿${((kpis?.totalValuation || 0) / 1000000).toFixed(2)}M`}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                          {zoomedCategoryGroup
-                            ? `${zoomedCategoryGroup.count} ชิ้น (100%)`
-                            : `${categoryDistribution.length} กลุ่มหลัก`}
+            {/* CHART 2: Readiness Breakdown Matrix (Animated Segments + Click-to-Filter Assets) */}
+            <ChartMotionCard
+              delayMs={80}
+              className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between"
+            >
+              {(isChart2Visible) => {
+                const availPct =
+                  kpis?.totalAssetsCount > 0 ? ((kpis.availableCount || 0) / kpis.totalAssetsCount) * 100 : 100;
+                const borrowPct =
+                  kpis?.totalAssetsCount > 0 ? ((kpis.borrowedCount || 0) / kpis.totalAssetsCount) * 100 : 0;
+                const maintPct =
+                  kpis?.totalAssetsCount > 0 ? ((kpis.maintenanceCount || 0) / kpis.totalAssetsCount) * 100 : 0;
+
+                return (
+                  <>
+                    <div>
+                      <div className="flex items-start justify-between gap-3 mb-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <h3 className="text-base font-black text-slate-900 dark:text-white">
+                              2. ดัชนีความพร้อมใช้งานครุภัณฑ์
+                            </h3>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            ติดตามสุขภาวะครุภัณฑ์ • คลิกสถานะเพื่อดูรายการในคลัง
+                          </p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[11px] font-bold border border-emerald-200 dark:border-emerald-800">
+                          Readiness KPI
                         </span>
                       </div>
-                      <div className="relative z-10 w-full h-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={activeDonutItems.length > 0 ? activeDonutItems : [{ name: 'ครุภัณฑ์', value: 100, count: 0, percentage: 100 }]}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={62}
-                              outerRadius={94}
-                              paddingAngle={activeDonutItems.length > 1 ? 3 : 0}
-                              dataKey="value"
-                              onClick={(entry: any) => {
-                                if (!zoomedCategoryGroup && entry?.id) {
-                                  setZoomedCategoryGroupId(entry.id);
-                                  setZoomedSubCategoryKey(null);
-                                  setSubCategoryAssetSearch('');
-                                } else if (zoomedCategoryGroup && entry?.name) {
-                                  setZoomedSubCategoryKey(`${entry.code || '-'}::${entry.name}`);
-                                  setSubCategoryAssetSearch('');
-                                }
-                              }}
-                              style={{ cursor: 'pointer', outline: 'none' }}
-                            >
-                              {activeDonutItems.map((entry: any, index: number) => (
-                                <Cell
-                                  key={`cell-${zoomedCategoryGroup ? zoomedCategoryGroup.id : 'macro'}-${entry.id || entry.code || index}`}
-                                  fill={
-                                    zoomedCategoryGroup
-                                      ? SUB_CATEGORY_DONUT_COLORS[index % SUB_CATEGORY_DONUT_COLORS.length]
-                                      : entry.color || DONUT_COLORS[index % DONUT_COLORS.length]
-                                  }
-                                  stroke="transparent"
-                                />
-                              ))}
-                            </Pie>
-                            <RechartsTooltip
-                              wrapperStyle={{ zIndex: 50, pointerEvents: 'none' }}
-                              content={({ active, payload }) => {
-                                if (!active || !payload || !payload.length) return null;
-                                const item = payload[0].payload;
-                                return (
-                                  <div className="bg-slate-900 text-white p-3 rounded-xl text-[11px] shadow-2xl border border-slate-700 space-y-1 max-w-[240px]">
-                                    <div className="font-bold text-teal-300 leading-snug">
-                                      {item.name}
-                                      {zoomedCategoryGroup && item.code && item.code !== '-' ? (
-                                        <span className="ml-1.5 text-[10px] font-mono text-slate-400">({item.code})</span>
-                                      ) : null}
-                                    </div>
-                                    <div className="flex items-center justify-between gap-4 text-slate-200">
-                                      <span>มูลค่า:</span>
-                                      <span className="font-mono font-bold text-white">
-                                        ฿{Number(item.value || 0).toLocaleString('th-TH')}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-4 text-slate-300">
-                                      <span>สัดส่วน{zoomedCategoryGroup ? 'ในกลุ่มนี้' : 'พอร์ตรวม'}:</span>
-                                      <span className="font-mono font-bold text-emerald-300">
-                                        {item.percentage}%
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-4 text-slate-300">
-                                      <span>จำนวนครุภัณฑ์:</span>
-                                      <span className="font-mono font-semibold text-white">
-                                        {item.count || 0} ชิ้น
-                                      </span>
-                                    </div>
-                                    {!zoomedCategoryGroup && item.subCategoryCount ? (
-                                      <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-cyan-300 font-semibold">
-                                        คลิกเพื่อซูมดู {item.subCategoryCount} หมวดย่อยข้างใน →
-                                      </div>
-                                    ) : zoomedCategoryGroup ? (
-                                      <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-indigo-300 font-semibold">
-                                        คลิกเพื่อดูรายการครุภัณฑ์ {item.count || 0} ชิ้นข้างใน →
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                );
-                              }}
-                            />
-                          </PieChart>
-                        </ResponsiveContainer>
+
+                      <div className="my-5 space-y-4">
+                        {/* Multi-segment Gradient Bar */}
+                        <div>
+                          <div className="flex items-center justify-between text-xs font-bold mb-1.5">
+                            <span className="text-slate-700 dark:text-slate-300">ความพร้อมใช้งานรวม (Target &gt; 90%)</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 font-mono text-sm font-black">
+                              {kpis?.readinessRate || 100}%
+                            </span>
+                          </div>
+                          <div className="w-full h-4 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden flex border border-slate-300 dark:border-slate-700">
+                            <div
+                              style={{ width: `${isChart2Visible ? availPct : 0}%` }}
+                              className={`bg-gradient-to-r from-teal-500 to-emerald-400 transition-all duration-700 ease-out cursor-pointer ${
+                                hoveredReadinessStatus && hoveredReadinessStatus !== 'AVAILABLE' ? 'opacity-40' : 'opacity-100'
+                              }`}
+                              onMouseEnter={() => setHoveredReadinessStatus('AVAILABLE')}
+                              onMouseLeave={() => setHoveredReadinessStatus(null)}
+                              onClick={() => jumpToAssetsWithStatus('AVAILABLE')}
+                              title="พร้อมใช้งาน — คลิกเพื่อดูรายการ"
+                            ></div>
+                            <div
+                              style={{ width: `${isChart2Visible ? borrowPct : 0}%` }}
+                              className={`bg-amber-400 transition-all duration-700 ease-out delay-100 cursor-pointer ${
+                                hoveredReadinessStatus && hoveredReadinessStatus !== 'BORROWED' ? 'opacity-40' : 'opacity-100'
+                              }`}
+                              onMouseEnter={() => setHoveredReadinessStatus('BORROWED')}
+                              onMouseLeave={() => setHoveredReadinessStatus(null)}
+                              onClick={() => jumpToAssetsWithStatus('BORROWED')}
+                              title="กำลังถูกยืม — คลิกเพื่อดูรายการ"
+                            ></div>
+                            <div
+                              style={{ width: `${isChart2Visible ? maintPct : 0}%` }}
+                              className={`bg-rose-500 transition-all duration-700 ease-out delay-200 cursor-pointer ${
+                                hoveredReadinessStatus && hoveredReadinessStatus !== 'MAINTENANCE' ? 'opacity-40' : 'opacity-100'
+                              }`}
+                              onMouseEnter={() => setHoveredReadinessStatus('MAINTENANCE')}
+                              onMouseLeave={() => setHoveredReadinessStatus(null)}
+                              onClick={() => jumpToAssetsWithStatus('MAINTENANCE')}
+                              title="ส่งซ่อมบำรุง — คลิกเพื่อดูรายการ"
+                            ></div>
+                          </div>
+                        </div>
+
+                        {/* Health Breakdown Cards (Interactive Click-to-Filter) */}
+                        <div className="space-y-2.5 pt-1 text-xs">
+                          <button
+                            type="button"
+                            onMouseEnter={() => setHoveredReadinessStatus('AVAILABLE')}
+                            onMouseLeave={() => setHoveredReadinessStatus(null)}
+                            onClick={() => jumpToAssetsWithStatus('AVAILABLE')}
+                            className={`w-full text-left flex items-center justify-between p-3 rounded-2xl border transition-all duration-200 cursor-pointer group active:scale-[0.985] ${
+                              hoveredReadinessStatus === 'AVAILABLE'
+                                ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 translate-x-0.5 shadow-xs'
+                                : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700'
+                            }`}
+                            title="คลิกเพื่อเปิดแท็บสำรวจครุภัณฑ์ (กรองเฉพาะพร้อมใช้งาน)"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 group-hover:scale-125 transition-transform"></span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition">
+                                พร้อมใช้งานทันที (Available)
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                {kpis?.availableCount || 0} ชิ้น ({kpis?.totalAssetsCount > 0 ? Math.round(((kpis.availableCount || 0) / kpis.totalAssetsCount) * 1000) / 10 : 100}%)
+                              </span>
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition" />
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onMouseEnter={() => setHoveredReadinessStatus('BORROWED')}
+                            onMouseLeave={() => setHoveredReadinessStatus(null)}
+                            onClick={() => jumpToAssetsWithStatus('BORROWED')}
+                            className={`w-full text-left flex items-center justify-between p-3 rounded-2xl border transition-all duration-200 cursor-pointer group active:scale-[0.985] ${
+                              hoveredReadinessStatus === 'BORROWED'
+                                ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 translate-x-0.5 shadow-xs'
+                                : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700'
+                            }`}
+                            title="คลิกเพื่อเปิดแท็บสำรวจครุภัณฑ์ (กรองเฉพาะกำลังถูกยืม)"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 group-hover:scale-125 transition-transform"></span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-amber-800 dark:group-hover:text-amber-300 transition">
+                                อยู่ระหว่างการยืมสอน/สอบ (In Use)
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                                {kpis?.borrowedCount || 0} ชิ้น ({kpis?.totalAssetsCount > 0 ? Math.round(((kpis.borrowedCount || 0) / kpis.totalAssetsCount) * 1000) / 10 : 0}%)
+                              </span>
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition" />
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onMouseEnter={() => setHoveredReadinessStatus('MAINTENANCE')}
+                            onMouseLeave={() => setHoveredReadinessStatus(null)}
+                            onClick={() => jumpToAssetsWithStatus('MAINTENANCE')}
+                            className={`w-full text-left flex items-center justify-between p-3 rounded-2xl border transition-all duration-200 cursor-pointer group active:scale-[0.985] ${
+                              hoveredReadinessStatus === 'MAINTENANCE'
+                                ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 translate-x-0.5 shadow-xs'
+                                : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700'
+                            }`}
+                            title="คลิกเพื่อเปิดแท็บสำรวจครุภัณฑ์ (กรองเฉพาะส่งซ่อมบำรุง)"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 group-hover:scale-125 transition-transform"></span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-rose-800 dark:group-hover:text-rose-300 transition">
+                                ส่งซ่อมบำรุง / รออะไหล่ (Repair)
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                                {kpis?.maintenanceCount || 0} ชิ้น ({kpis?.totalAssetsCount > 0 ? Math.round(((kpis.maintenanceCount || 0) / kpis.totalAssetsCount) * 1000) / 10 : 0}%)
+                              </span>
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-600 group-hover:translate-x-0.5 transition" />
+                            </div>
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Breakdown List (All 6 Macro Groups OR All Sub-categories of Zoomed Group) */}
-                    <div className="md:col-span-7 space-y-1.5 text-xs max-h-[296px] overflow-y-auto pr-1">
-                      {zoomedCategoryGroup
-                        ? zoomedCategoryGroup.subCategories.map((sub, idx) => (
-                            <button
-                              key={`${sub.code}-${sub.name}`}
-                              type="button"
-                              onClick={() => {
-                                setZoomedSubCategoryKey(`${sub.code}::${sub.name}`);
-                                setSubCategoryAssetSearch('');
-                              }}
-                              className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-50/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 flex items-center justify-between gap-2 transition cursor-pointer group"
-                              title={`คลิกเพื่อดูรายการครุภัณฑ์ทั้งหมดในหมวด ${sub.name}`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className="w-3 h-3 rounded-md shrink-0"
-                                  style={{
-                                    backgroundColor:
-                                      SUB_CATEGORY_DONUT_COLORS[idx % SUB_CATEGORY_DONUT_COLORS.length],
-                                  }}
-                                ></span>
-                                <div className="min-w-0">
-                                  <div
-                                    className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-indigo-800 dark:group-hover:text-indigo-300 truncate transition"
-                                    title={sub.name}
-                                  >
-                                    {sub.name}
-                                  </div>
-                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                                    {sub.code && sub.code !== '-' && (
-                                      <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">
-                                        {sub.code}
-                                      </span>
-                                    )}
-                                    <span>• {sub.count} ชิ้น</span>
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <div className="text-right font-mono tabular-nums">
-                                  <div className="font-bold text-slate-900 dark:text-slate-100">
-                                    {formatValuationCompact(sub.value)}
-                                  </div>
-                                  <div className="text-[10px] font-bold text-teal-700 dark:text-teal-400">
-                                    {sub.percentage}% ของกลุ่ม
-                                  </div>
-                                </div>
-                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition" />
-                              </div>
-                            </button>
-                          ))
-                        : categoryDistribution.map((cat, idx) => (
-                            <button
-                              key={cat.id}
-                              type="button"
-                              onClick={() => {
-                                setZoomedCategoryGroupId(cat.id);
-                                setZoomedSubCategoryKey(null);
-                                setSubCategoryAssetSearch('');
-                              }}
-                              className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-teal-50/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 flex items-center justify-between gap-2 transition cursor-pointer group"
-                              title={`คลิกเพื่อซูมดู ${cat.subCategoryCount} หมวดย่อยในกลุ่ม ${cat.name}`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className="w-3 h-3 rounded-md shrink-0"
-                                  style={{
-                                    backgroundColor: cat.color || DONUT_COLORS[idx % DONUT_COLORS.length],
-                                  }}
-                                ></span>
-                                <div className="min-w-0">
-                                  <div
-                                    className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-teal-800 dark:group-hover:text-teal-300 truncate transition"
-                                    title={cat.name}
-                                  >
-                                    {cat.name}
-                                  </div>
-                                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                                    {cat.subCategoryCount} หมวดย่อย • {cat.count} ชิ้น
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                                  {formatValuationCompact(cat.value)} ({cat.percentage}%)
-                                </span>
-                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 group-hover:translate-x-0.5 transition" />
-                              </div>
-                            </button>
-                          ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Strategic Decision Insight (Dynamic: Level 1 Macro vs Level 2 Sub-categories vs Level 3 Assets) */}
-              <div className="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-500/30 text-xs text-teal-900 dark:text-teal-200 flex items-start gap-2.5">
-                <span className="text-base shrink-0">💡</span>
-                <div>
-                  <strong className="font-bold text-teal-950 dark:text-teal-100 block mb-0.5">
-                    {zoomedSubCategory
-                      ? `สรุปสถานะหมวดย่อย: ${zoomedSubCategory.name}`
-                      : zoomedCategoryGroup
-                      ? `บทวิเคราะห์เจาะลึก: ${zoomedCategoryGroup.name}`
-                      : 'ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):'}
-                  </strong>
-                  {zoomedSubCategory ? (
-                    <>
-                      มีครุภัณฑ์ทั้งหมด <strong>{zoomedSubCategoryAssetData.allAssets.length} ชิ้น</strong> (พร้อมใช้ {zoomedSubCategoryAssetData.availableCount} • ถูกยืม {zoomedSubCategoryAssetData.borrowedCount} • ส่งซ่อม {zoomedSubCategoryAssetData.maintenanceCount})
-                      {zoomedSubCategoryAssetData.topAsset ? (
-                        <>
-                          {' '}โดยรายการที่มีมูลค่าสูงสุดคือ <strong>{zoomedSubCategoryAssetData.topAsset.itemName}</strong> ({zoomedSubCategoryAssetData.topAsset.assetCode} • ฿{Number(zoomedSubCategoryAssetData.topAsset.cost || 0).toLocaleString('th-TH')})
-                        </>
-                      ) : null}
-                    </>
-                  ) : zoomedCategoryGroup ? (
-                    zoomedCategoryGroup.subCategories[0] ? (
-                      <>
-                        กลุ่ม <strong>{zoomedCategoryGroup.name}</strong> มีมูลค่ารวม{' '}
-                        <strong>{formatValuationCompact(zoomedCategoryGroup.value)}</strong> ({zoomedCategoryGroup.count} ชิ้น จาก {zoomedCategoryGroup.subCategoryCount} หมวดย่อย) โดยหมวดย่อยที่ครองสัดส่วนสูงสุดคือ{' '}
-                        <strong>{zoomedCategoryGroup.subCategories[0].name}</strong> ({formatValuationCompact(zoomedCategoryGroup.subCategories[0].value)} หรือ{' '}
-                        <strong>{zoomedCategoryGroup.subCategories[0].percentage}%</strong> ของกลุ่มนี้
-                        {zoomedCategoryGroup.subCategories[1]
-                          ? ` รองลงมาคือ ${zoomedCategoryGroup.subCategories[1].name} ${zoomedCategoryGroup.subCategories[1].percentage}%`
-                          : ''}
-                        )
-                      </>
-                    ) : (
-                      'ไม่พบข้อมูลหมวดย่อยในกลุ่มนี้'
-                    )
-                  ) : categoryDistribution[0] ? (
-                    <>
-                      กลุ่ม <strong>{categoryDistribution[0].name}</strong> มีมูลค่าลงทุนสูงสุดในพอร์ตสินทรัพย์ ({formatValuationCompact(categoryDistribution[0].value)} หรือ <strong>{categoryDistribution[0].percentage}%</strong> ของทั้งหมด ครอบคลุม {categoryDistribution[0].subCategoryCount} หมวดย่อย / {categoryDistribution[0].count} ชิ้น
-                      {categoryDistribution[1] ? ` รองลงมาคือ ${categoryDistribution[1].name} ${categoryDistribution[1].percentage}%` : ''}
-                      ) จึงควรให้ความสำคัญกับแผนบำรุงรักษาเชิงป้องกัน (Preventive Maintenance) และการควบคุมอุณหภูมิห้องแล็บเป็นพิเศษ
-                    </>
-                  ) : (
-                    'ยังไม่มีข้อมูลมูลค่าครุภัณฑ์แยกหมวดหมู่ในระบบ'
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* CHART 2: Readiness Breakdown Matrix */}
-            <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                      <h3 className="text-base font-black text-slate-900 dark:text-white">
-                        2. ดัชนีความพร้อมใช้งานครุภัณฑ์
-                      </h3>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      ติดตามสุขภาวะครุภัณฑ์เพื่อวางแผนจัดซื้อทดแทน
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[11px] font-bold border border-emerald-200 dark:border-emerald-800">
-                    Readiness KPI
-                  </span>
-                </div>
-
-                <div className="my-5 space-y-4">
-                  {/* Multi-segment Gradient Bar */}
-                  <div>
-                    <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                      <span className="text-slate-700 dark:text-slate-300">ความพร้อมใช้งานรวม (Target &gt; 90%)</span>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-mono text-sm font-black">
-                        {kpis?.readinessRate || 100}%
-                      </span>
-                    </div>
-                    <div className="w-full h-4 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden flex border border-slate-300 dark:border-slate-700">
-                      <div
-                        style={{
-                          width: `${
-                            kpis?.totalAssetsCount > 0
-                              ? ((kpis.availableCount || 0) / kpis.totalAssetsCount) * 100
-                              : 100
-                          }%`,
-                        }}
-                        className="bg-gradient-to-r from-teal-500 to-emerald-400"
-                        title="พร้อมใช้งาน"
-                      ></div>
-                      <div
-                        style={{
-                          width: `${
-                            kpis?.totalAssetsCount > 0
-                              ? ((kpis.borrowedCount || 0) / kpis.totalAssetsCount) * 100
-                              : 0
-                          }%`,
-                        }}
-                        className="bg-amber-400"
-                        title="กำลังถูกยืม"
-                      ></div>
-                      <div
-                        style={{
-                          width: `${
-                            kpis?.totalAssetsCount > 0
-                              ? ((kpis.maintenanceCount || 0) / kpis.totalAssetsCount) * 100
-                              : 0
-                          }%`,
-                        }}
-                        className="bg-rose-500"
-                        title="ส่งซ่อมบำรุง"
-                      ></div>
-                    </div>
-                  </div>
-
-                  {/* Health Breakdown Cards */}
-                  <div className="space-y-2.5 pt-1 text-xs">
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">พร้อมใช้งานทันที (Available)</span>
+                    {/* Strategic Decision Insight (Dynamic) */}
+                    <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
+                      <span className="text-base shrink-0">💡</span>
+                      <div>
+                        <strong className="font-bold text-emerald-950 dark:text-emerald-100 block mb-0.5">
+                          ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
+                        </strong>
+                        อัตราความพร้อมใช้งานของครุภัณฑ์อยู่ที่ <strong>{kpis?.readinessRate || 100}%</strong> ({(kpis?.readinessRate || 100) >= 90 ? 'สูงกว่าเกณฑ์มาตรฐาน 90%' : 'ต่ำกว่าเกณฑ์มาตรฐาน 90%'}) โดยมีครุภัณฑ์พร้อมใช้ {kpis?.availableCount || 0} ชิ้น กำลังถูกยืม {kpis?.borrowedCount || 0} ชิ้น
+                        {(kpis?.maintenanceCount || 0) > 0
+                          ? ` และส่งซ่อมบำรุง ${kpis.maintenanceCount} ชิ้น แนะนำติดตามความคืบหน้างานซ่อมเพื่อไม่ให้กระทบการฝึกปฏิบัติของนิสิต`
+                          : ' และไม่มีรายการค้างส่งซ่อม พร้อมรองรับตารางการฝึกหัตถการของนิสิตเต็มประสิทธิภาพ'}
                       </div>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {kpis?.availableCount || 0} ชิ้น ({kpis?.totalAssetsCount > 0 ? Math.round(((kpis.availableCount || 0) / kpis.totalAssetsCount) * 1000) / 10 : 100}%)
-                      </span>
                     </div>
-
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">อยู่ระหว่างการยืมสอน/สอบ (In Use)</span>
-                      </div>
-                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                        {kpis?.borrowedCount || 0} ชิ้น ({kpis?.totalAssetsCount > 0 ? Math.round(((kpis.borrowedCount || 0) / kpis.totalAssetsCount) * 1000) / 10 : 0}%)
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">ส่งซ่อมบำรุง / รออะไหล่ (Repair)</span>
-                      </div>
-                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                        {kpis?.maintenanceCount || 0} ชิ้น ({kpis?.totalAssetsCount > 0 ? Math.round(((kpis.maintenanceCount || 0) / kpis.totalAssetsCount) * 1000) / 10 : 0}%)
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Strategic Decision Insight (Dynamic) */}
-              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
-                <span className="text-base shrink-0">💡</span>
-                <div>
-                  <strong className="font-bold text-emerald-950 dark:text-emerald-100 block mb-0.5">
-                    ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
-                  </strong>
-                  อัตราความพร้อมใช้งานของครุภัณฑ์อยู่ที่ <strong>{kpis?.readinessRate || 100}%</strong> ({(kpis?.readinessRate || 100) >= 90 ? 'สูงกว่าเกณฑ์มาตรฐาน 90%' : 'ต่ำกว่าเกณฑ์มาตรฐาน 90%'}) โดยมีครุภัณฑ์พร้อมใช้ {kpis?.availableCount || 0} ชิ้น กำลังถูกยืม {kpis?.borrowedCount || 0} ชิ้น
-                  {(kpis?.maintenanceCount || 0) > 0
-                    ? ` และส่งซ่อมบำรุง ${kpis.maintenanceCount} ชิ้น แนะนำติดตามความคืบหน้างานซ่อมเพื่อไม่ให้กระทบการฝึกปฏิบัติของนิสิต`
-                    : ' และไม่มีรายการค้างส่งซ่อม พร้อมรองรับตารางการฝึกหัตถการของนิสิตเต็มประสิทธิภาพ'}
-                </div>
-              </div>
-            </div>
+                  </>
+                );
+              }}
+            </ChartMotionCard>
           </div>
 
           {/* ROW 2: LAB SPACE UTILIZATION BY PURPOSE (3RD CHART) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    3. สถิติชั่วโมงการใช้งานห้องปฏิบัติการ {labUtilization.length || 10} ห้อง แยกตามวัตถุประสงค์ (คัดแยกห้องเก็บของออกแล้ว)
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  ชั่วโมงใช้งานจริงจากการเรียนการสอน นิสิตฝึกทักษะ และสอบ OSCE ({THAI_MONTHS.find((m) => m.value === selectedMonth)?.label} พ.ศ. {selectedYear + 543})
-                </p>
-              </div>
+          <ChartMotionCard className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
+            {(isChart3Visible) => (
+              <>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                      <h3 className="text-base font-black text-slate-900 dark:text-white">
+                        3. สถิติชั่วโมงการใช้งานห้องปฏิบัติการ {labUtilization.length || 10} ห้อง แยกตามวัตถุประสงค์ (คัดแยกห้องเก็บของออกแล้ว)
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      ชั่วโมงใช้งานจริงจากการเรียนการสอน นิสิตฝึกทักษะ และสอบ OSCE ({THAI_MONTHS.find((m) => m.value === selectedMonth)?.label} พ.ศ. {selectedYear + 543})
+                    </p>
+                  </div>
 
-              {/* Custom Legend */}
-              <div className="flex flex-wrap items-center gap-3 text-xs bg-slate-50 dark:bg-slate-800/80 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-sm bg-blue-500"></span>
-                  <span className="text-slate-700 dark:text-slate-300 font-medium">การสอนตามตารางวิชา</span>
+                  {/* Custom Legend */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs bg-slate-50 dark:bg-slate-800/80 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded-sm bg-blue-500"></span>
+                      <span className="text-slate-700 dark:text-slate-300 font-medium">การสอนตามตารางวิชา</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded-sm bg-emerald-500"></span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold">นิสิตจองฝึกอิสระ</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded-sm bg-amber-500"></span>
+                      <span className="text-slate-700 dark:text-slate-300 font-medium">การสอบประเมิน/OSCE</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-sm bg-emerald-500"></span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-bold">นิสิตจองฝึกอิสระ</span>
+
+                <div className="h-72 w-full pt-2">
+                  {isChart3Visible && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        key={`lab-util-${selectedYear}-${selectedMonth}`}
+                        data={labUtilization}
+                        margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                        barCategoryGap="24%"
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
+                        <XAxis
+                          dataKey="shortName"
+                          tick={{ fill: '#64748b', fontSize: 11 }}
+                          interval={0}
+                          angle={-20}
+                          textAnchor="end"
+                        />
+                        <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} />
+                        <RechartsTooltip
+                          cursor={{ fill: 'rgba(99, 102, 241, 0.08)', radius: 8 }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const d = payload[0].payload;
+                            return (
+                              <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1">
+                                <div className="font-bold border-b border-slate-700 pb-1 mb-1.5 text-slate-200">
+                                  {d.roomName}
+                                </div>
+                                <div className="flex items-center justify-between gap-4 text-blue-300">
+                                  <span>การสอนตามตารางวิชา:</span>
+                                  <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-4 text-emerald-300">
+                                  <span>นิสิตจองฝึกอิสระ:</span>
+                                  <span className="font-mono font-bold">{d.studentPracticeHours} ชม.</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-4 text-amber-300">
+                                  <span>การสอบประเมิน/OSCE:</span>
+                                  <span className="font-mono font-bold">{d.examHours} ชม.</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-teal-300">
+                                  <span>รวมทั้งสิ้น:</span>
+                                  <span className="font-mono font-black">{d.totalHours} ชม.</span>
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Bar
+                          dataKey="teachingHours"
+                          name="การสอนตามตารางวิชา"
+                          stackId="purpose"
+                          fill="#3b82f6"
+                          maxBarSize={46}
+                          isAnimationActive={true}
+                          animationBegin={0}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                        <Bar
+                          dataKey="studentPracticeHours"
+                          name="นิสิตจองฝึกอิสระ"
+                          stackId="purpose"
+                          fill="#10b981"
+                          maxBarSize={46}
+                          isAnimationActive={true}
+                          animationBegin={100}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#059669', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                        <Bar
+                          dataKey="examHours"
+                          name="การสอบ OSCE"
+                          stackId="purpose"
+                          fill="#f59e0b"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={46}
+                          isAnimationActive={true}
+                          animationBegin={200}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#d97706', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-sm bg-amber-500"></span>
-                  <span className="text-slate-700 dark:text-slate-300 font-medium">การสอบประเมิน/OSCE</span>
+
+                {/* Room Utilization Breakdown Table (ตารางตัวเลขชั่วโมงจริงรายห้อง) */}
+                <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="p-3">รหัสห้อง</th>
+                        <th className="p-3">ห้องปฏิบัติการ</th>
+                        <th className="p-3 text-right text-blue-700 dark:text-blue-400">การสอนตามตารางวิชา (ชม.)</th>
+                        <th className="p-3 text-right text-emerald-700 dark:text-emerald-400">นิสิตจองฝึกอิสระ (ชม.)</th>
+                        <th className="p-3 text-right text-amber-700 dark:text-amber-400">สอบประเมิน/OSCE (ชม.)</th>
+                        <th className="p-3 text-right">รวมทั้งหมด (ชม.)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {labUtilization.map((r: any) => (
+                        <tr key={r.roomId} className="hover:bg-indigo-50/40 dark:hover:bg-slate-800/50 transition-colors">
+                          <td className="p-2.5 px-3 font-mono font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
+                            {r.roomCode}
+                          </td>
+                          <td className="p-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">
+                            {r.shortName}
+                            <span className="hidden md:inline text-[11px] text-slate-400 ml-1.5 font-normal">
+                              ({r.roomName})
+                            </span>
+                          </td>
+                          <td className="p-2.5 px-3 text-right font-mono tabular-nums text-blue-600 dark:text-blue-400 font-semibold">
+                            {r.teachingHours > 0 ? r.teachingHours.toFixed(1) : '-'}
+                          </td>
+                          <td className="p-2.5 px-3 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                            {r.studentPracticeHours > 0 ? r.studentPracticeHours.toFixed(1) : '-'}
+                          </td>
+                          <td className="p-2.5 px-3 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold">
+                            {r.examHours > 0 ? r.examHours.toFixed(1) : '-'}
+                          </td>
+                          <td className="p-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900 dark:text-white">
+                            {r.totalHours.toFixed(1)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-indigo-50/60 dark:bg-indigo-950/30 border-t-2 border-indigo-200/80 dark:border-indigo-800/60 font-bold">
+                      <tr>
+                        <td colSpan={2} className="p-3 text-slate-800 dark:text-slate-100">
+                          รวมชั่วโมงใช้งานทางวิชาการทั้งหมด ({labUtilization.length} ห้อง)
+                        </td>
+                        <td className="p-3 text-right font-mono tabular-nums text-blue-700 dark:text-blue-300">
+                          {labUtilizationSummary.teachingTotal.toFixed(1)}
+                        </td>
+                        <td className="p-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {labUtilizationSummary.practiceTotal.toFixed(1)}
+                        </td>
+                        <td className="p-3 text-right font-mono tabular-nums text-amber-700 dark:text-amber-300">
+                          {labUtilizationSummary.examTotal.toFixed(1)}
+                        </td>
+                        <td className="p-3 text-right font-mono tabular-nums font-black text-indigo-800 dark:text-indigo-200">
+                          {labUtilizationSummary.grandTotal.toFixed(1)} ชม.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
-              </div>
-            </div>
 
-            <div className="h-72 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={labUtilization} margin={{ top: 10, right: 10, left: -20, bottom: 25 }} barCategoryGap="24%">
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                  <XAxis
-                    dataKey="shortName"
-                    tick={{ fill: '#64748b', fontSize: 11 }}
-                    interval={0}
-                    angle={-20}
-                    textAnchor="end"
-                  />
-                  <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} />
-                  <RechartsTooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload || !payload.length) return null;
-                      const d = payload[0].payload;
-                      return (
-                        <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-xl border border-slate-700 space-y-1">
-                          <div className="font-bold border-b border-slate-700 pb-1 mb-1.5 text-slate-200">
-                            {d.roomName}
-                          </div>
-                          <div className="flex items-center justify-between gap-4 text-blue-300">
-                            <span>การสอนตามตารางวิชา:</span>
-                            <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-4 text-emerald-300">
-                            <span>นิสิตจองฝึกอิสระ:</span>
-                            <span className="font-mono font-bold">{d.studentPracticeHours} ชม.</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-4 text-amber-300">
-                            <span>การสอบประเมิน/OSCE:</span>
-                            <span className="font-mono font-bold">{d.examHours} ชม.</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-teal-300">
-                            <span>รวมทั้งสิ้น:</span>
-                            <span className="font-mono font-black">{d.totalHours} ชม.</span>
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Bar dataKey="teachingHours" name="การสอนตามตารางวิชา" stackId="purpose" fill="#3b82f6" maxBarSize={46} />
-                  <Bar dataKey="studentPracticeHours" name="นิสิตจองฝึกอิสระ" stackId="purpose" fill="#10b981" maxBarSize={46} />
-                  <Bar dataKey="examHours" name="การสอบ OSCE" stackId="purpose" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={46} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            {/* Room Utilization Breakdown Table (ตารางตัวเลขชั่วโมงจริงรายห้อง) */}
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="p-3">รหัสห้อง</th>
-                    <th className="p-3">ห้องปฏิบัติการ</th>
-                    <th className="p-3 text-right text-blue-700 dark:text-blue-400">การสอนตามตารางวิชา (ชม.)</th>
-                    <th className="p-3 text-right text-emerald-700 dark:text-emerald-400">นิสิตจองฝึกอิสระ (ชม.)</th>
-                    <th className="p-3 text-right text-amber-700 dark:text-amber-400">สอบประเมิน/OSCE (ชม.)</th>
-                    <th className="p-3 text-right">รวมทั้งหมด (ชม.)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {labUtilization.map((r: any) => (
-                    <tr key={r.roomId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="p-2.5 px-3 font-mono font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
-                        {r.roomCode}
-                      </td>
-                      <td className="p-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">
-                        {r.shortName}
-                        <span className="hidden md:inline text-[11px] text-slate-400 ml-1.5 font-normal">
-                          ({r.roomName})
-                        </span>
-                      </td>
-                      <td className="p-2.5 px-3 text-right font-mono tabular-nums text-blue-600 dark:text-blue-400 font-semibold">
-                        {r.teachingHours > 0 ? r.teachingHours.toFixed(1) : '-'}
-                      </td>
-                      <td className="p-2.5 px-3 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
-                        {r.studentPracticeHours > 0 ? r.studentPracticeHours.toFixed(1) : '-'}
-                      </td>
-                      <td className="p-2.5 px-3 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold">
-                        {r.examHours > 0 ? r.examHours.toFixed(1) : '-'}
-                      </td>
-                      <td className="p-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900 dark:text-white">
-                        {r.totalHours.toFixed(1)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-indigo-50/60 dark:bg-indigo-950/30 border-t-2 border-indigo-200/80 dark:border-indigo-800/60 font-bold">
-                  <tr>
-                    <td colSpan={2} className="p-3 text-slate-800 dark:text-slate-100">
-                      รวมชั่วโมงใช้งานทางวิชาการทั้งหมด ({labUtilization.length} ห้อง)
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums text-blue-700 dark:text-blue-300">
-                      {labUtilizationSummary.teachingTotal.toFixed(1)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
-                      {labUtilizationSummary.practiceTotal.toFixed(1)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums text-amber-700 dark:text-amber-300">
-                      {labUtilizationSummary.examTotal.toFixed(1)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums font-black text-indigo-800 dark:text-indigo-200">
-                      {labUtilizationSummary.grandTotal.toFixed(1)} ชม.
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            {/* Strategic Decision Insight (Dynamic) */}
-            <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/30 text-xs text-indigo-900 dark:text-indigo-200 flex items-start gap-2.5">
-              <span className="text-base shrink-0">💡</span>
-              <div>
-                <strong className="font-bold text-indigo-950 dark:text-indigo-100 block mb-0.5">
-                  ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
-                </strong>
-                {labUtilizationSummary.grandTotal === 0 ? (
-                  <span>
-                    ยังไม่มีบันทึกการใช้งานห้องปฏิบัติการเพื่อการเรียนการสอนในเดือนที่เลือก — กรุณาเลือกเดือนที่มีการบันทึกข้อมูล (เช่น ตุลาคม 2569) หรือเลือก <strong>&quot;รวมทุกเดือน (ทั้งปี)&quot;</strong> เพื่อดูภาพรวมตลอดปีการศึกษา
-                  </span>
-                ) : (
-                  <span>
-                    ช่วงเวลาที่เลือกมีการใช้ห้องปฏิบัติการรวม <strong>{labUtilizationSummary.grandTotal.toFixed(1)} ชม.</strong> (การสอน {labUtilizationSummary.teachingTotal.toFixed(1)} ชม. • นิสิตฝึกซ้อม {labUtilizationSummary.practiceTotal.toFixed(1)} ชม. • สอบ OSCE {labUtilizationSummary.examTotal.toFixed(1)} ชม.) โดยห้องที่มีชั่วโมงใช้งานสูงสุดคือ <strong>{labUtilizationSummary.topRoom?.roomName}</strong> ({labUtilizationSummary.topRoom?.totalHours} ชม.)
-                    {labUtilizationSummary.practiceRooms.length > 0 &&
-                      ` และพบนิสิตเข้าฝึกซ้อมทักษะเด่นชัดในห้อง ${labUtilizationSummary.practiceRooms.map((p: any) => p.shortName).join(', ')} จึงควรเตรียมอุปกรณ์และช่วงเวลาเปิดให้บริการให้เพียงพอก่อนช่วงสอบ OSCE`}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+                {/* Strategic Decision Insight (Dynamic) */}
+                <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/30 text-xs text-indigo-900 dark:text-indigo-200 flex items-start gap-2.5">
+                  <span className="text-base shrink-0">💡</span>
+                  <div>
+                    <strong className="font-bold text-indigo-950 dark:text-indigo-100 block mb-0.5">
+                      ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
+                    </strong>
+                    {labUtilizationSummary.grandTotal === 0 ? (
+                      <span>
+                        ยังไม่มีบันทึกการใช้งานห้องปฏิบัติการเพื่อการเรียนการสอนในเดือนที่เลือก — กรุณาเลือกเดือนที่มีการบันทึกข้อมูล (เช่น ตุลาคม 2569) หรือเลือก <strong>&quot;รวมทุกเดือน (ทั้งปี)&quot;</strong> เพื่อดูภาพรวมตลอดปีการศึกษา
+                      </span>
+                    ) : (
+                      <span>
+                        ช่วงเวลาที่เลือกมีการใช้ห้องปฏิบัติการรวม <strong>{labUtilizationSummary.grandTotal.toFixed(1)} ชม.</strong> (การสอน {labUtilizationSummary.teachingTotal.toFixed(1)} ชม. • นิสิตฝึกซ้อม {labUtilizationSummary.practiceTotal.toFixed(1)} ชม. • สอบ OSCE {labUtilizationSummary.examTotal.toFixed(1)} ชม.) โดยห้องที่มีชั่วโมงใช้งานสูงสุดคือ <strong>{labUtilizationSummary.topRoom?.roomName}</strong> ({labUtilizationSummary.topRoom?.totalHours} ชม.)
+                        {labUtilizationSummary.practiceRooms.length > 0 &&
+                          ` และพบนิสิตเข้าฝึกซ้อมทักษะเด่นชัดในห้อง ${labUtilizationSummary.practiceRooms.map((p: any) => p.shortName).join(', ')} จึงควรเตรียมอุปกรณ์และช่วงเวลาเปิดให้บริการให้เพียงพอก่อนช่วงสอบ OSCE`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </ChartMotionCard>
 
           {/* ROW 3: TOP DEMAND EQUIPMENT & AC CLIMATE COMPARISON */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* CHART 4: Top 5 High-Demand Equipment (Horizontal Bar) */}
-            <div className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2">
+            <ChartMotionCard className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+              {(isChart4Visible) => (
+                <>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                      <h3 className="text-base font-black text-slate-900 dark:text-white">
-                        4. 5 อันดับครุภัณฑ์ที่มีความต้องการยืมสูงสุด (Top Demand)
-                      </h3>
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                          <h3 className="text-base font-black text-slate-900 dark:text-white">
+                            4. 5 อันดับครุภัณฑ์ที่มีความต้องการยืมสูงสุด (Top Demand)
+                          </h3>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          ชี้เป้าจุดคอขวด (Bottleneck) ที่มีความต้องการยืมสะสมสูงสุด
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[11px] font-bold border border-amber-200 dark:border-amber-800">
+                        High Demand
+                      </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      ชี้เป้าจุดคอขวด (Bottleneck) ที่มีความต้องการยืมสะสมสูงสุด
-                    </p>
+
+                    <div className="h-64 my-3">
+                      {isChart4Visible && (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart
+                            layout="vertical"
+                            data={topDemand}
+                            margin={{ top: 10, right: 20, left: 10, bottom: 5 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.2} />
+                            <XAxis type="number" tick={{ fill: '#64748b', fontSize: 11 }} />
+                            <YAxis
+                              type="category"
+                              dataKey="name"
+                              width={130}
+                              tick={{ fill: '#64748b', fontSize: 10 }}
+                              tickFormatter={(val) => (val.length > 18 ? val.substring(0, 18) + '...' : val)}
+                            />
+                            <RechartsTooltip
+                              cursor={{ fill: 'rgba(245, 158, 11, 0.10)', radius: 6 }}
+                              content={({ active, payload }) => {
+                                if (!active || !payload || !payload.length) return null;
+                                const d = payload[0].payload;
+                                return (
+                                  <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1 max-w-[240px]">
+                                    <div className="font-bold text-amber-300 leading-snug">{d.name}</div>
+                                    {d.category && (
+                                      <div className="text-[10px] text-slate-400">หมวด: {d.category}</div>
+                                    )}
+                                    <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-800">
+                                      <span className="text-slate-300">จำนวนการยืมสะสม:</span>
+                                      <span className="font-mono font-black text-white">{d.count} ครั้ง</span>
+                                    </div>
+                                  </div>
+                                );
+                              }}
+                            />
+                            <Bar
+                              dataKey="count"
+                              fill="#f59e0b"
+                              radius={[0, 6, 6, 0]}
+                              barSize={18}
+                              isAnimationActive={true}
+                              animationBegin={0}
+                              animationDuration={600}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#d97706', stroke: '#fef3c7', strokeWidth: 1.5 }}
+                            />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      )}
+                    </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[11px] font-bold border border-amber-200 dark:border-amber-800">
-                    High Demand
-                  </span>
-                </div>
 
-                <div className="h-64 my-3">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      layout="vertical"
-                      data={topDemand}
-                      margin={{ top: 10, right: 20, left: 10, bottom: 5 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.2} />
-                      <XAxis type="number" tick={{ fill: '#64748b', fontSize: 11 }} />
-                      <YAxis
-                        type="category"
-                        dataKey="name"
-                        width={130}
-                        tick={{ fill: '#64748b', fontSize: 10 }}
-                        tickFormatter={(val) => (val.length > 18 ? val.substring(0, 18) + '...' : val)}
-                      />
-                      <RechartsTooltip
-                        formatter={(value: any) => [`${value} ครั้ง`, 'จำนวนการยืมสะสม']}
-                      />
-                      <Bar dataKey="count" fill="#f59e0b" radius={[0, 6, 6, 0]} barSize={18} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Strategic Decision Insight (Dynamic) */}
-              <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-                <span className="text-base shrink-0">💡</span>
-                <div>
-                  <strong className="font-bold text-amber-950 dark:text-amber-100 block mb-0.5">
-                    ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
-                  </strong>
-                  {topDemand[0] ? (
-                    <>
-                      <strong>{topDemand[0].name}</strong> มีความต้องการยืมสะสมสูงสุด ({topDemand[0].count} ชิ้น/ครั้ง)
-                      {topDemand[1] ? ` รองลงมาคือ ${topDemand[1].name} (${topDemand[1].count} ชิ้น/ครั้ง)` : ''}
-                      {' '}สามารถใช้ข้อมูลสถิติจริงนี้ประกอบการวางแผนจัดซื้อครุภัณฑ์เพิ่มเติมให้สอดคล้องกับจำนวนนิสิต
-                    </>
-                  ) : (
-                    'ยังไม่มีสถิติการยืมครุภัณฑ์สะสมในระบบ'
-                  )}
-                </div>
-              </div>
-            </div>
+                  {/* Strategic Decision Insight (Dynamic) */}
+                  <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                    <span className="text-base shrink-0">💡</span>
+                    <div>
+                      <strong className="font-bold text-amber-950 dark:text-amber-100 block mb-0.5">
+                        ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
+                      </strong>
+                      {topDemand[0] ? (
+                        <>
+                          <strong>{topDemand[0].name}</strong> มีความต้องการยืมสะสมสูงสุด ({topDemand[0].count} ชิ้น/ครั้ง)
+                          {topDemand[1] ? ` รองลงมาคือ ${topDemand[1].name} (${topDemand[1].count} ชิ้น/ครั้ง)` : ''}
+                          {' '}สามารถใช้ข้อมูลสถิติจริงนี้ประกอบการวางแผนจัดซื้อครุภัณฑ์เพิ่มเติมให้สอดคล้องกับจำนวนนิสิต
+                        </>
+                      ) : (
+                        'ยังไม่มีสถิติการยืมครุภัณฑ์สะสมในระบบ'
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </ChartMotionCard>
 
             {/* CHART 5: AC Hours: Teaching vs Asset Climate Preservation */}
-            <div className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2">
+            <ChartMotionCard
+              delayMs={80}
+              className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between"
+            >
+              {(isChart5Visible) => (
+                <>
+                  <div>
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+                          <h3 className="text-base font-black text-slate-900 dark:text-white">
+                            5. สถิติชั่วโมงแอร์: การสอน vs การถนอมรักษาอุปกรณ์
+                          </h3>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          ติดตามนโยบาย Green Lab และความคุ้มค่าของการใช้พลังงาน
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-xl bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 text-[11px] font-bold border border-cyan-200 dark:border-cyan-800">
+                        Green Lab
+                      </span>
+                    </div>
+
+                    <div className="h-64 my-3">
+                      {isChart5Visible && (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart
+                            key={`ac-bar-${selectedYear}-${selectedMonth}`}
+                            data={(kpis?.roomAcBreakdown || []).slice(0, 7)}
+                            margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
+                            <XAxis
+                              dataKey="roomName"
+                              tick={{ fill: '#64748b', fontSize: 10 }}
+                              interval={0}
+                              angle={-20}
+                              textAnchor="end"
+                              tickFormatter={(v) => v.replace('ห้องปฏิบัติการ', '').replace('การพยาบาล', '').trim()}
+                            />
+                            <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." />
+                            <RechartsTooltip
+                              cursor={{ fill: 'rgba(6, 182, 212, 0.09)', radius: 8 }}
+                              content={({ active, payload }) => {
+                                if (!active || !payload || !payload.length) return null;
+                                const d = payload[0].payload;
+                                return (
+                                  <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1">
+                                    <div className="font-bold border-b border-slate-700 pb-1 mb-1 text-cyan-300">
+                                      {d.roomName}
+                                    </div>
+                                    <div className="flex justify-between gap-4 text-sky-300">
+                                      <span>การเรียนการสอน:</span>
+                                      <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
+                                    </div>
+                                    <div className="flex justify-between gap-4 text-emerald-300">
+                                      <span>ถนอมรักษาอุปกรณ์:</span>
+                                      <span className="font-mono font-bold">{d.preservationHours} ชม.</span>
+                                    </div>
+                                    <div className="flex justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-white">
+                                      <span>รวมทั้งหมด:</span>
+                                      <span className="font-mono font-black">{d.totalHours} ชม.</span>
+                                    </div>
+                                  </div>
+                                );
+                              }}
+                            />
+                            <Bar
+                              dataKey="teachingHours"
+                              name="การเรียนการสอน"
+                              stackId="ac"
+                              fill="#0284c7"
+                              isAnimationActive={true}
+                              animationBegin={0}
+                              animationDuration={550}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#0369a1', stroke: '#ffffff', strokeWidth: 1.5 }}
+                            />
+                            <Bar
+                              dataKey="preservationHours"
+                              name="ถนอมรักษาอุปกรณ์"
+                              stackId="ac"
+                              fill="#10b981"
+                              radius={[4, 4, 0, 0]}
+                              isAnimationActive={true}
+                              animationBegin={130}
+                              animationDuration={550}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#059669', stroke: '#ffffff', strokeWidth: 1.5 }}
+                            />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Strategic Decision Insight (Dynamic) */}
+                  <div className="p-4 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-500/30 text-xs text-cyan-900 dark:text-cyan-200 flex items-start gap-2.5">
+                    <span className="text-base shrink-0">💡</span>
+                    <div>
+                      <strong className="font-bold text-cyan-950 dark:text-cyan-100 block mb-0.5">
+                        ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
+                      </strong>
+                      {kpis?.roomAcBreakdown?.[0] ? (
+                        <>
+                          ช่วงเวลาที่เลือกมีการเปิดเครื่องปรับอากาศรวม <strong>{kpis?.totalAcHoursMonth || 0} ชม.</strong> โดยห้องที่มีชั่วโมงเปิดแอร์สูงสุดคือ <strong>{kpis.roomAcBreakdown[0].roomName}</strong> ({kpis.roomAcBreakdown[0].totalHours} ชม.) และใช้เพื่อถนอมรักษาอุปกรณ์/เตรียมห้องทั้งศูนย์ <strong>{kpis?.maintenanceAcHours || 0} ชม.</strong> ({kpis?.totalAcHoursMonth > 0 ? Math.round(((kpis?.maintenanceAcHours || 0) / kpis.totalAcHoursMonth) * 100) : 0}%)
+                        </>
+                      ) : (
+                        'ยังไม่มีบันทึกชั่วโมงเครื่องปรับอากาศในเดือนที่เลือก'
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </ChartMotionCard>
+          </div>
+
+          {/* ROW 4: 12-MONTH YEARLY TREND CHART (6TH CHART — Click Month to Filter) */}
+          <ChartMotionCard className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+            {(isChart6Visible) => (
+              <>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
                       <h3 className="text-base font-black text-slate-900 dark:text-white">
-                        5. สถิติชั่วโมงแอร์: การสอน vs การถนอมรักษาอุปกรณ์
+                        6. แนวโน้มชั่วโมงการใช้งานห้องปฏิบัติการและพลังงานรายเดือนตลอดปี พ.ศ. {selectedYear + 543}
                       </h3>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      ติดตามนโยบาย Green Lab และความคุ้มค่าของการใช้พลังงาน
+                      เปรียบเทียบภาพรวม ม.ค. – ธ.ค. • คลิกที่แท่งเดือนใดก็ได้เพื่อสลับดูข้อมูลเดือนนั้นทันที
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 text-[11px] font-bold border border-cyan-200 dark:border-cyan-800">
-                    Green Lab
+                  <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 text-[11px] font-bold border border-purple-200 dark:border-purple-800 self-start sm:self-center">
+                    Yearly Trend
                   </span>
                 </div>
 
-                <div className="h-64 my-3">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={(kpis?.roomAcBreakdown || []).slice(0, 7)}
-                      margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                      <XAxis
-                        dataKey="roomName"
-                        tick={{ fill: '#64748b', fontSize: 10 }}
-                        interval={0}
-                        angle={-20}
-                        textAnchor="end"
-                        tickFormatter={(v) => v.replace('ห้องปฏิบัติการ', '').replace('การพยาบาล', '').trim()}
-                      />
-                      <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." />
-                      <RechartsTooltip />
-                      <Bar dataKey="teachingHours" name="การเรียนการสอน" stackId="ac" fill="#0284c7" />
-                      <Bar dataKey="preservationHours" name="ถนอมรักษาอุปกรณ์" stackId="ac" fill="#10b981" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Strategic Decision Insight (Dynamic) */}
-              <div className="p-4 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-500/30 text-xs text-cyan-900 dark:text-cyan-200 flex items-start gap-2.5">
-                <span className="text-base shrink-0">💡</span>
-                <div>
-                  <strong className="font-bold text-cyan-950 dark:text-cyan-100 block mb-0.5">
-                    ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):
-                  </strong>
-                  {kpis?.roomAcBreakdown?.[0] ? (
-                    <>
-                      ช่วงเวลาที่เลือกมีการเปิดเครื่องปรับอากาศรวม <strong>{kpis?.totalAcHoursMonth || 0} ชม.</strong> โดยห้องที่มีชั่วโมงเปิดแอร์สูงสุดคือ <strong>{kpis.roomAcBreakdown[0].roomName}</strong> ({kpis.roomAcBreakdown[0].totalHours} ชม.) และใช้เพื่อถนอมรักษาอุปกรณ์/เตรียมห้องทั้งศูนย์ <strong>{kpis?.maintenanceAcHours || 0} ชม.</strong> ({kpis?.totalAcHoursMonth > 0 ? Math.round(((kpis?.maintenanceAcHours || 0) / kpis.totalAcHoursMonth) * 100) : 0}%)
-                    </>
-                  ) : (
-                    'ยังไม่มีบันทึกชั่วโมงเครื่องปรับอากาศในเดือนที่เลือก'
+                <div className="h-72 w-full pt-2">
+                  {isChart6Visible && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        key={`trend-${selectedYear}`}
+                        data={monthlyTrends}
+                        margin={{ top: 10, right: 10, left: -20, bottom: 5 }}
+                        onClick={(state: any) => {
+                          const clickedMonth = state?.activePayload?.[0]?.payload?.month;
+                          if (typeof clickedMonth === 'number' && clickedMonth >= 1 && clickedMonth <= 12) {
+                            setSelectedMonth((prev) => (prev === clickedMonth ? 0 : clickedMonth));
+                          }
+                        }}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
+                        <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11 }} />
+                        <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} />
+                        <RechartsTooltip
+                          cursor={{ fill: 'rgba(139, 92, 246, 0.10)', radius: 8 }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const d = payload[0].payload;
+                            const isCurrentSelected = selectedMonth === d.month;
+                            return (
+                              <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1">
+                                <div className="font-bold border-b border-slate-700 pb-1 mb-1 text-slate-200 flex items-center justify-between gap-3">
+                                  <span>เดือน {d.label} พ.ศ. {selectedYear + 543}</span>
+                                  {isCurrentSelected && (
+                                    <span className="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[10px]">เลือกอยู่</span>
+                                  )}
+                                </div>
+                                <div className="flex justify-between gap-4 text-blue-300">
+                                  <span>การสอนตามตาราง:</span>
+                                  <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
+                                </div>
+                                <div className="flex justify-between gap-4 text-emerald-300">
+                                  <span>นิสิตฝึกอิสระ:</span>
+                                  <span className="font-mono font-bold">{d.studentPracticeHours} ชม.</span>
+                                </div>
+                                <div className="flex justify-between gap-4 text-amber-300">
+                                  <span>สอบ OSCE:</span>
+                                  <span className="font-mono font-bold">{d.examHours} ชม.</span>
+                                </div>
+                                <div className="flex justify-between gap-4 text-cyan-300">
+                                  <span>ถนอมรักษาอุปกรณ์/จัดห้อง:</span>
+                                  <span className="font-mono font-bold">{d.preservationHours} ชม.</span>
+                                </div>
+                                <div className="flex justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-white">
+                                  <span>รวมทั้งเดือน:</span>
+                                  <span className="font-mono font-black">{d.totalAcHours} ชม.</span>
+                                </div>
+                                <div className="pt-1 text-[10px] text-purple-300 font-semibold">
+                                  {isCurrentSelected
+                                    ? 'คลิกอีกครั้งเพื่อแสดงรวมทั้งปี →'
+                                    : 'คลิกเพื่อสลับดูข้อมูลเดือนนี้ →'}
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Bar
+                          dataKey="teachingHours"
+                          name="การสอนตามตาราง"
+                          stackId="trend"
+                          fill="#3b82f6"
+                          isAnimationActive={true}
+                          animationBegin={0}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                        <Bar
+                          dataKey="studentPracticeHours"
+                          name="นิสิตฝึกอิสระ"
+                          stackId="trend"
+                          fill="#10b981"
+                          isAnimationActive={true}
+                          animationBegin={80}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#059669', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                        <Bar
+                          dataKey="examHours"
+                          name="สอบ OSCE"
+                          stackId="trend"
+                          fill="#f59e0b"
+                          isAnimationActive={true}
+                          animationBegin={160}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#d97706', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                        <Bar
+                          dataKey="preservationHours"
+                          name="ถนอมรักษา/จัดห้อง"
+                          stackId="trend"
+                          fill="#06b6d4"
+                          radius={[4, 4, 0, 0]}
+                          isAnimationActive={true}
+                          animationBegin={240}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#0891b2', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
                   )}
                 </div>
-              </div>
-            </div>
-          </div>
 
-          {/* ROW 4: 12-MONTH YEARLY TREND CHART (6TH CHART) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    6. แนวโน้มชั่วโมงการใช้งานห้องปฏิบัติการและพลังงานรายเดือนตลอดปี พ.ศ. {selectedYear + 543}
-                  </h3>
+                {/* Strategic Decision Insight (Dynamic) */}
+                <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-500/30 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2.5">
+                  <span className="text-base shrink-0">💡</span>
+                  <div>
+                    <strong className="font-bold text-purple-950 dark:text-purple-100 block mb-0.5">
+                      ข้อเสนอแนะเชิงกลยุทธ์ (Yearly Trend Insight):
+                    </strong>
+                    {peakMonthSummary ? (
+                      <span>
+                        ตลอดปี พ.ศ. {selectedYear + 543} มียอดเปิดใช้งานห้องปฏิบัติการสะสม <strong>{peakMonthSummary.totalYearHours} ชม.</strong> (ภาคการสอน/ฝึก/สอบ {peakMonthSummary.totalAcademicYear} ชม.) โดยเดือนที่มีความหนาแน่นสูงสุดคือ <strong>เดือน {peakMonthSummary.peak.label}</strong> ({peakMonthSummary.peak.totalAcHours} ชม.) แนะนำให้ใช้ข้อมูลแนวโน้มนี้วางแผนจัดสรรบุคลากรและงบค่าพลังงานล่วงหน้า
+                      </span>
+                    ) : (
+                      <span>ยังไม่มีสถิติรายเดือนสำหรับปี พ.ศ. {selectedYear + 543}</span>
+                    )}
+                  </div>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  เปรียบเทียบภาพรวม ม.ค. – ธ.ค. ระหว่างชั่วโมงเรียนการสอน นิสิตฝึกอิสระ สอบ OSCE และชั่วโมงถนอมรักษาอุปกรณ์
-                </p>
-              </div>
-              <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 text-[11px] font-bold border border-purple-200 dark:border-purple-800 self-start sm:self-center">
-                Yearly Trend
-              </span>
-            </div>
-
-            <div className="h-72 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyTrends} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                  <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11 }} />
-                  <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} />
-                  <RechartsTooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload || !payload.length) return null;
-                      const d = payload[0].payload;
-                      return (
-                        <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-xl border border-slate-700 space-y-1">
-                          <div className="font-bold border-b border-slate-700 pb-1 mb-1 text-slate-200">
-                            เดือน {d.label} พ.ศ. {selectedYear + 543}
-                          </div>
-                          <div className="flex justify-between gap-4 text-blue-300">
-                            <span>การสอนตามตาราง:</span>
-                            <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
-                          </div>
-                          <div className="flex justify-between gap-4 text-emerald-300">
-                            <span>นิสิตฝึกอิสระ:</span>
-                            <span className="font-mono font-bold">{d.studentPracticeHours} ชม.</span>
-                          </div>
-                          <div className="flex justify-between gap-4 text-amber-300">
-                            <span>สอบ OSCE:</span>
-                            <span className="font-mono font-bold">{d.examHours} ชม.</span>
-                          </div>
-                          <div className="flex justify-between gap-4 text-cyan-300">
-                            <span>ถนอมรักษาอุปกรณ์/จัดห้อง:</span>
-                            <span className="font-mono font-bold">{d.preservationHours} ชม.</span>
-                          </div>
-                          <div className="flex justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-white">
-                            <span>รวมทั้งเดือน:</span>
-                            <span className="font-mono font-black">{d.totalAcHours} ชม.</span>
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Bar dataKey="teachingHours" name="การสอนตามตาราง" stackId="trend" fill="#3b82f6" />
-                  <Bar dataKey="studentPracticeHours" name="นิสิตฝึกอิสระ" stackId="trend" fill="#10b981" />
-                  <Bar dataKey="examHours" name="สอบ OSCE" stackId="trend" fill="#f59e0b" />
-                  <Bar dataKey="preservationHours" name="ถนอมรักษา/จัดห้อง" stackId="trend" fill="#06b6d4" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            {/* Strategic Decision Insight (Dynamic) */}
-            <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-500/30 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2.5">
-              <span className="text-base shrink-0">💡</span>
-              <div>
-                <strong className="font-bold text-purple-950 dark:text-purple-100 block mb-0.5">
-                  ข้อเสนอแนะเชิงกลยุทธ์ (Yearly Trend Insight):
-                </strong>
-                {peakMonthSummary ? (
-                  <span>
-                    ตลอดปี พ.ศ. {selectedYear + 543} มียอดเปิดใช้งานห้องปฏิบัติการสะสม <strong>{peakMonthSummary.totalYearHours} ชม.</strong> (ภาคการสอน/ฝึก/สอบ {peakMonthSummary.totalAcademicYear} ชม.) โดยเดือนที่มีความหนาแน่นสูงสุดคือ <strong>เดือน {peakMonthSummary.peak.label}</strong> ({peakMonthSummary.peak.totalAcHours} ชม.) แนะนำให้ใช้ข้อมูลแนวโน้มนี้วางแผนจัดสรรบุคลากรและงบค่าพลังงานล่วงหน้า
-                  </span>
-                ) : (
-                  <span>ยังไม่มีสถิติรายเดือนสำหรับปี พ.ศ. {selectedYear + 543}</span>
-                )}
-              </div>
-            </div>
-          </div>
+              </>
+            )}
+          </ChartMotionCard>
         </div>
       )}
 
@@ -1760,143 +2208,198 @@ export default function ExecutiveDashboardPage() {
       {/* 5.5 TAB CONTENT: COURSE BUDGET & COST ANALYTICS       */}
       {/* ---------------------------------------------------- */}
       {activeTab === 'BUDGET' && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm space-y-6 animate-in fade-in duration-300">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-indigo-600" />
-                <span>การวิเคราะห์งบประมาณและต้นทุนเวชภัณฑ์รายวิชา (Course Cost & Budget)</span>
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                เปรียบเทียบงบประมาณจัดสรรกับยอดเบิกจ่ายเวชภัณฑ์จริงและคำนวณต้นทุนเฉลี่ยต่อนิสิต 1 คนในรายวิชาที่เปิดสอน
-              </p>
-            </div>
+        <ChartMotionCard className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm space-y-6">
+          {(isBudgetVisible) => (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <Wallet className="w-5 h-5 text-indigo-600" />
+                    <span>การวิเคราะห์งบประมาณและต้นทุนเวชภัณฑ์รายวิชา (Course Cost & Budget)</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    เปรียบเทียบงบประมาณจัดสรรกับยอดเบิกจ่ายเวชภัณฑ์จริงและคำนวณต้นทุนเฉลี่ยต่อนิสิต 1 คนในรายวิชาที่เปิดสอน
+                  </p>
+                </div>
 
-            <Link
-              href="/courses"
-              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-xs hover:bg-indigo-500 transition flex items-center gap-1.5 self-start sm:self-center"
-            >
-              <span>จัดการรายวิชา & รายงานต้นทุน</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
+                <Link
+                  href="/courses"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-xs hover:bg-indigo-500 transition flex items-center gap-1.5 self-start sm:self-center active:scale-95"
+                >
+                  <span>จัดการรายวิชา & รายงานต้นทุน</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
-              <span className="text-xs text-slate-500 block font-semibold">งบประมาณจัดสรรรวม</span>
-              <span className="text-2xl font-mono font-black text-indigo-900 dark:text-indigo-300 mt-1 block">
-                ฿{(courseBudget?.totalAllocatedBudget || 0).toLocaleString()}
-              </span>
-            </div>
-            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
-              <span className="text-xs text-slate-500 block font-semibold">เบิกจ่ายเวชภัณฑ์จริง</span>
-              <span className="text-2xl font-mono font-black text-amber-900 dark:text-amber-300 mt-1 block">
-                ฿{Math.round(courseBudget?.totalSpentAmount || 0).toLocaleString()}
-              </span>
-              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
-                ใช้งบไป {courseBudget?.overallUtilizationPercent || 0}%
-              </span>
-            </div>
-            <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-              <span className="text-xs text-slate-500 block font-semibold">งบประมาณคงเหลือ</span>
-              <span className="text-2xl font-mono font-black text-emerald-900 dark:text-emerald-300 mt-1 block">
-                ฿{Math.round(courseBudget?.totalRemainingBudget || 0).toLocaleString()}
-              </span>
-            </div>
-            <div className="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800">
-              <span className="text-xs text-slate-500 block font-semibold">ต้นทุนเฉลี่ยต่อนิสิต</span>
-              <span className="text-2xl font-mono font-black text-teal-900 dark:text-teal-300 mt-1 block">
-                ฿{(courseBudget?.avgCostPerStudent || 0).toLocaleString()}
-              </span>
-              <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400">
-                จำนวนนิสิตรวม {courseBudget?.totalStudentsEnrolled || 0} คน
-              </span>
-            </div>
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+                  <span className="text-xs text-slate-500 block font-semibold">งบประมาณจัดสรรรวม</span>
+                  <span className="text-2xl font-mono font-black text-indigo-900 dark:text-indigo-300 mt-1 block">
+                    ฿{(courseBudget?.totalAllocatedBudget || 0).toLocaleString()}
+                  </span>
+                </div>
+                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+                  <span className="text-xs text-slate-500 block font-semibold">เบิกจ่ายเวชภัณฑ์จริง</span>
+                  <span className="text-2xl font-mono font-black text-amber-900 dark:text-amber-300 mt-1 block">
+                    ฿{Math.round(courseBudget?.totalSpentAmount || 0).toLocaleString()}
+                  </span>
+                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    ใช้งบไป {courseBudget?.overallUtilizationPercent || 0}%
+                  </span>
+                </div>
+                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-xs text-slate-500 block font-semibold">งบประมาณคงเหลือ</span>
+                  <span className="text-2xl font-mono font-black text-emerald-900 dark:text-emerald-300 mt-1 block">
+                    ฿{Math.round(courseBudget?.totalRemainingBudget || 0).toLocaleString()}
+                  </span>
+                </div>
+                <div className="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800">
+                  <span className="text-xs text-slate-500 block font-semibold">ต้นทุนเฉลี่ยต่อนิสิต</span>
+                  <span className="text-2xl font-mono font-black text-teal-900 dark:text-teal-300 mt-1 block">
+                    ฿{(courseBudget?.avgCostPerStudent || 0).toLocaleString()}
+                  </span>
+                  <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400">
+                    จำนวนนิสิตรวม {courseBudget?.totalStudentsEnrolled || 0} คน
+                  </span>
+                </div>
+              </div>
 
-          {(courseBudget?.courses || []).length > 0 && (
-            <div className="h-64 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={courseBudget.courses} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                  <XAxis dataKey="code" tick={{ fill: '#64748b', fontSize: 11 }} />
-                  <YAxis tick={{ fill: '#64748b', fontSize: 11 }} />
-                  <RechartsTooltip
-                    formatter={(val: any, name: any) => [`฿${Number(val).toLocaleString()}`, name]}
-                  />
-                  <Bar dataKey="allocatedBudget" name="งบประมาณจัดสรร" fill="#6366f1" radius={[4, 4, 0, 0]} maxBarSize={56} />
-                  <Bar dataKey="spentAmount" name="ยอดเบิกจ่ายจริง" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={56} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+              {(courseBudget?.courses || []).length > 0 && (
+                <div className="h-64 w-full pt-2">
+                  {isBudgetVisible && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        key={`budget-${selectedYear}-${selectedMonth}`}
+                        data={courseBudget.courses}
+                        margin={{ top: 10, right: 10, left: 0, bottom: 5 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
+                        <XAxis dataKey="code" tick={{ fill: '#64748b', fontSize: 11 }} />
+                        <YAxis tick={{ fill: '#64748b', fontSize: 11 }} />
+                        <RechartsTooltip
+                          cursor={{ fill: 'rgba(99, 102, 241, 0.08)', radius: 8 }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const c = payload[0].payload;
+                            return (
+                              <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1 max-w-[260px]">
+                                <div className="font-bold text-indigo-300 border-b border-slate-700 pb-1 mb-1">
+                                  {c.code} — {c.name}
+                                </div>
+                                <div className="flex justify-between gap-4 text-indigo-200">
+                                  <span>งบประมาณจัดสรร:</span>
+                                  <span className="font-mono font-bold">฿{Number(c.allocatedBudget || 0).toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between gap-4 text-amber-300">
+                                  <span>ยอดเบิกจ่ายจริง:</span>
+                                  <span className="font-mono font-bold">฿{Number(c.spentAmount || 0).toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between gap-4 text-emerald-300">
+                                  <span>อัตราใช้งบ:</span>
+                                  <span className="font-mono font-bold">{c.utilizationPercent}%</span>
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Bar
+                          dataKey="allocatedBudget"
+                          name="งบประมาณจัดสรร"
+                          fill="#6366f1"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={56}
+                          isAnimationActive={true}
+                          animationBegin={0}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#4f46e5', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                        <Bar
+                          dataKey="spentAmount"
+                          name="ยอดเบิกจ่ายจริง"
+                          fill="#f59e0b"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={56}
+                          isAnimationActive={true}
+                          animationBegin={130}
+                          animationDuration={550}
+                          animationEasing="ease-out"
+                          activeBar={{ fill: '#d97706', stroke: '#ffffff', strokeWidth: 1.5 }}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              )}
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="p-3">รหัสวิชา</th>
-                  <th className="p-3">ชื่อรายวิชา / ผู้สอน</th>
-                  <th className="p-3 text-right">จำนวนนิสิต</th>
-                  <th className="p-3 text-right">งบจัดสรร (บาท)</th>
-                  <th className="p-3 text-right">เบิกใช้จริง (บาท)</th>
-                  <th className="p-3 text-right">คงเหลือ (บาท)</th>
-                  <th className="p-3 text-right">ต้นทุน/นิสิต</th>
-                  <th className="p-3 text-center">อัตราใช้งบ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {(courseBudget?.courses || []).length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400">
-                      ไม่พบข้อมูลรายวิชาที่เปิดสอนในระบบ
-                    </td>
-                  </tr>
-                ) : (
-                  (courseBudget?.courses || []).map((c: any) => (
-                    <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="p-3 font-mono font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
-                        {c.code}
-                      </td>
-                      <td className="p-3">
-                        <div className="font-bold text-slate-900 dark:text-white">{c.name}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {c.instructorName} • เทอม {c.semester}/{c.academicYear}
-                        </div>
-                      </td>
-                      <td className="p-3 text-right font-mono">{c.studentCount.toLocaleString()} คน</td>
-                      <td className="p-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
-                        ฿{c.allocatedBudget.toLocaleString()}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
-                        ฿{c.spentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        ฿{c.remainingBudget.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-teal-700 dark:text-teal-300">
-                        ฿{c.costPerStudent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="p-3 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <div className="w-16 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full ${
-                                c.utilizationPercent > 85 ? 'bg-rose-500' : 'bg-indigo-500'
-                              }`}
-                              style={{ width: `${Math.min(100, c.utilizationPercent)}%` }}
-                            />
-                          </div>
-                          <span className="font-mono text-[11px] font-bold">{c.utilizationPercent}%</span>
-                        </div>
-                      </td>
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      <th className="p-3">รหัสวิชา</th>
+                      <th className="p-3">ชื่อรายวิชา / ผู้สอน</th>
+                      <th className="p-3 text-right">จำนวนนิสิต</th>
+                      <th className="p-3 text-right">งบจัดสรร (บาท)</th>
+                      <th className="p-3 text-right">เบิกใช้จริง (บาท)</th>
+                      <th className="p-3 text-right">คงเหลือ (บาท)</th>
+                      <th className="p-3 text-right">ต้นทุน/นิสิต</th>
+                      <th className="p-3 text-center">อัตราใช้งบ</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {(courseBudget?.courses || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="p-8 text-center text-slate-400">
+                          ไม่พบข้อมูลรายวิชาที่เปิดสอนในระบบ
+                        </td>
+                      </tr>
+                    ) : (
+                      (courseBudget?.courses || []).map((c: any) => (
+                        <tr key={c.id} className="hover:bg-indigo-50/40 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="p-3 font-mono font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
+                            {c.code}
+                          </td>
+                          <td className="p-3">
+                            <div className="font-bold text-slate-900 dark:text-white">{c.name}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {c.instructorName} • เทอม {c.semester}/{c.academicYear}
+                            </div>
+                          </td>
+                          <td className="p-3 text-right font-mono">{c.studentCount.toLocaleString()} คน</td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
+                            ฿{c.allocatedBudget.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
+                            ฿{c.spentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            ฿{c.remainingBudget.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-teal-700 dark:text-teal-300">
+                            ฿{c.costPerStudent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="p-3 text-center">
+                            <div className="flex items-center justify-center gap-2">
+                              <div className="w-16 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full transition-all duration-700 ease-out ${
+                                    c.utilizationPercent > 85 ? 'bg-rose-500' : 'bg-indigo-500'
+                                  }`}
+                                  style={{ width: `${isBudgetVisible ? Math.min(100, c.utilizationPercent) : 0}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-[11px] font-bold">{c.utilizationPercent}%</span>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </ChartMotionCard>
       )}
 
       {/* ---------------------------------------------------- */}

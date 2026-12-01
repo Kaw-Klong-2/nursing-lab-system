@@ -490,8 +490,12 @@ export async function GET(req: Request) {
       ];
     }
 
-    // 9. 12-Month Trend Analytics (Jan - Dec of currentYear)
+    // 9. 12-Month Trend Analytics (Jan - Dec of currentYear) with per-month room drill-down
     const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const THAI_FULL_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
+    ];
     const yearStart = new Date(Date.UTC(currentYear, 0, 1));
     const yearEnd = new Date(Date.UTC(currentYear, 11, 31, 23, 59, 59, 999));
     const yearlyAcLogs = await prisma.acOperationLog.findMany({
@@ -499,26 +503,73 @@ export async function GET(req: Request) {
         date: { gte: yearStart, lte: yearEnd },
         usageHours: { gt: 0 },
       },
-      include: { room: { select: { code: true } } },
+      include: { room: { select: { id: true, code: true, name: true } } },
     });
+
+    const monthlyRoomMaps: Array<
+      Record<
+        string,
+        {
+          roomId: string;
+          roomCode: string;
+          roomName: string;
+          shortName: string;
+          teachingHours: number;
+          studentPracticeHours: number;
+          examHours: number;
+          preservationHours: number;
+          totalHours: number;
+        }
+      >
+    > = Array.from({ length: 12 }, () => ({}));
 
     const monthlyTrends = THAI_SHORT_MONTHS.map((label, idx) => ({
       month: idx + 1,
       label,
+      fullName: THAI_FULL_MONTHS[idx],
       teachingHours: 0,
       studentPracticeHours: 0,
       examHours: 0,
       academicHours: 0,
       preservationHours: 0,
       totalAcHours: 0,
+      rooms: [] as Array<{
+        roomId: string;
+        roomCode: string;
+        roomName: string;
+        shortName: string;
+        teachingHours: number;
+        studentPracticeHours: number;
+        examHours: number;
+        preservationHours: number;
+        totalHours: number;
+      }>,
     }));
 
     yearlyAcLogs.forEach((l) => {
       const mIdx = l.date.getUTCMonth();
       if (mIdx < 0 || mIdx > 11) return;
       const bucket = monthlyTrends[mIdx];
+      const rId = l.roomId;
       const rCode = l.room?.code || '';
+      const rName = l.room?.name || 'ห้องปฏิบัติการ';
       const isStorageRoom = rCode.startsWith('LAB-EQ') || rCode.startsWith('LAB-CS');
+
+      const monthRoomMap = monthlyRoomMaps[mIdx];
+      if (!monthRoomMap[rId]) {
+        monthRoomMap[rId] = {
+          roomId: rId,
+          roomCode: rCode,
+          roomName: rName,
+          shortName: getRoomShortName(rName),
+          teachingHours: 0,
+          studentPracticeHours: 0,
+          examHours: 0,
+          preservationHours: 0,
+          totalHours: 0,
+        };
+      }
+      const roomBucket = monthRoomMap[rId];
 
       let parsedSessions: any[] = [];
       if (l.sessionsJson) {
@@ -543,23 +594,43 @@ export async function GET(req: Request) {
         const category = classifyAcSession(entry.purpose, l.note, isStorageRoom);
         if (category === 'PRESERVE' || isStorageRoom) {
           bucket.preservationHours += eh;
+          roomBucket.preservationHours += eh;
         } else {
-          if (category === 'TEACHING') bucket.teachingHours += eh;
-          else if (category === 'PRACTICE') bucket.studentPracticeHours += eh;
-          else if (category === 'EXAM') bucket.examHours += eh;
+          if (category === 'TEACHING') {
+            bucket.teachingHours += eh;
+            roomBucket.teachingHours += eh;
+          } else if (category === 'PRACTICE') {
+            bucket.studentPracticeHours += eh;
+            roomBucket.studentPracticeHours += eh;
+          } else if (category === 'EXAM') {
+            bucket.examHours += eh;
+            roomBucket.examHours += eh;
+          }
           bucket.academicHours += eh;
         }
         bucket.totalAcHours += eh;
+        roomBucket.totalHours += eh;
       });
     });
 
-    monthlyTrends.forEach((b) => {
+    monthlyTrends.forEach((b, idx) => {
       b.teachingHours = Math.round(b.teachingHours * 10) / 10;
       b.studentPracticeHours = Math.round(b.studentPracticeHours * 10) / 10;
       b.examHours = Math.round(b.examHours * 10) / 10;
       b.academicHours = Math.round(b.academicHours * 10) / 10;
       b.preservationHours = Math.round(b.preservationHours * 10) / 10;
       b.totalAcHours = Math.round(b.totalAcHours * 10) / 10;
+      b.rooms = Object.values(monthlyRoomMaps[idx])
+        .map((r) => ({
+          ...r,
+          teachingHours: Math.round(r.teachingHours * 10) / 10,
+          studentPracticeHours: Math.round(r.studentPracticeHours * 10) / 10,
+          examHours: Math.round(r.examHours * 10) / 10,
+          preservationHours: Math.round(r.preservationHours * 10) / 10,
+          totalHours: Math.round(r.totalHours * 10) / 10,
+        }))
+        .filter((r) => r.totalHours > 0)
+        .sort((a, bRoom) => bRoom.totalHours - a.totalHours);
     });
 
     // 10. Course Budget & Consumable Cost Analytics

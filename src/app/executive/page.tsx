@@ -99,6 +99,20 @@ export default function ExecutiveDashboardPage() {
   const [hoveredDonutIndex, setHoveredDonutIndex] = useState<number | null>(null);
   const [hoveredReadinessStatus, setHoveredReadinessStatus] = useState<'AVAILABLE' | 'BORROWED' | 'MAINTENANCE' | null>(null);
 
+  // Interactive Drill-Down state for Chart 6 (12-Month Yearly Trend -> Single Month Room Breakdown)
+  const [zoomedTrendMonth, setZoomedTrendMonth] = useState<number | null>(null);
+  const [trendDrillDirection, setTrendDrillDirection] = useState<'in' | 'out'>('in');
+
+  const drillIntoTrendMonth = (monthNum: number) => {
+    setTrendDrillDirection('in');
+    setZoomedTrendMonth(monthNum);
+  };
+
+  const stepBackFromTrendMonth = () => {
+    setTrendDrillDirection('out');
+    setZoomedTrendMonth(null);
+  };
+
   const drillIntoCategoryGroup = (groupId: string) => {
     setDrillDirection('in');
     setHoveredDonutIndex(null);
@@ -327,6 +341,15 @@ export default function ExecutiveDashboardPage() {
     const totalAcademicYear = Math.round(monthlyTrends.reduce((s: number, m: any) => s + (m.academicHours || 0), 0) * 10) / 10;
     return { peak, totalYearHours, totalAcademicYear };
   }, [monthlyTrends]);
+
+  const zoomedTrendMonthData = useMemo(() => {
+    if (!zoomedTrendMonth) return null;
+    return monthlyTrends.find((m: any) => m.month === zoomedTrendMonth) || null;
+  }, [monthlyTrends, zoomedTrendMonth]);
+
+  useEffect(() => {
+    setZoomedTrendMonth(null);
+  }, [selectedYear]);
 
   const handleExportExecutiveExcel = () => {
     const periodLabel = `${THAI_MONTHS.find((m) => m.value === selectedMonth)?.label || ''} พ.ศ. ${selectedYear + 543}`;
@@ -1662,7 +1685,7 @@ export default function ExecutiveDashboardPage() {
                       <BarChart
                         key={`lab-util-${selectedYear}-${selectedMonth}`}
                         data={labUtilization}
-                        margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                        margin={{ top: 10, right: 12, left: 6, bottom: 25 }}
                         barCategoryGap="24%"
                       >
                         <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
@@ -1962,7 +1985,7 @@ export default function ExecutiveDashboardPage() {
                           <BarChart
                             key={`ac-bar-${selectedYear}-${selectedMonth}`}
                             data={(kpis?.roomAcBreakdown || []).slice(0, 7)}
-                            margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                            margin={{ top: 10, right: 12, left: 6, bottom: 25 }}
                           >
                             <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
                             <XAxis
@@ -2050,156 +2073,375 @@ export default function ExecutiveDashboardPage() {
             </ChartMotionCard>
           </div>
 
-          {/* ROW 4: 12-MONTH YEARLY TREND CHART (6TH CHART — Click Month to Filter) */}
+          {/* ROW 4: 12-MONTH YEARLY TREND CHART (6TH CHART — Interactive Month Drill-Down + Back Button) */}
           <ChartMotionCard className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
-            {(isChart6Visible) => (
-              <>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
-                      <h3 className="text-base font-black text-slate-900 dark:text-white">
-                        6. แนวโน้มชั่วโมงการใช้งานห้องปฏิบัติการและพลังงานรายเดือนตลอดปี พ.ศ. {selectedYear + 543}
-                      </h3>
+            {(isChart6Visible) => {
+              const trendViewKey = zoomedTrendMonthData
+                ? `trend-month-${selectedYear}-${zoomedTrendMonthData.month}`
+                : `trend-year-${selectedYear}`;
+              const trendAnimClass = trendDrillDirection === 'in' ? 'exec-drill-in' : 'exec-drill-out';
+
+              const handleTrendMonthSelect = (state: any) => {
+                if (!state) return;
+                const rawIdx = state.activeTooltipIndex ?? state.activeIndex;
+                const idx = typeof rawIdx === 'number' ? rawIdx : typeof rawIdx === 'string' && rawIdx !== '' ? Number(rawIdx) : NaN;
+                let matched = Number.isInteger(idx) && idx >= 0 && idx < monthlyTrends.length ? monthlyTrends[idx] : null;
+                if (!matched && state.activeLabel) {
+                  matched = monthlyTrends.find((m: any) => m.label === state.activeLabel) || null;
+                }
+                if (matched && typeof matched.month === 'number') {
+                  drillIntoTrendMonth(matched.month);
+                }
+              };
+
+              const handleTrendBarClick = (barData: any) => {
+                const m = barData?.payload?.month ?? barData?.month;
+                if (typeof m === 'number' && m >= 1 && m <= 12) {
+                  drillIntoTrendMonth(m);
+                }
+              };
+
+              return (
+                <div key={trendViewKey} className={`${trendAnimClass} space-y-4`}>
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      {zoomedTrendMonthData ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={stepBackFromTrendMonth}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 hover:text-purple-800 dark:hover:text-purple-200 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800 transition-all active:scale-95 mb-2 cursor-pointer"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>ย้อนกลับแนวโน้มทั้งปี (12 เดือน)</span>
+                          </button>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0"></span>
+                            <h3 className="text-base font-black text-slate-900 dark:text-white">
+                              6. เจาะลึกรายห้อง: เดือน{zoomedTrendMonthData.fullName || zoomedTrendMonthData.label} พ.ศ. {selectedYear + 543}
+                            </h3>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            รวมชั่วโมงใช้งานและพลังงานทั้งหมด {zoomedTrendMonthData.totalAcHours} ชม. แยกตามห้องปฏิบัติการ ({(zoomedTrendMonthData.rooms || []).length} ห้องที่มีการใช้งาน)
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0"></span>
+                            <h3 className="text-base font-black text-slate-900 dark:text-white">
+                              6. แนวโน้มชั่วโมงการใช้งานห้องปฏิบัติการและพลังงานรายเดือนตลอดปี พ.ศ. {selectedYear + 543}
+                            </h3>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            เปรียบเทียบภาพรวม ม.ค. – ธ.ค. • คลิกที่แท่งเดือนใดก็ได้เพื่อเจาะลึกดูรายห้องของเดือนนั้น
+                          </p>
+                        </>
+                      )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      เปรียบเทียบภาพรวม ม.ค. – ธ.ค. • คลิกที่แท่งเดือนใดก็ได้เพื่อสลับดูข้อมูลเดือนนั้นทันที
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 text-[11px] font-bold border border-purple-200 dark:border-purple-800 self-start sm:self-center">
-                    Yearly Trend
-                  </span>
-                </div>
 
-                <div className="h-72 w-full pt-2">
-                  {isChart6Visible && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        key={`trend-${selectedYear}`}
-                        data={monthlyTrends}
-                        margin={{ top: 10, right: 10, left: -20, bottom: 5 }}
-                        onClick={(state: any) => {
-                          const clickedMonth = state?.activePayload?.[0]?.payload?.month;
-                          if (typeof clickedMonth === 'number' && clickedMonth >= 1 && clickedMonth <= 12) {
-                            setSelectedMonth((prev) => (prev === clickedMonth ? 0 : clickedMonth));
-                          }
-                        }}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                        <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11 }} />
-                        <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} />
-                        <RechartsTooltip
-                          cursor={{ fill: 'rgba(139, 92, 246, 0.10)', radius: 8 }}
-                          content={({ active, payload }) => {
-                            if (!active || !payload || !payload.length) return null;
-                            const d = payload[0].payload;
-                            const isCurrentSelected = selectedMonth === d.month;
-                            return (
-                              <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1">
-                                <div className="font-bold border-b border-slate-700 pb-1 mb-1 text-slate-200 flex items-center justify-between gap-3">
-                                  <span>เดือน {d.label} พ.ศ. {selectedYear + 543}</span>
-                                  {isCurrentSelected && (
-                                    <span className="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[10px]">เลือกอยู่</span>
-                                  )}
-                                </div>
-                                <div className="flex justify-between gap-4 text-blue-300">
-                                  <span>การสอนตามตาราง:</span>
-                                  <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
-                                </div>
-                                <div className="flex justify-between gap-4 text-emerald-300">
-                                  <span>นิสิตฝึกอิสระ:</span>
-                                  <span className="font-mono font-bold">{d.studentPracticeHours} ชม.</span>
-                                </div>
-                                <div className="flex justify-between gap-4 text-amber-300">
-                                  <span>สอบ OSCE:</span>
-                                  <span className="font-mono font-bold">{d.examHours} ชม.</span>
-                                </div>
-                                <div className="flex justify-between gap-4 text-cyan-300">
-                                  <span>ถนอมรักษาอุปกรณ์/จัดห้อง:</span>
-                                  <span className="font-mono font-bold">{d.preservationHours} ชม.</span>
-                                </div>
-                                <div className="flex justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-white">
-                                  <span>รวมทั้งเดือน:</span>
-                                  <span className="font-mono font-black">{d.totalAcHours} ชม.</span>
-                                </div>
-                                <div className="pt-1 text-[10px] text-purple-300 font-semibold">
-                                  {isCurrentSelected
-                                    ? 'คลิกอีกครั้งเพื่อแสดงรวมทั้งปี →'
-                                    : 'คลิกเพื่อสลับดูข้อมูลเดือนนี้ →'}
-                                </div>
-                              </div>
-                            );
-                          }}
-                        />
-                        <Bar
-                          dataKey="teachingHours"
-                          name="การสอนตามตาราง"
-                          stackId="trend"
-                          fill="#3b82f6"
-                          isAnimationActive={true}
-                          animationBegin={0}
-                          animationDuration={550}
-                          animationEasing="ease-out"
-                          activeBar={{ fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.5 }}
-                        />
-                        <Bar
-                          dataKey="studentPracticeHours"
-                          name="นิสิตฝึกอิสระ"
-                          stackId="trend"
-                          fill="#10b981"
-                          isAnimationActive={true}
-                          animationBegin={80}
-                          animationDuration={550}
-                          animationEasing="ease-out"
-                          activeBar={{ fill: '#059669', stroke: '#ffffff', strokeWidth: 1.5 }}
-                        />
-                        <Bar
-                          dataKey="examHours"
-                          name="สอบ OSCE"
-                          stackId="trend"
-                          fill="#f59e0b"
-                          isAnimationActive={true}
-                          animationBegin={160}
-                          animationDuration={550}
-                          animationEasing="ease-out"
-                          activeBar={{ fill: '#d97706', stroke: '#ffffff', strokeWidth: 1.5 }}
-                        />
-                        <Bar
-                          dataKey="preservationHours"
-                          name="ถนอมรักษา/จัดห้อง"
-                          stackId="trend"
-                          fill="#06b6d4"
-                          radius={[4, 4, 0, 0]}
-                          isAnimationActive={true}
-                          animationBegin={240}
-                          animationDuration={550}
-                          animationEasing="ease-out"
-                          activeBar={{ fill: '#0891b2', stroke: '#ffffff', strokeWidth: 1.5 }}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* Strategic Decision Insight (Dynamic) */}
-                <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-500/30 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2.5">
-                  <span className="text-base shrink-0">💡</span>
-                  <div>
-                    <strong className="font-bold text-purple-950 dark:text-purple-100 block mb-0.5">
-                      ข้อเสนอแนะเชิงกลยุทธ์ (Yearly Trend Insight):
-                    </strong>
-                    {peakMonthSummary ? (
-                      <span>
-                        ตลอดปี พ.ศ. {selectedYear + 543} มียอดเปิดใช้งานห้องปฏิบัติการสะสม <strong>{peakMonthSummary.totalYearHours} ชม.</strong> (ภาคการสอน/ฝึก/สอบ {peakMonthSummary.totalAcademicYear} ชม.) โดยเดือนที่มีความหนาแน่นสูงสุดคือ <strong>เดือน {peakMonthSummary.peak.label}</strong> ({peakMonthSummary.peak.totalAcHours} ชม.) แนะนำให้ใช้ข้อมูลแนวโน้มนี้วางแผนจัดสรรบุคลากรและงบค่าพลังงานล่วงหน้า
+                    <div className="flex items-center gap-2 self-start shrink-0">
+                      {zoomedTrendMonthData && selectedMonth !== zoomedTrendMonthData.month && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMonth(zoomedTrendMonthData.month)}
+                          className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-purple-100 dark:bg-slate-800 dark:hover:bg-purple-900/50 text-slate-700 dark:text-purple-200 text-[11px] font-bold border border-slate-200 dark:border-slate-700 transition active:scale-95 cursor-pointer"
+                          title="ตั้งค่าตัวกรองด้านบนทั้งแดชบอร์ดให้เป็นเดือนนี้"
+                        >
+                          ใช้เป็นตัวกรองทั้งหน้า
+                        </button>
+                      )}
+                      <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 text-[11px] font-bold border border-purple-200 dark:border-purple-800">
+                        {zoomedTrendMonthData ? `เดือน ${zoomedTrendMonthData.label}` : 'Yearly Trend'}
                       </span>
-                    ) : (
-                      <span>ยังไม่มีสถิติรายเดือนสำหรับปี พ.ศ. {selectedYear + 543}</span>
-                    )}
+                    </div>
+                  </div>
+
+                  {zoomedTrendMonthData ? (
+                    /* DRILLED-IN MONTH VIEW: 4 KPI Chips + Room Breakdown BarChart */
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                        <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">การสอนตามตาราง</span>
+                          <span className="text-lg font-mono font-black text-blue-700 dark:text-blue-300 tabular-nums">
+                            {zoomedTrendMonthData.teachingHours} <span className="text-[11px] font-normal">ชม.</span>
+                          </span>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">นิสิตฝึกอิสระ</span>
+                          <span className="text-lg font-mono font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            {zoomedTrendMonthData.studentPracticeHours} <span className="text-[11px] font-normal">ชม.</span>
+                          </span>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">สอบ OSCE</span>
+                          <span className="text-lg font-mono font-black text-amber-700 dark:text-amber-300 tabular-nums">
+                            {zoomedTrendMonthData.examHours} <span className="text-[11px] font-normal">ชม.</span>
+                          </span>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-200/80 dark:border-cyan-800/60">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block">ถนอมรักษา/จัดห้อง</span>
+                          <span className="text-lg font-mono font-black text-cyan-700 dark:text-cyan-300 tabular-nums">
+                            {zoomedTrendMonthData.preservationHours} <span className="text-[11px] font-normal">ชม.</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {(zoomedTrendMonthData.rooms || []).length === 0 ? (
+                        <div className="h-56 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/30 text-slate-400 text-xs gap-1.5">
+                          <Wind className="w-7 h-7 opacity-40" />
+                          <span>ไม่มีบันทึกชั่วโมงการใช้งานห้องปฏิบัติการในเดือน{zoomedTrendMonthData.fullName || zoomedTrendMonthData.label}</span>
+                        </div>
+                      ) : (
+                        <div className="h-64 w-full pt-1">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              key={`trend-month-rooms-${selectedYear}-${zoomedTrendMonthData.month}`}
+                              data={zoomedTrendMonthData.rooms}
+                              margin={{ top: 10, right: 12, left: 6, bottom: 28 }}
+                              barCategoryGap="24%"
+                            >
+                              <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
+                              <XAxis
+                                dataKey="shortName"
+                                tick={{ fill: '#64748b', fontSize: 11 }}
+                                interval={0}
+                                angle={-18}
+                                textAnchor="end"
+                              />
+                              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} width={64} />
+                              <RechartsTooltip
+                                cursor={{ fill: 'rgba(139, 92, 246, 0.10)', radius: 8 }}
+                                content={({ active, payload }) => {
+                                  if (!active || !payload || !payload.length) return null;
+                                  const r = payload[0].payload;
+                                  return (
+                                    <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1">
+                                      <div className="font-bold border-b border-slate-700 pb-1 mb-1 text-purple-300">
+                                        {r.roomName}
+                                      </div>
+                                      <div className="flex justify-between gap-4 text-blue-300">
+                                        <span>การสอนตามตาราง:</span>
+                                        <span className="font-mono font-bold">{r.teachingHours} ชม.</span>
+                                      </div>
+                                      <div className="flex justify-between gap-4 text-emerald-300">
+                                        <span>นิสิตฝึกอิสระ:</span>
+                                        <span className="font-mono font-bold">{r.studentPracticeHours} ชม.</span>
+                                      </div>
+                                      <div className="flex justify-between gap-4 text-amber-300">
+                                        <span>สอบ OSCE:</span>
+                                        <span className="font-mono font-bold">{r.examHours} ชม.</span>
+                                      </div>
+                                      <div className="flex justify-between gap-4 text-cyan-300">
+                                        <span>ถนอมรักษา/จัดห้อง:</span>
+                                        <span className="font-mono font-bold">{r.preservationHours} ชม.</span>
+                                      </div>
+                                      <div className="flex justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-white">
+                                        <span>รวมห้องนี้:</span>
+                                        <span className="font-mono font-black">{r.totalHours} ชม.</span>
+                                      </div>
+                                    </div>
+                                  );
+                                }}
+                              />
+                              <Bar
+                                dataKey="teachingHours"
+                                name="การสอนตามตาราง"
+                                stackId="monthRoom"
+                                fill="#3b82f6"
+                                maxBarSize={46}
+                                isAnimationActive={true}
+                                animationBegin={0}
+                                animationDuration={520}
+                                animationEasing="ease-out"
+                                activeBar={{ fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.5 }}
+                              />
+                              <Bar
+                                dataKey="studentPracticeHours"
+                                name="นิสิตฝึกอิสระ"
+                                stackId="monthRoom"
+                                fill="#10b981"
+                                maxBarSize={46}
+                                isAnimationActive={true}
+                                animationBegin={80}
+                                animationDuration={520}
+                                animationEasing="ease-out"
+                                activeBar={{ fill: '#059669', stroke: '#ffffff', strokeWidth: 1.5 }}
+                              />
+                              <Bar
+                                dataKey="examHours"
+                                name="สอบ OSCE"
+                                stackId="monthRoom"
+                                fill="#f59e0b"
+                                maxBarSize={46}
+                                isAnimationActive={true}
+                                animationBegin={160}
+                                animationDuration={520}
+                                animationEasing="ease-out"
+                                activeBar={{ fill: '#d97706', stroke: '#ffffff', strokeWidth: 1.5 }}
+                              />
+                              <Bar
+                                dataKey="preservationHours"
+                                name="ถนอมรักษา/จัดห้อง"
+                                stackId="monthRoom"
+                                fill="#06b6d4"
+                                radius={[4, 4, 0, 0]}
+                                maxBarSize={46}
+                                isAnimationActive={true}
+                                animationBegin={240}
+                                animationDuration={520}
+                                animationEasing="ease-out"
+                                activeBar={{ fill: '#0891b2', stroke: '#ffffff', strokeWidth: 1.5 }}
+                              />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* YEARLY 12-MONTH OVERVIEW */
+                    <div className="h-72 w-full pt-2">
+                      {isChart6Visible && (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart
+                            key={`trend-${selectedYear}`}
+                            data={monthlyTrends}
+                            margin={{ top: 10, right: 12, left: 6, bottom: 5 }}
+                            onClick={handleTrendMonthSelect}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
+                            <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11 }} />
+                            <YAxis tick={{ fill: '#64748b', fontSize: 11 }} unit=" ชม." allowDecimals={false} width={64} />
+                            <RechartsTooltip
+                              cursor={{ fill: 'rgba(139, 92, 246, 0.10)', radius: 8 }}
+                              content={({ active, payload }) => {
+                                if (!active || !payload || !payload.length) return null;
+                                const d = payload[0].payload;
+                                const isCurrentSelected = selectedMonth === d.month;
+                                return (
+                                  <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-2xl border border-slate-700 space-y-1">
+                                    <div className="font-bold border-b border-slate-700 pb-1 mb-1 text-slate-200 flex items-center justify-between gap-3">
+                                      <span>เดือน {d.label} พ.ศ. {selectedYear + 543}</span>
+                                      {isCurrentSelected && (
+                                        <span className="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[10px]">เลือกอยู่</span>
+                                      )}
+                                    </div>
+                                    <div className="flex justify-between gap-4 text-blue-300">
+                                      <span>การสอนตามตาราง:</span>
+                                      <span className="font-mono font-bold">{d.teachingHours} ชม.</span>
+                                    </div>
+                                    <div className="flex justify-between gap-4 text-emerald-300">
+                                      <span>นิสิตฝึกอิสระ:</span>
+                                      <span className="font-mono font-bold">{d.studentPracticeHours} ชม.</span>
+                                    </div>
+                                    <div className="flex justify-between gap-4 text-amber-300">
+                                      <span>สอบ OSCE:</span>
+                                      <span className="font-mono font-bold">{d.examHours} ชม.</span>
+                                    </div>
+                                    <div className="flex justify-between gap-4 text-cyan-300">
+                                      <span>ถนอมรักษาอุปกรณ์/จัดห้อง:</span>
+                                      <span className="font-mono font-bold">{d.preservationHours} ชม.</span>
+                                    </div>
+                                    <div className="flex justify-between gap-4 pt-1 border-t border-slate-800 font-bold text-white">
+                                      <span>รวมทั้งเดือน:</span>
+                                      <span className="font-mono font-black">{d.totalAcHours} ชม.</span>
+                                    </div>
+                                    <div className="pt-1 text-[10px] text-purple-300 font-semibold">
+                                      คลิกเพื่อเจาะลึกรายห้องของเดือนนี้ →
+                                    </div>
+                                  </div>
+                                );
+                              }}
+                            />
+                            <Bar
+                              dataKey="teachingHours"
+                              name="การสอนตามตาราง"
+                              stackId="trend"
+                              fill="#3b82f6"
+                              onClick={handleTrendBarClick}
+                              style={{ cursor: 'pointer' }}
+                              isAnimationActive={true}
+                              animationBegin={0}
+                              animationDuration={550}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.5 }}
+                            />
+                            <Bar
+                              dataKey="studentPracticeHours"
+                              name="นิสิตฝึกอิสระ"
+                              stackId="trend"
+                              fill="#10b981"
+                              onClick={handleTrendBarClick}
+                              style={{ cursor: 'pointer' }}
+                              isAnimationActive={true}
+                              animationBegin={80}
+                              animationDuration={550}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#059669', stroke: '#ffffff', strokeWidth: 1.5 }}
+                            />
+                            <Bar
+                              dataKey="examHours"
+                              name="สอบ OSCE"
+                              stackId="trend"
+                              fill="#f59e0b"
+                              onClick={handleTrendBarClick}
+                              style={{ cursor: 'pointer' }}
+                              isAnimationActive={true}
+                              animationBegin={160}
+                              animationDuration={550}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#d97706', stroke: '#ffffff', strokeWidth: 1.5 }}
+                            />
+                            <Bar
+                              dataKey="preservationHours"
+                              name="ถนอมรักษา/จัดห้อง"
+                              stackId="trend"
+                              fill="#06b6d4"
+                              radius={[4, 4, 0, 0]}
+                              onClick={handleTrendBarClick}
+                              style={{ cursor: 'pointer' }}
+                              isAnimationActive={true}
+                              animationBegin={240}
+                              animationDuration={550}
+                              animationEasing="ease-out"
+                              activeBar={{ fill: '#0891b2', stroke: '#ffffff', strokeWidth: 1.5 }}
+                            />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Strategic Decision Insight (Dynamic: Yearly vs Drilled Month) */}
+                  <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-500/30 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2.5">
+                    <span className="text-base shrink-0">💡</span>
+                    <div>
+                      <strong className="font-bold text-purple-950 dark:text-purple-100 block mb-0.5">
+                        {zoomedTrendMonthData
+                          ? `บทวิเคราะห์เจาะลึก: เดือน${zoomedTrendMonthData.fullName || zoomedTrendMonthData.label} พ.ศ. ${selectedYear + 543}`
+                          : 'ข้อเสนอแนะเชิงกลยุทธ์ (Yearly Trend Insight):'}
+                      </strong>
+                      {zoomedTrendMonthData ? (
+                        zoomedTrendMonthData.rooms && zoomedTrendMonthData.rooms.length > 0 ? (
+                          <span>
+                            เดือน<strong>{zoomedTrendMonthData.fullName || zoomedTrendMonthData.label}</strong> มีชั่วโมงเปิดใช้งานรวม <strong>{zoomedTrendMonthData.totalAcHours} ชม.</strong> ใน {zoomedTrendMonthData.rooms.length} ห้องปฏิบัติการ โดยห้องที่มีชั่วโมงสูงสุดคือ <strong>{zoomedTrendMonthData.rooms[0].roomName}</strong> ({zoomedTrendMonthData.rooms[0].totalHours} ชม.) แบ่งเป็นภาคการเรียนการสอน/ฝึก/สอบ {zoomedTrendMonthData.academicHours} ชม. และถนอมรักษาอุปกรณ์/จัดห้อง {zoomedTrendMonthData.preservationHours} ชม.
+                          </span>
+                        ) : (
+                          <span>ยังไม่มีบันทึกชั่วโมงการใช้งานห้องปฏิบัติการและเครื่องปรับอากาศในเดือนนี้</span>
+                        )
+                      ) : peakMonthSummary ? (
+                        <span>
+                          ตลอดปี พ.ศ. {selectedYear + 543} มียอดเปิดใช้งานห้องปฏิบัติการสะสม <strong>{peakMonthSummary.totalYearHours} ชม.</strong> (ภาคการสอน/ฝึก/สอบ {peakMonthSummary.totalAcademicYear} ชม.) โดยเดือนที่มีความหนาแน่นสูงสุดคือ <strong>เดือน {peakMonthSummary.peak.label}</strong> ({peakMonthSummary.peak.totalAcHours} ชม.) แนะนำให้ใช้ข้อมูลแนวโน้มนี้วางแผนจัดสรรบุคลากรและงบค่าพลังงานล่วงหน้า
+                        </span>
+                      ) : (
+                        <span>ยังไม่มีสถิติรายเดือนสำหรับปี พ.ศ. {selectedYear + 543}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </>
-            )}
+              );
+            }}
           </ChartMotionCard>
         </div>
       )}

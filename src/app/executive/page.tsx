@@ -87,8 +87,11 @@ export default function ExecutiveDashboardPage() {
   const [selectedInquiryId, setSelectedInquiryId] = useState<string>('INSIGHT-CAPITAL');
   const [copySuccess, setCopySuccess] = useState(false);
 
-  // Interactive Zoom-in Donut Chart state (null = 6 macro groups overview, string = zoomed group id)
+  // Interactive 3-Level Drill-Down state for Chart 1
+  // Level 1: null/null (6 macro groups) -> Level 2: groupId/null (sub-categories) -> Level 3: groupId/subKey (asset list)
   const [zoomedCategoryGroupId, setZoomedCategoryGroupId] = useState<string | null>(null);
+  const [zoomedSubCategoryKey, setZoomedSubCategoryKey] = useState<string | null>(null);
+  const [subCategoryAssetSearch, setSubCategoryAssetSearch] = useState<string>('');
 
   // Equipment Drill-down search & filter
   const [searchQuery, setSearchQuery] = useState('');
@@ -188,6 +191,75 @@ export default function ExecutiveDashboardPage() {
     if (!zoomedCategoryGroupId) return null;
     return categoryDistribution.find((g) => g.id === zoomedCategoryGroupId) || null;
   }, [categoryDistribution, zoomedCategoryGroupId]);
+
+  const zoomedSubCategoryInfo = useMemo(() => {
+    if (!zoomedCategoryGroup || !zoomedSubCategoryKey) return null;
+    const idx = zoomedCategoryGroup.subCategories.findIndex(
+      (sub) => `${sub.code}::${sub.name}` === zoomedSubCategoryKey
+    );
+    if (idx === -1) return null;
+    return {
+      sub: zoomedCategoryGroup.subCategories[idx],
+      color: SUB_CATEGORY_DONUT_COLORS[idx % SUB_CATEGORY_DONUT_COLORS.length],
+    };
+  }, [zoomedCategoryGroup, zoomedSubCategoryKey]);
+
+  const zoomedSubCategory = zoomedSubCategoryInfo?.sub || null;
+
+  const zoomedSubCategoryAssetData = useMemo(() => {
+    if (!zoomedSubCategory) {
+      return {
+        allAssets: [] as any[],
+        filteredAssets: [] as any[],
+        availableCount: 0,
+        borrowedCount: 0,
+        maintenanceCount: 0,
+        topAsset: null as any | null,
+      };
+    }
+
+    const allAssets = equipmentList
+      .filter((asset: any) => {
+        const assetCodeKey = asset.categoryCode || '-';
+        const assetNameKey = asset.categoryName || 'ครุภัณฑ์ทั่วไป';
+        if (zoomedSubCategory.code && zoomedSubCategory.code !== '-' && assetCodeKey !== '-') {
+          return assetCodeKey === zoomedSubCategory.code && assetNameKey === zoomedSubCategory.name;
+        }
+        return assetNameKey === zoomedSubCategory.name;
+      })
+      .sort((a: any, b: any) => (Number(b.cost) || 0) - (Number(a.cost) || 0) || String(a.assetCode || '').localeCompare(String(b.assetCode || '')));
+
+    const q = subCategoryAssetSearch.trim().toLowerCase();
+    const filteredAssets = q
+      ? allAssets.filter(
+          (asset: any) =>
+            String(asset.assetCode || '').toLowerCase().includes(q) ||
+            String(asset.govAssetCode || '').toLowerCase().includes(q) ||
+            String(asset.itemName || '').toLowerCase().includes(q) ||
+            String(asset.brand || '').toLowerCase().includes(q) ||
+            String(asset.model || '').toLowerCase().includes(q) ||
+            String(asset.roomName || '').toLowerCase().includes(q)
+        )
+      : allAssets;
+
+    let availableCount = 0;
+    let borrowedCount = 0;
+    let maintenanceCount = 0;
+    allAssets.forEach((a: any) => {
+      if (a.status === 'AVAILABLE') availableCount++;
+      else if (a.status === 'BORROWED') borrowedCount++;
+      else if (a.status === 'MAINTENANCE') maintenanceCount++;
+    });
+
+    return {
+      allAssets,
+      filteredAssets,
+      availableCount,
+      borrowedCount,
+      maintenanceCount,
+      topAsset: allAssets[0] || null,
+    };
+  }, [zoomedSubCategory, equipmentList, subCategoryAssetSearch]);
 
   const activeDonutItems = useMemo(() => {
     if (zoomedCategoryGroup) {
@@ -737,20 +809,55 @@ export default function ExecutiveDashboardPage() {
         <div className="space-y-6 animate-in fade-in duration-300">
           {/* ROW 1: CAPITAL ALLOCATION DONUT & ASSET READINESS MATRIX */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* CHART 1: Interactive Zoom-in Donut Chart - Asset Valuation by 6 Strategic Macro Groups */}
+            {/* CHART 1: Interactive 3-Level Drill-Down (6 Macro Groups -> Sub-categories -> Individual Assets) */}
             <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
               <div>
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="min-w-0">
-                    {zoomedCategoryGroup ? (
+                    {zoomedCategoryGroup && zoomedSubCategory ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => setZoomedCategoryGroupId(null)}
+                          onClick={() => {
+                            setZoomedSubCategoryKey(null);
+                            setSubCategoryAssetSearch('');
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800 transition mb-2 cursor-pointer"
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          <span>ย้อนกลับไปหมวดย่อย ({zoomedCategoryGroup.shortName})</span>
+                        </button>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: zoomedSubCategoryInfo?.color || zoomedCategoryGroup.color }}
+                          ></span>
+                          <h3 className="text-base font-black text-slate-900 dark:text-white truncate" title={zoomedSubCategory.name}>
+                            {zoomedSubCategory.name}
+                          </h3>
+                          {zoomedSubCategory.code && zoomedSubCategory.code !== '-' && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                              {zoomedSubCategory.code}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          มูลค่ารวม {formatValuationCompact(zoomedSubCategory.value)} • {zoomedSubCategory.count} ชิ้น ({zoomedSubCategory.percentage}% ของกลุ่ม) • คลิกที่แถวเพื่อดูรายละเอียดเครื่อง
+                        </p>
+                      </>
+                    ) : zoomedCategoryGroup ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setZoomedCategoryGroupId(null);
+                            setZoomedSubCategoryKey(null);
+                            setSubCategoryAssetSearch('');
+                          }}
                           className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 hover:text-teal-800 dark:hover:text-teal-200 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 px-2.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 transition mb-2 cursor-pointer"
                         >
                           <ArrowLeft className="w-3.5 h-3.5" />
-                          <span>กลับภาพรวม {categoryDistribution.length} กลุ่มหลัก</span>
+                          <span>ย้อนกลับภาพรวม {categoryDistribution.length} กลุ่มหลัก</span>
                         </button>
                         <div className="flex items-center gap-2">
                           <span
@@ -762,7 +869,7 @@ export default function ExecutiveDashboardPage() {
                           </h3>
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          เจาะลึก {zoomedCategoryGroup.subCategoryCount} หมวดย่อย • มูลค่ากลุ่มนี้ {formatValuationCompact(zoomedCategoryGroup.value)} ({zoomedCategoryGroup.count} ชิ้น)
+                          เจาะลึก {zoomedCategoryGroup.subCategoryCount} หมวดย่อย • มูลค่ากลุ่มนี้ {formatValuationCompact(zoomedCategoryGroup.value)} ({zoomedCategoryGroup.count} ชิ้น) • คลิกหมวดย่อยเพื่อดูรายการครุภัณฑ์
                         </p>
                       </>
                     ) : (
@@ -781,202 +888,350 @@ export default function ExecutiveDashboardPage() {
                   </div>
                   <span
                     className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border shrink-0 ${
-                      zoomedCategoryGroup
+                      zoomedSubCategory
+                        ? 'bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                        : zoomedCategoryGroup
                         ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
                         : 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-200 dark:border-teal-800'
                     }`}
                   >
-                    {zoomedCategoryGroup
+                    {zoomedSubCategory
+                      ? `${zoomedSubCategory.count} ชิ้น`
+                      : zoomedCategoryGroup
                       ? `${zoomedCategoryGroup.subCategoryCount} หมวดย่อย`
                       : `${categoryDistribution.length || 6} กลุ่มหลัก`}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center my-4">
-                  {/* Recharts Pie Donut */}
-                  <div className="md:col-span-5 h-64 relative flex items-center justify-center">
-                    <div className="absolute inset-0 z-0 flex flex-col items-center justify-center pointer-events-none text-center px-3">
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {zoomedCategoryGroup ? 'มูลค่ากลุ่มนี้' : 'มูลค่ารวม'}
-                      </span>
-                      <span className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums leading-tight">
-                        {zoomedCategoryGroup
-                          ? formatValuationCompact(zoomedCategoryGroup.value)
-                          : `฿${((kpis?.totalValuation || 0) / 1000000).toFixed(2)}M`}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                        {zoomedCategoryGroup
-                          ? `${zoomedCategoryGroup.count} ชิ้น (100%)`
-                          : `${categoryDistribution.length} กลุ่มหลัก`}
+                {zoomedCategoryGroup && zoomedSubCategory ? (
+                  /* LEVEL 3: Full-width Individual Assets Table inside Sub-category */
+                  <div className="my-4 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={subCategoryAssetSearch}
+                          onChange={(e) => setSubCategoryAssetSearch(e.target.value)}
+                          placeholder="ค้นหารหัสเครื่อง ชื่อครุภัณฑ์ รุ่น หรือห้องเก็บ..."
+                          className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400"
+                        />
+                        {subCategoryAssetSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setSubCategoryAssetSearch('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            title="ล้างคำค้นหา"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                        แสดง {zoomedSubCategoryAssetData.filteredAssets.length} / {zoomedSubCategoryAssetData.allAssets.length} ชิ้น (เรียงมูลค่ามาก→น้อย)
                       </span>
                     </div>
-                    <div className="relative z-10 w-full h-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={activeDonutItems.length > 0 ? activeDonutItems : [{ name: 'ครุภัณฑ์', value: 100, count: 0, percentage: 100 }]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={62}
-                            outerRadius={94}
-                            paddingAngle={activeDonutItems.length > 1 ? 3 : 0}
-                            dataKey="value"
-                            onClick={(entry: any) => {
-                              if (!zoomedCategoryGroup && entry?.id) {
-                                setZoomedCategoryGroupId(entry.id);
-                              }
-                            }}
-                            style={{ cursor: zoomedCategoryGroup ? 'default' : 'pointer', outline: 'none' }}
-                          >
-                            {activeDonutItems.map((entry: any, index: number) => (
-                              <Cell
-                                key={`cell-${zoomedCategoryGroup ? zoomedCategoryGroup.id : 'macro'}-${entry.id || entry.code || index}`}
-                                fill={
-                                  zoomedCategoryGroup
-                                    ? SUB_CATEGORY_DONUT_COLORS[index % SUB_CATEGORY_DONUT_COLORS.length]
-                                    : entry.color || DONUT_COLORS[index % DONUT_COLORS.length]
-                                }
-                                stroke="transparent"
-                              />
-                            ))}
-                          </Pie>
-                          <RechartsTooltip
-                            wrapperStyle={{ zIndex: 50, pointerEvents: 'none' }}
-                            content={({ active, payload }) => {
-                              if (!active || !payload || !payload.length) return null;
-                              const item = payload[0].payload;
-                              return (
-                                <div className="bg-slate-900 text-white p-3 rounded-xl text-[11px] shadow-2xl border border-slate-700 space-y-1 max-w-[240px]">
-                                  <div className="font-bold text-teal-300 leading-snug">
-                                    {item.name}
-                                    {zoomedCategoryGroup && item.code && item.code !== '-' ? (
-                                      <span className="ml-1.5 text-[10px] font-mono text-slate-400">({item.code})</span>
-                                    ) : null}
-                                  </div>
-                                  <div className="flex items-center justify-between gap-4 text-slate-200">
-                                    <span>มูลค่า:</span>
-                                    <span className="font-mono font-bold text-white">
-                                      ฿{Number(item.value || 0).toLocaleString('th-TH')}
+
+                    <div className="max-h-[258px] overflow-y-auto overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                          <tr>
+                            <th className="py-2 px-3">รหัส / รายการครุภัณฑ์</th>
+                            <th className="py-2 px-2.5 whitespace-nowrap">ห้องจัดเก็บ</th>
+                            <th className="py-2 px-2.5 text-center whitespace-nowrap">สถานะ</th>
+                            <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่า</th>
+                            <th className="py-2 px-2 text-center w-9"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
+                          {zoomedSubCategoryAssetData.filteredAssets.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                                ไม่พบครุภัณฑ์ที่ตรงกับคำค้นหา &ldquo;{subCategoryAssetSearch}&rdquo;
+                              </td>
+                            </tr>
+                          ) : (
+                            zoomedSubCategoryAssetData.filteredAssets.map((asset: any) => (
+                              <tr
+                                key={asset.id}
+                                onClick={() => setSelectedAsset(asset)}
+                                className="hover:bg-indigo-50/60 dark:hover:bg-slate-800/70 transition cursor-pointer group"
+                                title="คลิกเพื่อดูรายละเอียดครุภัณฑ์"
+                              >
+                                <td className="py-2 px-3 max-w-[240px]">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                                      {asset.assetCode}
+                                    </span>
+                                    <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate transition">
+                                      {asset.itemName}
                                     </span>
                                   </div>
-                                  <div className="flex items-center justify-between gap-4 text-slate-300">
-                                    <span>สัดส่วน{zoomedCategoryGroup ? 'ในกลุ่มนี้' : 'พอร์ตรวม'}:</span>
-                                    <span className="font-mono font-bold text-emerald-300">
-                                      {item.percentage}%
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-4 text-slate-300">
-                                    <span>จำนวนครุภัณฑ์:</span>
-                                    <span className="font-mono font-semibold text-white">
-                                      {item.count || 0} ชิ้น
-                                    </span>
-                                  </div>
-                                  {!zoomedCategoryGroup && item.subCategoryCount ? (
-                                    <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-cyan-300 font-semibold">
-                                      คลิกเพื่อซูมดู {item.subCategoryCount} หมวดย่อยข้างใน →
+                                  {(asset.brand && asset.brand !== '-') || (asset.model && asset.model !== '-') ? (
+                                    <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                                      {[asset.brand !== '-' ? asset.brand : null, asset.model !== '-' ? asset.model : null]
+                                        .filter(Boolean)
+                                        .join(' • ')}
                                     </div>
                                   ) : null}
-                                </div>
-                              );
-                            }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
+                                </td>
+                                <td className="py-2 px-2.5 text-[11px] text-slate-600 dark:text-slate-300 max-w-[140px] truncate" title={asset.roomName}>
+                                  {asset.roomName}
+                                </td>
+                                <td className="py-2 px-2.5 text-center whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      asset.status === 'AVAILABLE'
+                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                        : asset.status === 'BORROWED'
+                                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                        : asset.status === 'MAINTENANCE'
+                                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {asset.status === 'AVAILABLE'
+                                      ? 'พร้อมใช้'
+                                      : asset.status === 'BORROWED'
+                                      ? 'ถูกยืม'
+                                      : asset.status === 'MAINTENANCE'
+                                      ? 'ส่งซ่อม'
+                                      : 'จำหน่าย'}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                                  ฿{Number(asset.cost || 0).toLocaleString('th-TH')}
+                                </td>
+                                <td className="py-2 px-2 text-center">
+                                  <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 inline-block transition" />
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center my-4">
+                    {/* Recharts Pie Donut */}
+                    <div className="md:col-span-5 h-64 relative flex items-center justify-center">
+                      <div className="absolute inset-0 z-0 flex flex-col items-center justify-center pointer-events-none text-center px-3">
+                        <span className="text-[10px] font-bold text-slate-400">
+                          {zoomedCategoryGroup ? 'มูลค่ากลุ่มนี้' : 'มูลค่ารวม'}
+                        </span>
+                        <span className="text-lg font-black text-slate-900 dark:text-white font-mono tabular-nums leading-tight">
+                          {zoomedCategoryGroup
+                            ? formatValuationCompact(zoomedCategoryGroup.value)
+                            : `฿${((kpis?.totalValuation || 0) / 1000000).toFixed(2)}M`}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                          {zoomedCategoryGroup
+                            ? `${zoomedCategoryGroup.count} ชิ้น (100%)`
+                            : `${categoryDistribution.length} กลุ่มหลัก`}
+                        </span>
+                      </div>
+                      <div className="relative z-10 w-full h-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={activeDonutItems.length > 0 ? activeDonutItems : [{ name: 'ครุภัณฑ์', value: 100, count: 0, percentage: 100 }]}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={62}
+                              outerRadius={94}
+                              paddingAngle={activeDonutItems.length > 1 ? 3 : 0}
+                              dataKey="value"
+                              onClick={(entry: any) => {
+                                if (!zoomedCategoryGroup && entry?.id) {
+                                  setZoomedCategoryGroupId(entry.id);
+                                  setZoomedSubCategoryKey(null);
+                                  setSubCategoryAssetSearch('');
+                                } else if (zoomedCategoryGroup && entry?.name) {
+                                  setZoomedSubCategoryKey(`${entry.code || '-'}::${entry.name}`);
+                                  setSubCategoryAssetSearch('');
+                                }
+                              }}
+                              style={{ cursor: 'pointer', outline: 'none' }}
+                            >
+                              {activeDonutItems.map((entry: any, index: number) => (
+                                <Cell
+                                  key={`cell-${zoomedCategoryGroup ? zoomedCategoryGroup.id : 'macro'}-${entry.id || entry.code || index}`}
+                                  fill={
+                                    zoomedCategoryGroup
+                                      ? SUB_CATEGORY_DONUT_COLORS[index % SUB_CATEGORY_DONUT_COLORS.length]
+                                      : entry.color || DONUT_COLORS[index % DONUT_COLORS.length]
+                                  }
+                                  stroke="transparent"
+                                />
+                              ))}
+                            </Pie>
+                            <RechartsTooltip
+                              wrapperStyle={{ zIndex: 50, pointerEvents: 'none' }}
+                              content={({ active, payload }) => {
+                                if (!active || !payload || !payload.length) return null;
+                                const item = payload[0].payload;
+                                return (
+                                  <div className="bg-slate-900 text-white p-3 rounded-xl text-[11px] shadow-2xl border border-slate-700 space-y-1 max-w-[240px]">
+                                    <div className="font-bold text-teal-300 leading-snug">
+                                      {item.name}
+                                      {zoomedCategoryGroup && item.code && item.code !== '-' ? (
+                                        <span className="ml-1.5 text-[10px] font-mono text-slate-400">({item.code})</span>
+                                      ) : null}
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4 text-slate-200">
+                                      <span>มูลค่า:</span>
+                                      <span className="font-mono font-bold text-white">
+                                        ฿{Number(item.value || 0).toLocaleString('th-TH')}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4 text-slate-300">
+                                      <span>สัดส่วน{zoomedCategoryGroup ? 'ในกลุ่มนี้' : 'พอร์ตรวม'}:</span>
+                                      <span className="font-mono font-bold text-emerald-300">
+                                        {item.percentage}%
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4 text-slate-300">
+                                      <span>จำนวนครุภัณฑ์:</span>
+                                      <span className="font-mono font-semibold text-white">
+                                        {item.count || 0} ชิ้น
+                                      </span>
+                                    </div>
+                                    {!zoomedCategoryGroup && item.subCategoryCount ? (
+                                      <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-cyan-300 font-semibold">
+                                        คลิกเพื่อซูมดู {item.subCategoryCount} หมวดย่อยข้างใน →
+                                      </div>
+                                    ) : zoomedCategoryGroup ? (
+                                      <div className="pt-1 mt-1 border-t border-slate-700 text-[10px] text-indigo-300 font-semibold">
+                                        คลิกเพื่อดูรายการครุภัณฑ์ {item.count || 0} ชิ้นข้างใน →
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              }}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
 
-                  {/* Breakdown List (All 6 Macro Groups OR All Sub-categories of Zoomed Group) */}
-                  <div className="md:col-span-7 space-y-1.5 text-xs max-h-[296px] overflow-y-auto pr-1">
-                    {zoomedCategoryGroup
-                      ? zoomedCategoryGroup.subCategories.map((sub, idx) => (
-                          <div
-                            key={`${sub.code}-${sub.name}`}
-                            className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="w-3 h-3 rounded-md shrink-0"
-                                style={{
-                                  backgroundColor:
-                                    SUB_CATEGORY_DONUT_COLORS[idx % SUB_CATEGORY_DONUT_COLORS.length],
-                                }}
-                              ></span>
-                              <div className="min-w-0">
-                                <div
-                                  className="font-bold text-slate-800 dark:text-slate-200 truncate"
-                                  title={sub.name}
-                                >
-                                  {sub.name}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                                  {sub.code && sub.code !== '-' && (
-                                    <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">
-                                      {sub.code}
-                                    </span>
-                                  )}
-                                  <span>• {sub.count} ชิ้น</span>
-                                </div>
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0 font-mono tabular-nums">
-                              <div className="font-bold text-slate-900 dark:text-slate-100">
-                                {formatValuationCompact(sub.value)}
-                              </div>
-                              <div className="text-[10px] font-bold text-teal-700 dark:text-teal-400">
-                                {sub.percentage}% ของกลุ่ม
-                              </div>
-                            </div>
-                          </div>
-                        ))
-                      : categoryDistribution.map((cat, idx) => (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => setZoomedCategoryGroupId(cat.id)}
-                            className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-teal-50/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 flex items-center justify-between gap-2 transition cursor-pointer group"
-                            title={`คลิกเพื่อซูมดู ${cat.subCategoryCount} หมวดย่อยในกลุ่ม ${cat.name}`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="w-3 h-3 rounded-md shrink-0"
-                                style={{
-                                  backgroundColor: cat.color || DONUT_COLORS[idx % DONUT_COLORS.length],
-                                }}
-                              ></span>
-                              <div className="min-w-0">
-                                <div
-                                  className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-teal-800 dark:group-hover:text-teal-300 truncate transition"
-                                  title={cat.name}
-                                >
-                                  {cat.name}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                                  {cat.subCategoryCount} หมวดย่อย • {cat.count} ชิ้น
+                    {/* Breakdown List (All 6 Macro Groups OR All Sub-categories of Zoomed Group) */}
+                    <div className="md:col-span-7 space-y-1.5 text-xs max-h-[296px] overflow-y-auto pr-1">
+                      {zoomedCategoryGroup
+                        ? zoomedCategoryGroup.subCategories.map((sub, idx) => (
+                            <button
+                              key={`${sub.code}-${sub.name}`}
+                              type="button"
+                              onClick={() => {
+                                setZoomedSubCategoryKey(`${sub.code}::${sub.name}`);
+                                setSubCategoryAssetSearch('');
+                              }}
+                              className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-50/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 flex items-center justify-between gap-2 transition cursor-pointer group"
+                              title={`คลิกเพื่อดูรายการครุภัณฑ์ทั้งหมดในหมวด ${sub.name}`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="w-3 h-3 rounded-md shrink-0"
+                                  style={{
+                                    backgroundColor:
+                                      SUB_CATEGORY_DONUT_COLORS[idx % SUB_CATEGORY_DONUT_COLORS.length],
+                                  }}
+                                ></span>
+                                <div className="min-w-0">
+                                  <div
+                                    className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-indigo-800 dark:group-hover:text-indigo-300 truncate transition"
+                                    title={sub.name}
+                                  >
+                                    {sub.name}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                    {sub.code && sub.code !== '-' && (
+                                      <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">
+                                        {sub.code}
+                                      </span>
+                                    )}
+                                    <span>• {sub.count} ชิ้น</span>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                                {formatValuationCompact(cat.value)} ({cat.percentage}%)
-                              </span>
-                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 group-hover:translate-x-0.5 transition" />
-                            </div>
-                          </button>
-                        ))}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="text-right font-mono tabular-nums">
+                                  <div className="font-bold text-slate-900 dark:text-slate-100">
+                                    {formatValuationCompact(sub.value)}
+                                  </div>
+                                  <div className="text-[10px] font-bold text-teal-700 dark:text-teal-400">
+                                    {sub.percentage}% ของกลุ่ม
+                                  </div>
+                                </div>
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition" />
+                              </div>
+                            </button>
+                          ))
+                        : categoryDistribution.map((cat, idx) => (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => {
+                                setZoomedCategoryGroupId(cat.id);
+                                setZoomedSubCategoryKey(null);
+                                setSubCategoryAssetSearch('');
+                              }}
+                              className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-teal-50/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 flex items-center justify-between gap-2 transition cursor-pointer group"
+                              title={`คลิกเพื่อซูมดู ${cat.subCategoryCount} หมวดย่อยในกลุ่ม ${cat.name}`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="w-3 h-3 rounded-md shrink-0"
+                                  style={{
+                                    backgroundColor: cat.color || DONUT_COLORS[idx % DONUT_COLORS.length],
+                                  }}
+                                ></span>
+                                <div className="min-w-0">
+                                  <div
+                                    className="font-bold text-slate-800 dark:text-slate-200 group-hover:text-teal-800 dark:group-hover:text-teal-300 truncate transition"
+                                    title={cat.name}
+                                  >
+                                    {cat.name}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                    {cat.subCategoryCount} หมวดย่อย • {cat.count} ชิ้น
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                                  {formatValuationCompact(cat.value)} ({cat.percentage}%)
+                                </span>
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 group-hover:translate-x-0.5 transition" />
+                              </div>
+                            </button>
+                          ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Strategic Decision Insight (Dynamic: Top-level vs Zoomed Group) */}
+              {/* Strategic Decision Insight (Dynamic: Level 1 Macro vs Level 2 Sub-categories vs Level 3 Assets) */}
               <div className="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-500/30 text-xs text-teal-900 dark:text-teal-200 flex items-start gap-2.5">
                 <span className="text-base shrink-0">💡</span>
                 <div>
                   <strong className="font-bold text-teal-950 dark:text-teal-100 block mb-0.5">
-                    {zoomedCategoryGroup
+                    {zoomedSubCategory
+                      ? `สรุปสถานะหมวดย่อย: ${zoomedSubCategory.name}`
+                      : zoomedCategoryGroup
                       ? `บทวิเคราะห์เจาะลึก: ${zoomedCategoryGroup.name}`
                       : 'ข้อเสนอแนะเชิงกลยุทธ์ (Strategic Insight):'}
                   </strong>
-                  {zoomedCategoryGroup ? (
+                  {zoomedSubCategory ? (
+                    <>
+                      มีครุภัณฑ์ทั้งหมด <strong>{zoomedSubCategoryAssetData.allAssets.length} ชิ้น</strong> (พร้อมใช้ {zoomedSubCategoryAssetData.availableCount} • ถูกยืม {zoomedSubCategoryAssetData.borrowedCount} • ส่งซ่อม {zoomedSubCategoryAssetData.maintenanceCount})
+                      {zoomedSubCategoryAssetData.topAsset ? (
+                        <>
+                          {' '}โดยรายการที่มีมูลค่าสูงสุดคือ <strong>{zoomedSubCategoryAssetData.topAsset.itemName}</strong> ({zoomedSubCategoryAssetData.topAsset.assetCode} • ฿{Number(zoomedSubCategoryAssetData.topAsset.cost || 0).toLocaleString('th-TH')})
+                        </>
+                      ) : null}
+                    </>
+                  ) : zoomedCategoryGroup ? (
                     zoomedCategoryGroup.subCategories[0] ? (
                       <>
                         กลุ่ม <strong>{zoomedCategoryGroup.name}</strong> มีมูลค่ารวม{' '}

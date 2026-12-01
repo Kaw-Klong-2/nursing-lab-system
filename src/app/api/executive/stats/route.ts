@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { formatImageUrl } from '@/lib/image-helper';
 import { ORG_CONFIG } from '@/lib/constants/organization';
+import {
+  resolveExecutiveCategoryGroup,
+  type ExecutiveCategoryGroupSummary,
+} from '@/lib/constants/executive-category-groups';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -88,7 +92,7 @@ export async function GET(req: Request) {
             brand: true,
             model: true,
             imageUrl: true,
-            category: { select: { name: true } },
+            category: { select: { name: true, code: true } },
           },
         },
         storageLocation: {
@@ -314,24 +318,88 @@ export async function GET(req: Request) {
     });
     const totalRoomsCount = activeRooms.length;
 
-    // 6. Category Distribution for Capital Allocation (Donut Chart)
-    const categoryMap: Record<string, { name: string; value: number; count: number }> = {};
-    assets.forEach((a) => {
-      const catName = a.item?.category?.name || 'ครุภัณฑ์ทั่วไป';
-      const cost = Number(a.cost) || 0;
-      if (!categoryMap[catName]) {
-        categoryMap[catName] = { name: catName, value: 0, count: 0 };
+    // 6. Category Distribution for Capital Allocation (6 Strategic Macro Groups + Drill-down Sub-categories)
+    const macroGroupMap: Record<
+      string,
+      {
+        id: string;
+        name: string;
+        shortName: string;
+        description: string;
+        color: string;
+        value: number;
+        count: number;
+        subMap: Record<string, { code: string; name: string; value: number; count: number }>;
       }
-      categoryMap[catName].value += cost;
-      categoryMap[catName].count += 1;
+    > = {};
+
+    assets.forEach((a) => {
+      const subCode = a.item?.category?.code || '-';
+      const subName = a.item?.category?.name || 'ครุภัณฑ์ทั่วไป';
+      const cost = Number(a.cost) || 0;
+      const group = resolveExecutiveCategoryGroup(subCode, subName);
+
+      if (!macroGroupMap[group.id]) {
+        macroGroupMap[group.id] = {
+          id: group.id,
+          name: group.name,
+          shortName: group.shortName,
+          description: group.description,
+          color: group.color,
+          value: 0,
+          count: 0,
+          subMap: {},
+        };
+      }
+
+      const bucket = macroGroupMap[group.id];
+      bucket.value += cost;
+      bucket.count += 1;
+
+      const subKey = `${subCode}::${subName}`;
+      if (!bucket.subMap[subKey]) {
+        bucket.subMap[subKey] = {
+          code: subCode,
+          name: subName,
+          value: 0,
+          count: 0,
+        };
+      }
+      bucket.subMap[subKey].value += cost;
+      bucket.subMap[subKey].count += 1;
     });
 
-    const categoryDistribution = Object.values(categoryMap)
-      .map((c) => ({
-        ...c,
-        value: Math.round(c.value),
-        percentage: totalValuation > 0 ? Math.round((c.value / totalValuation) * 1000) / 10 : 0,
-      }))
+    const categoryDistribution: ExecutiveCategoryGroupSummary[] = Object.values(macroGroupMap)
+      .map((g) => {
+        const groupValue = Math.round(g.value);
+        const subCategories = Object.values(g.subMap)
+          .map((sub) => {
+            const subValue = Math.round(sub.value);
+            return {
+              code: sub.code,
+              name: sub.name,
+              value: subValue,
+              count: sub.count,
+              percentage: groupValue > 0 ? Math.round((subValue / groupValue) * 1000) / 10 : 0,
+              portfolioPercentage:
+                totalValuation > 0 ? Math.round((subValue / totalValuation) * 1000) / 10 : 0,
+            };
+          })
+          .sort((a, b) => b.value - a.value);
+
+        return {
+          id: g.id,
+          name: g.name,
+          shortName: g.shortName,
+          description: g.description,
+          color: g.color,
+          value: groupValue,
+          count: g.count,
+          subCategoryCount: subCategories.length,
+          percentage: totalValuation > 0 ? Math.round((groupValue / totalValuation) * 1000) / 10 : 0,
+          subCategories,
+        };
+      })
       .sort((a, b) => b.value - a.value);
 
     // 7. Lab Space Utilization by Purpose (คัดแยกเฉพาะ 9 ห้องปฏิบัติการหลัก)
@@ -585,7 +653,7 @@ export async function GET(req: Request) {
         topic: 'โครงสร้างการลงทุนในสินทรัพย์ (Capital Allocation)',
         priority: 'HIGH',
         summary: topCategory
-          ? `หมวดหมู่ "${topCategory.name}" มีมูลค่าลงทุนสูงสุด (${topCategory.percentage}% จากมูลค่ารวม ฿${(totalValuation / 1000000).toFixed(2)}M)`
+          ? `กลุ่ม "${topCategory.name}" มีมูลค่าลงทุนสูงสุด (${topCategory.percentage}% หรือ ฿${(topCategory.value / 1000000).toFixed(2)}M จากพอร์ตรวม ฿${(totalValuation / 1000000).toFixed(2)}M ครอบคลุม ${topCategory.subCategoryCount} หมวดย่อย / ${topCategory.count} ชิ้น)`
           : `มูลค่าสินทรัพย์ครุภัณฑ์รวม ฿${(totalValuation / 1000000).toFixed(2)}M`,
         recommendation: 'ควรจัดสรรงบประมาณสำหรับ Preventive Maintenance รายปี และควบคุมการเปิดแอร์ควบคุมความชื้นเพื่อป้องกันความเสียหายต่อบอร์ดเซนเซอร์ภายในหุ่นจำลองขั้นสูง',
       },

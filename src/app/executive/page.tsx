@@ -191,18 +191,29 @@ export default function ExecutiveDashboardPage() {
   const years = [2024, 2025, 2026, 2027, 2028];
   const hasInitializedMonthRef = useRef(false);
   const skipNextFetchRef = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
+  const fetchSeqRef = useRef(0);
 
   const fetchStats = async (manual = false, m = selectedMonth, y = selectedYear, auto = false) => {
-    if (manual) setRefreshing(true);
-    else setLoading(true);
+    const seq = ++fetchSeqRef.current;
+    // แสดงหน้าโหลดเต็มจอเฉพาะครั้งแรกที่ยังไม่มีข้อมูลเท่านั้น
+    // เวลาเปลี่ยนเดือน/ปี หรือกดรีเฟรช ให้อัปเดตข้อมูลแบบนุ่มนวลในหน้าเดิมโดยไม่ล้างจอ
+    if (manual || hasLoadedOnceRef.current) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
 
     try {
       const res = await fetch(
         `/api/executive/stats?month=${m}&year=${y}${auto ? '&auto=1' : ''}`,
         { cache: 'no-store' }
       );
+      if (seq !== fetchSeqRef.current) return;
       if (res.ok) {
         const json = await res.json();
+        if (seq !== fetchSeqRef.current) return;
+        hasLoadedOnceRef.current = true;
         setData(json);
         if (
           auto &&
@@ -216,10 +227,14 @@ export default function ExecutiveDashboardPage() {
         }
       }
     } catch (e) {
-      console.error('Failed to load executive stats', e);
+      if (seq === fetchSeqRef.current) {
+        console.error('Failed to load executive stats', e);
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -714,6 +729,12 @@ export default function ExecutiveDashboardPage() {
                   </option>
                 ))}
               </select>
+              {refreshing && (
+                <span className="inline-flex items-center gap-1 pl-1.5 ml-1 border-l border-purple-200 dark:border-purple-800 text-[10px] font-bold text-purple-600 dark:text-purple-300 whitespace-nowrap">
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                  <span className="hidden sm:inline">กำลังอัปเดต...</span>
+                </span>
+              )}
             </div>
 
             {/* Action Buttons */}

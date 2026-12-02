@@ -83,6 +83,31 @@ export async function middleware(req: NextRequest) {
     );
   }
 
+  // CSRF defense for SameSite=None session cookies:
+  // Every browser fetch from our app (including inside cross-origin iframes) sends our own Origin header.
+  if (MUTATING_METHODS.has(method)) {
+    const originHeader = req.headers.get('origin');
+    if (originHeader) {
+      const expectedHost = (
+        req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+        req.headers.get('host') ||
+        req.nextUrl.host
+      ).toLowerCase();
+      let originHost = '';
+      try {
+        originHost = new URL(originHeader).host.toLowerCase();
+      } catch {
+        originHost = '';
+      }
+      if (!originHost || originHost !== expectedHost) {
+        return NextResponse.json(
+          { error: 'ไม่อนุญาตให้ส่งคำขอข้ามโดเมน (CSRF Origin Mismatch)', code: 'CSRF_ORIGIN_MISMATCH' },
+          { status: 403 }
+        );
+      }
+    }
+  }
+
   // Global server-side VIEWER read-only mutation guard
   if (
     session.role === 'VIEWER' &&

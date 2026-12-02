@@ -33,10 +33,16 @@ export default function SessionActivityWatcher() {
     // Check interval every 5 seconds
     const interval = setInterval(() => {
       const now = Date.now();
-      const lastActiveStr = localStorage.getItem('session_last_active');
-      const expiresAtStr = localStorage.getItem('session_expires_at');
+      let lastActiveStr: string | null = null;
+      let expiresAtStr: string | null = null;
+      try {
+        lastActiveStr = localStorage.getItem('session_last_active');
+        expiresAtStr = localStorage.getItem('session_expires_at');
+      } catch {
+        // Fallback to in-memory touch ref when storage is restricted in cross-origin iframes
+      }
 
-      const lastActive = lastActiveStr ? parseInt(lastActiveStr, 10) : now;
+      const lastActive = lastActiveStr ? parseInt(lastActiveStr, 10) : lastTouchRef.current;
       const expiresAt = expiresAtStr ? parseInt(expiresAtStr, 10) : now + 8 * 60 * 60 * 1000;
 
       // 1. Check absolute expiration

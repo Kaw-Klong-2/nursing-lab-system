@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-02] รองรับการฝังระบบผ่าน Fullscreen `<iframe>` ข้ามโดเมนอย่างปลอดภัย (CSP `frame-ancestors`, CHIPS Cookie, CSRF Guard & Iframe UX)
+- **หมวดหมู่**: Security Headers, Session Cookie (CHIPS), Cross-Origin Iframe Embedding & Auth UX
+- **สิ่งที่ดำเนินการ**:
+  - **ปลดล็อก Header ให้ฝังผ่าน `<iframe>` ได้อย่างปลอดภัย (`next.config.mjs`, `.env.example`)**: เปลี่ยนจาก `X-Frame-Options: SAMEORIGIN` (ซึ่งบล็อกการฝังข้ามโดเมนทั้งหมด) เป็น `Content-Security-Policy: frame-ancestors ...` ที่รองรับตัวแปรสภาพแวดล้อม `ALLOWED_FRAME_ANCESTORS` (ค่าเริ่มต้น `'self' https: http://localhost:* http://127.0.0.1:*` เพื่อรองรับเว็บ HTTPS ของคณะ/มหาวิทยาลัยและสามารถจำกัดโดเมนเฉพาะเพิ่มเติมได้ทันที)
+  - **รองรับ Session Cookie ภายใน `<iframe>` ข้ามโดเมนพร้อมป้องกัน CSRF (`src/lib/session.ts`, `src/middleware.ts`)**: ปรับ `kunurse_session` บน HTTPS เป็น `SameSite=None; Secure; Partitioned` (มาตรฐาน CHIPS แยก Cookie Jar ตามเว็บแม่) เพื่อให้ล็อกอินและเรียก API ภายใน `<iframe>` ได้แม้เบราว์เซอร์ปิด Third-Party Cookies พร้อมล้างทั้งคุกกี้แบบ Partitioned และแบบเดิมตอนออกจากระบบ และเพิ่มการตรวจ `Origin` เทียบ `Host`/`X-Forwarded-Host` ใน `middleware.ts` สำหรับคำขอเปลี่ยนแปลงข้อมูล (`POST/PUT/PATCH/DELETE`) ที่ยืนยันตัวตนแล้ว
+  - **ป้องกัน Storage Error และปรับ UX ภายใน `<iframe>` (`src/lib/auth-context.tsx`, `src/components/auth/SessionActivityWatcher.tsx`, `src/components/pwa/PwaInstallPrompt.tsx`, `src/app/login/page.tsx`, `src/components/layout/AppLayout.tsx`, `src/lib/theme-context.tsx`)**: หุ้มการเข้าถึง `localStorage`/`sessionStorage` ด้วย Safe Wrapper ป้องกัน `SecurityError` บนเบราว์เซอร์ที่เข้มงวด, ซ่อนแบนเนอร์ติดตั้ง PWA เมื่ออยู่ใน `<iframe>`, ป้องกัน Google Sign-In สลับเป็นโหมด Redirect ภายในกรอบ, เพิ่มลิงก์เปิดเต็มหน้าต่างใหม่เมื่ออยู่ใน `<iframe>` บนหน้า `/login`, และปรับความสูง App Shell ให้รองรับ `100dvh` สำหรับจอมือถือ
+- **ไฟล์สำคัญที่แก้ไข**: `next.config.mjs`, `.env.example`, `src/lib/session.ts`, `src/middleware.ts`, `src/lib/auth-context.tsx`, `src/components/auth/SessionActivityWatcher.tsx`, `src/components/pwa/PwaInstallPrompt.tsx`, `src/app/login/page.tsx`, `src/components/layout/AppLayout.tsx`, `src/lib/theme-context.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
 ### [2026-12-02] ปรับการเปลี่ยนเดือน/ปีในหน้า `/executive` ให้อัปเดตแบบนุ่มนวลในหน้าเดิมโดยไม่ล้างจอเป็นหน้าโหลดเต็มจอ
 - **หมวดหมู่**: Executive Dashboard UX & State Stability
 - **สิ่งที่ดำเนินการ**:

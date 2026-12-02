@@ -2,6 +2,11 @@ import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
 
 initOpenNextCloudflareForDev();
 
+const allowedFrameAncestors = (
+  process.env.ALLOWED_FRAME_ANCESTORS ||
+  "'self' https: http://localhost:* http://127.0.0.1:*"
+).trim();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -24,8 +29,8 @@ const nextConfig = {
             value: 'nosniff',
           },
           {
-            key: 'X-Frame-Options',
-            value: 'SAMEORIGIN',
+            key: 'Content-Security-Policy',
+            value: `frame-ancestors ${allowedFrameAncestors}`,
           },
           {
             key: 'Referrer-Policy',

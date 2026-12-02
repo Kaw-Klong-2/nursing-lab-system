@@ -21,6 +21,7 @@ import {
   Clock,
   User,
   Sparkles,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -36,7 +37,16 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [googleGisLoaded, setGoogleGisLoaded] = useState(false);
+  const [isEmbeddedInIframe, setIsEmbeddedInIframe] = useState(false);
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      setIsEmbeddedInIframe(window.self !== window.top);
+    } catch {
+      setIsEmbeddedInIframe(true);
+    }
+  }, []);
 
   const getDestinationUrl = () => {
     if (typeof window !== 'undefined') {
@@ -186,9 +196,16 @@ export default function LoginPage() {
         const loginHint = searchParams.get('login_hint') || searchParams.get('email');
 
         // Only iOS WebKit Standalone (Add to Home Screen) blocks window.opener popups.
-        // Windows / Desktop PWA and standard browsers work best with native popup mode.
+        // Windows / Desktop PWA, standard browsers, and cross-origin iframes MUST use popup mode
+        // because accounts.google.com blocks rendering inside an iframe.
         const isIosStandalone =
           typeof window !== 'undefined' && Boolean((window.navigator as any).standalone);
+        let inIframe = false;
+        try {
+          inIframe = window.self !== window.top;
+        } catch {
+          inIframe = true;
+        }
 
         const initOptions: any = {
           client_id: clientId,
@@ -201,8 +218,9 @@ export default function LoginPage() {
         }
 
         if (
-          (isIosStandalone && process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE !== 'false') ||
-          process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE === 'true'
+          !inIframe &&
+          ((isIosStandalone && process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE !== 'false') ||
+            process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE === 'true')
         ) {
           initOptions.ux_mode = 'redirect';
           initOptions.login_uri = `${window.location.origin}/api/auth/google/callback`;
@@ -598,6 +616,20 @@ export default function LoginPage() {
                 <p className="text-[11px] text-center text-slate-500">
                   รองรับบัญชี Google มหาวิทยาลัยเกษตรศาสตร์ (@ku.th)
                 </p>
+
+                {isEmbeddedInIframe && (
+                  <div className="pt-1 text-center">
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : 'https://nursing-lab-system.vercel.app/login'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-600 hover:text-teal-700 hover:underline transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>เปิดระบบเต็มหน้าต่างใหม่ (กรณีเบราว์เซอร์จำกัดการเข้าสู่ระบบในกรอบ)</span>
+                    </a>
+                  </div>
+                )}
               </div>
 
               {/* System Info / Security Note */}

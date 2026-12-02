@@ -639,65 +639,57 @@ export default function ExecutiveDashboardPage() {
       {/* ---------------------------------------------------- */}
       {/* 1. EXECUTIVE COCKPIT 360° BANNER HEADER              */}
       {/* ---------------------------------------------------- */}
-      <div className="relative bg-gradient-to-r from-purple-50/70 via-white to-fuchsia-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-purple-950/40 rounded-3xl p-6 sm:p-7 shadow-lg shadow-purple-900/5 dark:shadow-black/20 border border-purple-200/80 dark:border-purple-900/60 transition-all">
+      <div className="relative bg-gradient-to-r from-purple-50/70 via-white to-fuchsia-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-purple-950/40 rounded-3xl px-5 py-4 sm:px-6 sm:py-5 shadow-lg shadow-purple-900/5 dark:shadow-black/20 border border-purple-200/80 dark:border-purple-900/60 transition-all">
         {/* Subtle Background Glow */}
         <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
           <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-purple-400/15 dark:bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
           <div className="absolute bottom-0 left-1/3 -mb-16 w-80 h-80 bg-fuchsia-400/15 dark:bg-fuchsia-500/10 rounded-full blur-3xl pointer-events-none"></div>
         </div>
 
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-          <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-purple-100/80 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 border border-purple-200/90 dark:border-purple-800/80 text-xs font-bold uppercase tracking-wide mb-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-purple-500 animate-pulse"></span>
-              <span>Executive Cockpit 360° | คณะพยาบาลศาสตร์</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-200/70 dark:bg-purple-800/50 text-purple-900 dark:text-purple-200 font-black">
-                6 กราฟตัดสินใจเชิงยุทธศาสตร์
-              </span>
+        <div className="relative z-10 space-y-3">
+          {/* Top Row: Title + Identity/Refresh */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-100/80 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 border border-purple-200/90 dark:border-purple-800/80 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap">
+                  <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse shrink-0"></span>
+                  <span>Executive Cockpit 360° | คณะพยาบาลศาสตร์</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-200/70 dark:bg-purple-800/50 text-purple-900 dark:text-purple-200 font-black whitespace-nowrap">
+                  6 กราฟตัดสินใจเชิงยุทธศาสตร์
+                </span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-snug">
+                แดชบอร์ดผู้บริหารและการวิเคราะห์เชิงกลยุทธ์
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                ศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง • ติดตามสุขภาวะสินทรัพย์ งบประมาณรายวิชา ความคุ้มค่าพื้นที่ และพลังงานสีเขียว (Green Lab)
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
-              <span>แดชบอร์ดผู้บริหารและการวิเคราะห์เชิงกลยุทธ์</span>
-            </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
-              ศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง • ติดตามสุขภาวะสินทรัพย์ งบประมาณรายวิชา ความคุ้มค่าพื้นที่ และพลังงานสีเขียว (Green Lab)
-            </p>
+
+            <div className="hidden lg:flex items-center gap-2 shrink-0">
+              <div className="bg-white/90 dark:bg-slate-800/90 px-3.5 py-1.5 rounded-2xl border border-purple-200 dark:border-purple-800/60 text-right shadow-xs max-w-[340px]">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium leading-tight">ผู้เข้าใช้งาน</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white block truncate">
+                  {currentUser ? `${formatUserName(currentUser) || currentUser.name} (${getRoleLabel(currentUser.role)})` : 'กำลังโหลด...'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => fetchStats(true)}
+                disabled={refreshing}
+                className="p-2.5 rounded-2xl bg-white/90 dark:bg-slate-800/90 hover:bg-purple-50 dark:hover:bg-slate-700 text-purple-900 dark:text-purple-200 transition border border-purple-200 dark:border-purple-800/60 cursor-pointer disabled:opacity-50 shadow-xs"
+                title="รีเฟรชข้อมูลล่าสุด"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Export Excel & Print Board Summary */}
-            <button
-              type="button"
-              onClick={handleExportExecutiveExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800/60 shadow-xs transition cursor-pointer"
-              title="ส่งออกไฟล์สรุปสำหรับผู้บริหารเป็น Excel (.xlsx)"
-            >
-              <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">Excel</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrintExecutiveSummary}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-800 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800/60 shadow-xs transition cursor-pointer"
-              title="พิมพ์สรุป 1 หน้า A4 สำหรับแนบวาระการประชุมบอร์ด"
-            >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">พิมพ์รายงานประชุม</span>
-            </button>
-
-            {/* Focus / Boardroom Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsFocusMode(!isFocusMode)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/90 dark:bg-slate-800/90 hover:bg-purple-50 dark:hover:bg-slate-700 text-purple-900 dark:text-purple-200 text-xs font-bold border border-purple-200 dark:border-purple-800/60 shadow-xs transition cursor-pointer"
-              title={isFocusMode ? 'ออกจากโหมดนำเสนอ' : 'เข้าสู่โหมดนำเสนอสำหรับที่ประชุมบอร์ด'}
-            >
-              {isFocusMode ? <Minimize2 className="w-4 h-4 text-purple-600 dark:text-purple-400" /> : <Maximize2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />}
-              <span className="hidden sm:inline">{isFocusMode ? 'ย่อหน้าต่าง' : 'โหมดนำเสนอ'}</span>
-            </button>
-
+          {/* Bottom Action & Period Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-purple-200/70 dark:border-purple-900/50">
             {/* Month & Year Filter Selector */}
-            <div className="flex items-center gap-1.5 bg-white/90 dark:bg-slate-800/90 px-3 py-1.5 rounded-2xl border border-purple-200 dark:border-purple-800/60 shadow-xs">
+            <div className="flex items-center gap-1.5 bg-white/90 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 shadow-xs">
               <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
               <select
                 value={selectedMonth}
@@ -724,22 +716,48 @@ export default function ExecutiveDashboardPage() {
               </select>
             </div>
 
-            <div className="hidden lg:block bg-white/90 dark:bg-slate-800/90 px-3.5 py-1.5 rounded-2xl border border-purple-200 dark:border-purple-800/60 text-right shadow-xs">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium">ผู้เข้าใช้งาน</span>
-              <span className="text-xs font-bold text-slate-900 dark:text-white">
-                {currentUser ? `${formatUserName(currentUser) || currentUser.name} (${getRoleLabel(currentUser.role)})` : 'กำลังโหลด...'}
-              </span>
-            </div>
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportExecutiveExcel}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800/60 shadow-xs transition cursor-pointer"
+                title="ส่งออกไฟล์สรุปสำหรับผู้บริหารเป็น Excel (.xlsx)"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Excel</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => fetchStats(true)}
-              disabled={refreshing}
-              className="p-2.5 rounded-2xl bg-white/90 dark:bg-slate-800/90 hover:bg-purple-50 dark:hover:bg-slate-700 text-purple-900 dark:text-purple-200 transition border border-purple-200 dark:border-purple-800/60 cursor-pointer disabled:opacity-50 shadow-xs"
-              title="รีเฟรชข้อมูลล่าสุด"
-            >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-            </button>
+              <button
+                type="button"
+                onClick={handlePrintExecutiveSummary}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-800 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800/60 shadow-xs transition cursor-pointer"
+                title="พิมพ์สรุป 1 หน้า A4 สำหรับแนบวาระการประชุมบอร์ด"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">พิมพ์รายงานประชุม</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsFocusMode(!isFocusMode)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-slate-800/90 hover:bg-purple-50 dark:hover:bg-slate-700 text-purple-900 dark:text-purple-200 text-xs font-bold border border-purple-200 dark:border-purple-800/60 shadow-xs transition cursor-pointer"
+                title={isFocusMode ? 'ออกจากโหมดนำเสนอ' : 'เข้าสู่โหมดนำเสนอสำหรับที่ประชุมบอร์ด'}
+              >
+                {isFocusMode ? <Minimize2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> : <Maximize2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />}
+                <span className="hidden sm:inline">{isFocusMode ? 'ย่อหน้าต่าง' : 'โหมดนำเสนอ'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fetchStats(true)}
+                disabled={refreshing}
+                className="lg:hidden p-2 rounded-xl bg-white/90 dark:bg-slate-800/90 hover:bg-purple-50 dark:hover:bg-slate-700 text-purple-900 dark:text-purple-200 transition border border-purple-200 dark:border-purple-800/60 cursor-pointer disabled:opacity-50 shadow-xs"
+                title="รีเฟรชข้อมูลล่าสุด"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
           </div>
         </div>
       </div>

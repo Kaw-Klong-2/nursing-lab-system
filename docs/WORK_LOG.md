@@ -17,6 +17,14 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-02] ย้ายเมนูแดชบอร์ดผู้บริหารขึ้นบนสุดของ Sidebar และรายการแอปสำหรับบทบาท `EXECUTIVE`
+- **หมวดหมู่**: Navigation & Executive UX
+- **สิ่งที่ดำเนินการ**:
+  - ปักหมุดปุ่มลัด **แดชบอร์ดผู้บริหาร (Cockpit 360°)** (`/executive`) ไว้ด้านบนสุดของ `Sidebar` สำหรับผู้ใช้งานบทบาท `EXECUTIVE` (อยู่เหนือปุ่มภาพรวมห้องแล็บ เข้าถึงได้ในคลิกเดียวจากทุกหน้า)
+  - จัดเรียงลำดับ Sub-Apps ใน `getSubAppsForUser` (`src/lib/sub-apps.ts`) ให้กลุ่ม **รายงานและแดชบอร์ดผู้บริหาร (`executive-analytics`)** อยู่ลำดับที่ 1 เสมอสำหรับบทบาท `EXECUTIVE` ทั้งใน Sidebar Launcher, ตัวสลับระบบ และหน้า Home Hub
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/layout/Sidebar.tsx`, `src/lib/sub-apps.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
+
 ### [2026-12-02] ปรับส่วนหัว Executive Cockpit Banner ให้กะทัดรัดและไม่บีบหัวข้อตกหลายบรรทัด
 - **หมวดหมู่**: Executive Dashboard UI & Responsive Layout
 - **สิ่งที่ดำเนินการ**:

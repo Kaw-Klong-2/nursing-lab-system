@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, UserRole } from '@/lib/auth-context';
 import {
   LayoutDashboard,
+  BarChart3,
   ChevronDown,
   X,
   LogOut,
@@ -183,6 +184,40 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
           </div>
         </div>
 
+        {/* Pinned Top Shortcut for EXECUTIVE role: แดชบอร์ดผู้บริหารอยู่บนสุดเสมอ */}
+        {userRole === 'EXECUTIVE' && (
+          <Link
+            href="/executive"
+            onClick={() => {
+              setPreferredSubAppId('executive-analytics');
+              try {
+                sessionStorage.setItem('active_sub_app_id', 'executive-analytics');
+              } catch (e) {}
+              setIsSwitcherOpen(false);
+              if (isMobile && onMobileClose) onMobileClose();
+            }}
+            className={`flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-bold transition cursor-pointer border ${
+              pathname === '/executive' || pathname?.startsWith('/executive/')
+                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/30 border-purple-500'
+                : 'bg-purple-50/80 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 text-purple-900 dark:text-purple-200 border-purple-200/90 dark:border-purple-800/70 shadow-xs'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <BarChart3
+                className={`w-4 h-4 shrink-0 ${
+                  pathname === '/executive' || pathname?.startsWith('/executive/')
+                    ? 'text-white'
+                    : 'text-purple-600 dark:text-purple-400'
+                }`}
+              />
+              <span className="truncate">แดชบอร์ดผู้บริหาร (Cockpit 360°)</span>
+            </div>
+            {(pathname === '/executive' || pathname?.startsWith('/executive/')) && (
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+            )}
+          </Link>
+        )}
+
         {/* Global Home Hub Button (Always accessible at top) */}
         <Link
           href="/"
@@ -201,7 +236,11 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
           }`}
         >
           <div className="flex items-center gap-2">
-            <LayoutDashboard className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <LayoutDashboard
+              className={`w-4 h-4 ${
+                pathname === '/' ? 'text-white' : 'text-teal-600 dark:text-teal-400'
+              }`}
+            />
             <span>ภาพรวมห้องแล็บ (All Apps Hub)</span>
           </div>
           {pathname === '/' && (

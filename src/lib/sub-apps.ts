@@ -505,6 +505,13 @@ export function getSubAppsForUser(
       primaryHref: dynamicPrimaryHref,
       items: filteredItems,
     };
+  }).sort((a, b) => {
+    // สำหรับผู้บริหาร (EXECUTIVE) ให้ "รายงานและแดชบอร์ดผู้บริหาร" ขึ้นมาอยู่ลำดับแรกสุดเสมอ
+    if (role === 'EXECUTIVE') {
+      if (a.id === 'executive-analytics') return -1;
+      if (b.id === 'executive-analytics') return 1;
+    }
+    return 0;
   });
 }
 

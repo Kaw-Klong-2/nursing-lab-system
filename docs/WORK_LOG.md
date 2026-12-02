@@ -25,10 +25,11 @@
 - **ไฟล์สำคัญที่แก้ไข**: `src/components/layout/Sidebar.tsx`, `src/lib/sub-apps.ts`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
 
-### [2026-12-02] ปรับส่วนหัว Executive Cockpit Banner ให้กะทัดรัดและไม่บีบหัวข้อตกหลายบรรทัด
+### [2026-12-02] ปรับส่วนหัว Executive Cockpit Banner ให้กะทัดรัดและปรับข้อความ AI Executive Strategic Advisor
 - **หมวดหมู่**: Executive Dashboard UI & Responsive Layout
 - **สิ่งที่ดำเนินการ**:
   - แยกเลเอาต์ส่วนหัวหน้า `/executive` ออกเป็น 2 แถวสมดุล (แถวบน: Badge `whitespace-nowrap` + หัวข้อหลัก + การ์ดผู้เข้าใช้งานและปุ่มรีเฟรชด้านขวา, แถวล่าง: ตัวกรองเดือน/ปี + ปุ่ม Excel/พิมพ์/โหมดนำเสนอ) พร้อมลด Padding แนวตั้ง ทำให้ไม่ถูกปุ่มฝั่งขวาที่มี `shrink-0` บีบจนหัวข้อตก 4–5 บรรทัดและลดความสูงการ์ดลงเกือบครึ่ง
+  - ลบข้อความ `(ไม่ส่งข้อมูลส่วนบุคคลออกนอกระบบ 100%)` ออกจากคำอธิบายใต้หัวข้อ `AI Executive Strategic Advisor (Zero-PII Insight Cockpit)` ตามความต้องการผู้ใช้งาน
 - **ไฟล์สำคัญที่แก้ไข**: `src/app/executive/page.tsx`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
 

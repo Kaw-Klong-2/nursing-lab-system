@@ -17,6 +17,41 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-07] รองรับการเพิ่มใบยืมครุภัณฑ์ (`BRW`) ในหน้าแก้ไขใบเบิกวัสดุ (`REQ`) ที่ยังรออนุมัติ (`v2.13.1`)
+- **หมวดหมู่**: Request Editing & One-Stop Linking (`v2.13.1`)
+- **สิ่งที่ดำเนินการ**:
+  1. **หน้าต่างแก้ไขคำขอ (`EditRequestModal.tsx`)**: เพิ่มปุ่ม `+ เพิ่มการยืมครุภัณฑ์ (BRW)` สำหรับใบเบิก `REQ` เดี่ยวที่ยังอยู่ในสถานะ `PENDING` (ให้สมมาตรกับฝั่ง `BRW → เพิ่ม REQ`) เมื่อกดจะเติมวัน-เวลายืมเริ่มต้นจาก `dateNeeded` เวลา `08:30 น.` และเว้นวัน-เวลากำหนดส่งคืนว่างไว้บังคับเลือกเอง (พร้อมตรวจสอบเวลาคืนต้องอยู่หลังเวลายืม) และรองรับการยกเลิกการเพิ่มครุภัณฑ์ก่อนบันทึกกลับเป็นใบเบิกเดี่ยวตามเดิม ส่วนสถานะ `APPROVED`/`DISPENSED` แสดงข้อความแจ้งเตือนแบบอ่านอย่างเดียว
+  2. **Backend API (`/api/requests/edit`)**: รองรับ `isCreatingLinkedBorrow` เฉพาะเมื่อ `requisitionRecord.status === 'PENDING'` เท่านั้น พร้อมตรวจสอบความถูกต้องของวัน-เวลายืมคืน ตรวจสอบจำนวนครุภัณฑ์พร้อมใช้ (หักยอดที่ถูกจองใน `PENDING`/`APPROVED`), ซิงก์ `dateNeeded` ให้ตรงกับวันยืม, สร้าง `BorrowRequest` (`PENDING`) ผูก 1-to-1 ผ่าน `requisitionRequestId` ภายใน `$transaction`, ป้องกันการลบรายการฝั่งใดฝั่งหนึ่งจนว่างในคำขอรวม One-Stop เดิม, และบันทึก `ActivityLog` + การแจ้งเตือน
+- **ไฟล์ที่แก้ไข**: `src/components/requests/EditRequestModal.tsx`, `src/app/api/requests/edit/route.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+
+### [2026-12-03] จัดทำชุดไฟล์ผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ (DIP ลข.01 Work Sample PDF)
+- **หมวดหมู่**: Licensing & DIP Copyright Documentation
+- **สิ่งที่ดำเนินการ**:
+  - **สร้างสคริปต์สร้าง PDF อัตโนมัติ (`scripts/generate-dip-copyright-pdf.mjs`)**: คัดเลือกและคัดกรองซอร์สโค้ดต้นฉบับของระบบ (ปลอดความลับ/ปลอดข้อมูลส่วนบุคคล และงดเปิดเผยโค้ดตัวแฮชของ `platform-integrity.ts`) จัดหน้า A4 สวยงามด้วย Headless Chrome รวม **22 หน้า** (หน้าปกทางการ 1 หน้า + บทสรุป 13 โมดูลและสารบัญโค้ด 1 หน้า + ซอร์สโค้ด 10 หน้าแรก + ซอร์สโค้ด 10 หน้าสุดท้าย)
+  - **สร้างไฟล์พร้อมอัปโหลด (`docs/dip_copyright/KUNurseLab_v2.13.0_DIP_Copyright_WorkSample.pdf`)**: ขนาด ~800 KB พร้อมอัปโหลดขึ้นระบบ `copyright.ipthailand.go.th`
+  - **สร้างเอกสารร่างข้อความกรอกแบบ ลข.01 (`docs/dip_copyright/ร่างข้อความกรอกแบบ_ลข01.md`)**: รวบรวมข้อความครบทุกช่อง (ลักษณะงานโดยย่อ, แรงบันดาลใจ/วัตถุประสงค์, รายละเอียดการใช้ Generative AI แบบใช้บางส่วน) สำหรับคัดลอกไปวางกรอกในแบบฟอร์มออนไลน์
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `scripts/generate-dip-copyright-pdf.mjs`, `docs/dip_copyright/KUNurseLab_v2.13.0_DIP_Copyright_WorkSample.pdf`, `docs/dip_copyright/ร่างข้อความกรอกแบบ_ลข01.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/verify-integrity.mjs`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และตรวจสอบภาพ PDF ครบ 22 หน้า)
+
+### [2026-12-02] ติดตั้งระบบป้องกันลิขสิทธิ์ 3 เลเยอร์ (`KIy{d6]K` Key Binding) และลายน้ำเงียบครบทุกช่องทาง
+- **หมวดหมู่**: Licensing, Platform Integrity & Forensic Watermarking
+- **สิ่งที่ดำเนินการ**:
+  - **Layer 1 — Runtime Core Integrity (`src/lib/platform-integrity.ts`, `src/middleware.ts`, `src/lib/session.ts`)**: ตรวจสอบความสมบูรณ์ของข้อมูลเจ้าของลิขสิทธิ์และสัญญาอนุญาตผ่าน Hash Digest (ไม่เขียนชื่อเจ้าของโต้งๆ ในตัวตรวจ) ผูกเข้ากับ Edge Middleware (ล็อก API ด้วย `503` หากถูกแก้ไข และแนบลายน้ำ `X-Platform-Signature` ในทุก API response) และ `session.ts` (ปฏิเสธการออก/ตรวจ Session Token หากถูกแก้ไข โดยไม่กระทบผู้ใช้งานที่ล็อกอินอยู่เมื่อระบบปกติ)
+  - **Layer 2 — Build-Time Gate (`scripts/verify-integrity.mjs`, `package.json`)**: ตรวจ SHA-256 ของ `LICENSE`, `package.json` (`license: "UNLICENSED"`, `author`), `system-info.ts` และการเชื่อมโยง Guard ทั้งหมดก่อนรัน `build` และ `build:cf`
+  - **Layer 3 — UI Copyright Footer & Client DOM Guard (`PlatformCopyrightFooter.tsx`, `PlatformIntegrityGuard.tsx`, `AppLayout.tsx`, `login/page.tsx`)**: เพิ่มแถบ Copyright บางๆ ท้ายทุกหน้าใช้งานและหน้า Login พร้อม MutationObserver ตรวจสอบว่าแถบเครดิตไม่ได้ถูกลบ แก้ไข หรือซ่อนด้วย CSS (รองรับ Dark Mode, มือถือ และไม่เกิด False Positive ตอนพิมพ์เอกสาร) หากพบการละเมิดจะแสดงหน้าจอล็อกสุภาพโดยไม่กระทบข้อมูลในฐานข้อมูล
+  - **Silent Watermarks ครบ 4 ช่องทาง**: แนบ Signature ใน HTTP Response Header (`X-Platform-Signature`), HTML `<meta>` (`layout.tsx`), Metadata ไฟล์ส่งออก (`exportStickerPdf.ts`, `exportStickerDocx.ts`, `ac-memo-docx.ts`, `reports/page.tsx`, `executive/page.tsx`) และท้ายใบพิมพ์ A4 (`BorrowSlipModal.tsx`, `RequisitionSlipModal.tsx`)
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/lib/platform-integrity.ts`, `src/components/layout/PlatformCopyrightFooter.tsx`, `src/components/layout/PlatformIntegrityGuard.tsx`, `scripts/verify-integrity.mjs`, `src/middleware.ts`, `src/lib/session.ts`, `src/components/layout/AppLayout.tsx`, `src/app/login/page.tsx`, `src/app/layout.tsx`, `src/lib/{exportStickerPdf,exportStickerDocx,ac-memo-docx}.ts`, `src/components/slips/{BorrowSlipModal,RequisitionSlipModal}.tsx`, `src/app/{reports,executive}/page.tsx`, `package.json`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/verify-integrity.mjs`, `tsc --noEmit`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
+### [2026-12-01] ปรับแก้ข้อความลิขสิทธิ์และสัญญาอนุญาตซอฟต์แวร์ให้เป็นของ `KIy{d6]K` แต่เพียงผู้เดียว
+- **หมวดหมู่**: Licensing, Copyright & System Metadata
+- **สิ่งที่ดำเนินการ**:
+  - **แก้ไขไฟล์ [`LICENSE`](file:///d:/LAB-system/LICENSE)**: นำข้อความความเป็นเจ้าของร่วมและสิทธิ์ของหน่วยงานภายนอกออกทั้งหมด และปรับเป็น Proprietary License ระบุความเป็นเจ้าของลิขสิทธิ์และทรัพย์สินทางปัญญาแต่เพียงผู้เดียวของ **`KIy{d6]K`**
+  - **อัปเดตศูนย์กลางข้อมูลระบบ (`src/lib/system-info.ts`)**: เพิ่ม `copyrightOwner`, `licenseNoticeTh` (สงวนลิขสิทธิ์แต่เพียงผู้เดียว), ปรับ `fullCreditText`, ซิงก์ `version` และ `build` จาก `src/lib/version.ts` โดยตรง และอัปเดต `techStack` เป็น `Next.js 15 (App Router)`
+  - **ปรับหน้า Login (`src/app/login/page.tsx`) และหน้าเกี่ยวกับระบบ (`src/components/profile/ProfileModal.tsx`)**: เปลี่ยนมาดึงข้อมูลลิขสิทธิ์และสัญญาอนุญาตจาก `SYSTEM_INFO` ทั้งหมด และลบข้อความที่อาจสื่อถึงความเป็นเจ้าของร่วมออกจากส่วน Copyright/License Notice
+- **ไฟล์สำคัญที่แก้ไข**: `LICENSE`, `src/lib/system-info.ts`, `src/components/profile/ProfileModal.tsx`, `src/app/login/page.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และ `graphify update` อัปเดต 1,939 nodes)
+
 ### [2026-12-01] จัดกลุ่มครุภัณฑ์แดชบอร์ดผู้บริหารเป็น 6 กลุ่มหลักพร้อม Donut Chart ซูมเจาะหมวดย่อย
 - **หมวดหมู่**: Executive Dashboard Analytics & Data Visualization
 - **สิ่งที่ดำเนินการ**:

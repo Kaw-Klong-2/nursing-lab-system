@@ -163,11 +163,24 @@ export async function PUT(req: Request) {
     const validBorrowItems = (borrowItems || []).filter((it: any) => it.itemId && Number(it.quantity) > 0);
     const validReqItems = (requisitionItems || []).filter((it: any) => it.itemId && Number(it.quantity) > 0);
 
-    const hasBorrow = Boolean(borrowRecord || validBorrowItems.length > 0);
-    const hasReq = Boolean(requisitionRecord || validReqItems.length > 0);
-
-    if (hasBorrow && validBorrowItems.length === 0 && (!hasReq || validReqItems.length === 0)) {
-      return NextResponse.json({ error: 'กรุณาระบุรายการครุภัณฑ์หรือวัสดุที่ต้องการขออย่างน้อย 1 รายการ' }, { status: 400 });
+    // Guard: Existing linked sides cannot be emptied out on edit (prevents accidental document deletion)
+    if (borrowRecord && validBorrowItems.length === 0) {
+      return NextResponse.json(
+        { error: 'คำขอนี้มีใบยืมครุภัณฑ์ผูกอยู่ กรุณาระบุรายการครุภัณฑ์อย่างน้อย 1 รายการ' },
+        { status: 400 }
+      );
+    }
+    if (requisitionRecord && validReqItems.length === 0) {
+      return NextResponse.json(
+        { error: 'คำขอนี้มีใบเบิกวัสดุสิ้นเปลืองผูกอยู่ กรุณาระบุรายการวัสดุสิ้นเปลืองอย่างน้อย 1 รายการ' },
+        { status: 400 }
+      );
+    }
+    if (validBorrowItems.length === 0 && validReqItems.length === 0) {
+      return NextResponse.json(
+        { error: 'กรุณาระบุรายการครุภัณฑ์หรือวัสดุที่ต้องการขออย่างน้อย 1 รายการ' },
+        { status: 400 }
+      );
     }
 
     // Q3 Rule: Adding consumables (creating a new linked REQ) onto a standalone BORROW is strictly allowed ONLY while PENDING
@@ -177,6 +190,99 @@ export async function PUT(req: Request) {
         { error: 'สามารถเพิ่มวัสดุสิ้นเปลือง (REQ) เข้าใบยืม BRW ได้เฉพาะคำขอที่ยังอยู่ในสถานะรออนุมัติ (PENDING) เท่านั้น' },
         { status: 400 }
       );
+    }
+
+    // Symmetric Rule: Adding equipment (creating a new linked BRW) onto a standalone REQ is strictly allowed ONLY while PENDING
+    const isCreatingLinkedBorrow = Boolean(requisitionRecord && !borrowRecord && validBorrowItems.length > 0);
+    if (isCreatingLinkedBorrow && requisitionRecord.status !== 'PENDING') {
+      return NextResponse.json(
+        { error: 'สามารถเพิ่มการยืมครุภัณฑ์ (BRW) เข้าใบเบิก REQ ได้เฉพาะคำขอที่ยังอยู่ในสถานะรออนุมัติ (PENDING) เท่านั้น' },
+        { status: 400 }
+      );
+    }
+
+    // Validate borrow dates & equipment availability when attaching a new linked BRW
+    let parsedLinkedBorrowDate: Date | null = null;
+    let parsedLinkedReturnDate: Date | null = null;
+    if (isCreatingLinkedBorrow) {
+      if (!borrowDate || !expectedReturnDate) {
+        return NextResponse.json(
+          { error: 'กรุณาระบุวัน-เวลาที่ขอยืม และวัน-เวลาที่กำหนดส่งคืนครุภัณฑ์ให้ครบถ้วน' },
+          { status: 400 }
+        );
+      }
+      parsedLinkedBorrowDate = parseBangkokDateTime(borrowDate);
+      parsedLinkedReturnDate = parseBangkokDateTime(expectedReturnDate);
+      if (
+        isNaN(parsedLinkedBorrowDate.getTime()) ||
+        isNaN(parsedLinkedReturnDate.getTime()) ||
+        parsedLinkedReturnDate.getTime() <= parsedLinkedBorrowDate.getTime()
+      ) {
+        return NextResponse.json(
+          { error: 'วัน-เวลาที่กำหนดส่งคืนต้องอยู่หลังวัน-เวลาที่ขอยืม' },
+          { status: 400 }
+        );
+      }
+
+      // Aggregate requested quantity per equipment itemId
+      const requestedQtyByItem = new Map<string, number>();
+      for (const it of validBorrowItems) {
+        const q = Math.max(1, Number(it.quantity) || 1);
+        requestedQtyByItem.set(it.itemId, (requestedQtyByItem.get(it.itemId) || 0) + q);
+      }
+
+      for (const [eqItemId, qty] of requestedQtyByItem.entries()) {
+        const itemRecord = await prisma.item.findUnique({
+          where: { id: eqItemId },
+          include: {
+            assets: {
+              where: { status: 'AVAILABLE' },
+            },
+          },
+        });
+
+        if (!itemRecord || itemRecord.type !== 'EQUIPMENT') {
+          return NextResponse.json(
+            { error: 'ไม่พบข้อมูลครุภัณฑ์ที่เลือกในระบบ' },
+            { status: 400 }
+          );
+        }
+
+        if (itemRecord.isBorrowable === false) {
+          return NextResponse.json(
+            { error: `ครุภัณฑ์ "${itemRecord.name}" ไม่เปิดให้ยืม` },
+            { status: 400 }
+          );
+        }
+
+        const pendingBrw = await prisma.borrowItem.aggregate({
+          where: {
+            itemId: eqItemId,
+            borrowRequest: { status: { in: ['PENDING', 'APPROVED'] } },
+          },
+          _sum: { quantity: true },
+        });
+        const reservedCount = pendingBrw._sum.quantity || 0;
+        const availableEquipment = Math.max(0, itemRecord.assets.length - reservedCount);
+
+        if (availableEquipment <= 0) {
+          return NextResponse.json(
+            {
+              error: `ไม่สามารถขอยืมได้: ครุภัณฑ์ "${itemRecord.name}" ไม่เหลือพร้อมให้ยืม (มีในระบบ ${itemRecord.assets.length} ชิ้น, รอส่งมอบ ${reservedCount} ชิ้น)`,
+            },
+            { status: 400 }
+          );
+        }
+
+        if (qty > availableEquipment) {
+          return NextResponse.json(
+            {
+              error: `ไม่สามารถขอยืมเกินจำนวนพร้อมใช้ได้: ครุภัณฑ์ "${itemRecord.name}" มีในระบบ ${itemRecord.assets.length} ชิ้น (มีคำขอรอส่งมอบ ${reservedCount} ชิ้น) จึงพร้อมให้ยืมเพียง ${availableEquipment} ${itemRecord.unit || 'ชิ้น'} (ท่านระบุ ${qty} ${itemRecord.unit || 'ชิ้น'})`,
+            },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     // Pre-calculate Requisition cost if NOT dispensed (or if creating a newly linked PENDING REQ)
@@ -631,7 +737,11 @@ export async function PUT(req: Request) {
                 advisorName: finalAdvisorName,
                 purpose: purpose || requisitionRecord.purpose,
                 useTarget,
-                dateNeeded: dateNeeded ? parseBangkokDateTime(dateNeeded) : requisitionRecord.dateNeeded,
+                dateNeeded: isCreatingLinkedBorrow && parsedLinkedBorrowDate
+                  ? parsedLinkedBorrowDate
+                  : dateNeeded
+                    ? parseBangkokDateTime(dateNeeded)
+                    : requisitionRecord.dateNeeded,
                 status: shouldKeepApproved ? 'APPROVED' : 'PENDING',
                 approverId: shouldKeepApproved ? requisitionRecord.approverId : null,
                 approvedAt: shouldKeepApproved ? requisitionRecord.approvedAt : null,
@@ -816,6 +926,34 @@ export async function PUT(req: Request) {
               },
             });
           }
+        } else if (isCreatingLinkedBorrow && validBorrowItems.length > 0 && parsedLinkedBorrowDate && parsedLinkedReturnDate) {
+          // Create new PENDING BorrowRequest linked 1-to-1 to the PENDING RequisitionRequest
+          const newBrwNumber = await generateUniqueRequestNumber(tx, 'BRW');
+          updatedBorrow = await tx.borrowRequest.create({
+            data: {
+              requestNumber: newBrwNumber,
+              userId: requisitionRecord.userId,
+              courseId: courseId || null,
+              advisorName: finalAdvisorName,
+              purpose: purpose || requisitionRecord.purpose,
+              useTarget,
+              borrowDate: parsedLinkedBorrowDate,
+              expectedReturnDate: parsedLinkedReturnDate,
+              status: 'PENDING',
+              requisitionRequestId: requisitionRecord.id,
+              items: {
+                create: validBorrowItems.map((it: any) => ({
+                  itemId: it.itemId,
+                  quantity: Math.max(1, Number(it.quantity) || 1),
+                })),
+              },
+            },
+            include: {
+              items: { include: { item: true, asset: true } },
+              course: true,
+              user: true,
+            },
+          });
         }
 
         return { updatedBorrow, updatedRequisition };
@@ -841,9 +979,13 @@ export async function PUT(req: Request) {
     createNotification({
       userId: studentUserId,
       title: isReset ? 'แก้ไขคำขอสำเร็จ' : 'ผู้ดูแลระบบปรับปรุงข้อมูลคำขอ 📋',
-      message: isReset
-        ? `คำขอเลขที่ ${reqNum} ได้รับการแก้ไขและปรับสถานะเป็น "รออนุมัติ" เรียบร้อยแล้ว`
-        : `คำขอเลขที่ ${reqNum} ได้รับการปรับปรุงข้อมูลโดยผู้ดูแลระบบแล้ว`,
+      message: isCreatingLinkedBorrow && result.updatedBorrow?.requestNumber
+        ? `คำขอเลขที่ ${reqNum} ได้รับการแก้ไขและเพิ่มใบยืมครุภัณฑ์ ${result.updatedBorrow.requestNumber} ผูกเป็นคำขอรวม One-Stop เรียบร้อยแล้ว`
+        : isCreatingLinkedRequisition && result.updatedRequisition?.requestNumber
+          ? `คำขอเลขที่ ${reqNum} ได้รับการแก้ไขและเพิ่มใบเบิกวัสดุสิ้นเปลือง ${result.updatedRequisition.requestNumber} ผูกเป็นคำขอรวม One-Stop เรียบร้อยแล้ว`
+          : isReset
+            ? `คำขอเลขที่ ${reqNum} ได้รับการแก้ไขและปรับสถานะเป็น "รออนุมัติ" เรียบร้อยแล้ว`
+            : `คำขอเลขที่ ${reqNum} ได้รับการปรับปรุงข้อมูลโดยผู้ดูแลระบบแล้ว`,
       type: 'STATUS_UPDATE',
       priority: 'NORMAL',
       linkUrl: borrowRecord ? '/borrow' : '/requisitions',
@@ -857,7 +999,11 @@ export async function PUT(req: Request) {
         ['OFFICER', 'ADMIN', 'APPROVER'],
         {
           title: 'คำขอพัสดุมีการแก้ไขข้อมูล 📋',
-          message: `คำขอเลขที่ ${reqNum} ได้รับการแก้ไขข้อมูลและปรับสถานะเป็น "รออนุมัติ" เพื่อตรวจสอบ`,
+          message: isCreatingLinkedBorrow && result.updatedBorrow?.requestNumber
+            ? `คำขอเลขที่ ${reqNum} เพิ่มรายการยืมครุภัณฑ์ (${result.updatedBorrow.requestNumber}) ผูกเป็นคำขอรวม One-Stop รออนุมัติ`
+            : isCreatingLinkedRequisition && result.updatedRequisition?.requestNumber
+              ? `คำขอเลขที่ ${reqNum} เพิ่มรายการเบิกวัสดุสิ้นเปลือง (${result.updatedRequisition.requestNumber}) ผูกเป็นคำขอรวม One-Stop รออนุมัติ`
+              : `คำขอเลขที่ ${reqNum} ได้รับการแก้ไขข้อมูลและปรับสถานะเป็น "รออนุมัติ" เพื่อตรวจสอบ`,
           type: 'APPROVAL',
           linkUrl: '/approvals',
           entityType: borrowRecord ? 'BORROW' : 'REQUISITION',
@@ -888,16 +1034,22 @@ export async function PUT(req: Request) {
       entityTitle: reqNum,
       details: isCreatingLinkedRequisition && result.updatedRequisition?.requestNumber
         ? `แก้ไขคำขอเลขที่ ${reqNum} และเพิ่มใบเบิกวัสดุสิ้นเปลือง ${result.updatedRequisition.requestNumber} ผูกเป็นคำขอรวม One-Stop`
-        : isReset
-          ? `แก้ไขข้อมูลคำขอเลขที่ ${reqNum} และปรับสถานะเป็นรออนุมัติ`
-          : `ผู้ดูแลระบบแก้ไขข้อมูลคำขอเลขที่ ${reqNum} (สถานะ: ${primaryRecord.status})`,
+        : isCreatingLinkedBorrow && result.updatedBorrow?.requestNumber
+          ? `แก้ไขคำขอเลขที่ ${reqNum} และเพิ่มใบยืมครุภัณฑ์ ${result.updatedBorrow.requestNumber} ผูกเป็นคำขอรวม One-Stop`
+          : isReset
+            ? `แก้ไขข้อมูลคำขอเลขที่ ${reqNum} และปรับสถานะเป็นรออนุมัติ`
+            : `ผู้ดูแลระบบแก้ไขข้อมูลคำขอเลขที่ ${reqNum} (สถานะ: ${primaryRecord.status})`,
     });
 
     return NextResponse.json({
       success: true,
-      message: isReset
-        ? 'บันทึกการแก้ไขคำขอสำเร็จ สถานะถูกปรับเป็นรออนุมัติเพื่อให้อาจารย์ตรวจสอบอีกครั้ง'
-        : 'บันทึกการแก้ไขคำขอโดยผู้ดูแลระบบสำเร็จ เรียบร้อยแล้ว',
+      message: isCreatingLinkedBorrow && result.updatedBorrow?.requestNumber
+        ? `บันทึกการแก้ไขสำเร็จ และสร้างใบยืมครุภัณฑ์ ${result.updatedBorrow.requestNumber} ผูกเป็นคำขอรวม One-Stop เรียบร้อยแล้ว`
+        : isCreatingLinkedRequisition && result.updatedRequisition?.requestNumber
+          ? `บันทึกการแก้ไขสำเร็จ และสร้างใบเบิกวัสดุสิ้นเปลือง ${result.updatedRequisition.requestNumber} ผูกเป็นคำขอรวม One-Stop เรียบร้อยแล้ว`
+          : isReset
+            ? 'บันทึกการแก้ไขคำขอสำเร็จ สถานะถูกปรับเป็นรออนุมัติเพื่อให้อาจารย์ตรวจสอบอีกครั้ง'
+            : 'บันทึกการแก้ไขคำขอโดยผู้ดูแลระบบสำเร็จ เรียบร้อยแล้ว',
       data: result,
     });
   } catch (error: any) {

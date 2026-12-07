@@ -184,6 +184,8 @@ export default function EditRequestModal({
         }));
         setBorrowItems(bItems.length > 0 ? bItems : [{ itemId: '', quantity: '', isOriginal: false }]);
       } else {
+        setBorrowDate('');
+        setExpectedReturnDate('');
         setBorrowItems([]);
       }
     }
@@ -227,6 +229,11 @@ export default function EditRequestModal({
     requestType === 'BORROW' &&
     initialData?.status === 'PENDING' &&
     !initialData?.requisitionRequest;
+  const isPendingReqOnly =
+    requestType === 'REQUISITION' &&
+    initialData?.status === 'PENDING' &&
+    !initialData?.borrowRequest;
+  const isAttachingBorrow = isPendingReqOnly && borrowItems.length > 0;
   const showBorrowSection = requestType === 'BORROW' || requestType === 'UNIFIED' || borrowItems.length > 0;
   const showReqSection = requestType === 'REQUISITION' || requestType === 'UNIFIED' || requisitionItems.length > 0;
 
@@ -335,12 +342,32 @@ export default function EditRequestModal({
   }, [borrowItems, requisitionItems, consumablesList]);
 
   // Handlers for borrow items
+  const handleStartAttachBorrow = () => {
+    const baseDate = dateNeeded || formatDateLocal(initialData?.dateNeeded) || formatDateLocal(new Date());
+    setBorrowDate(`${baseDate}T08:30`);
+    setExpectedReturnDate('');
+    setBorrowItems([{ itemId: '', quantity: '', isOriginal: false }]);
+  };
+
+  const handleCancelAttachBorrow = () => {
+    setBorrowItems([]);
+    setBorrowDate('');
+    setExpectedReturnDate('');
+  };
+
   const handleAddBorrowItem = () => {
     setBorrowItems((prev) => [...prev, { itemId: '', quantity: '', isOriginal: false }]);
   };
 
   const handleRemoveBorrowItem = (index: number) => {
-    setBorrowItems((prev) => prev.filter((_, i) => i !== index));
+    setBorrowItems((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      if (isPendingReqOnly && next.length === 0) {
+        setBorrowDate('');
+        setExpectedReturnDate('');
+      }
+      return next;
+    });
   };
 
   const handleBorrowCategoryChange = (index: number, categoryId: string) => {
@@ -466,9 +493,39 @@ export default function EditRequestModal({
     const validBorrow = borrowItems.filter((it) => it.itemId);
     const validReq = requisitionItems.filter((it) => it.itemId);
 
+    if (requestType === 'UNIFIED' && (validBorrow.length === 0 || validReq.length === 0)) {
+      alert('คำขอรวม One-Stop ต้องมีรายการครุภัณฑ์และวัสดุสิ้นเปลืองอย่างน้อยอย่างละ 1 รายการ');
+      return;
+    }
+
+    if (requestType === 'BORROW' && validBorrow.length === 0) {
+      alert('กรุณาเลือกรายการครุภัณฑ์ที่ต้องการยืมอย่างน้อย 1 รายการ');
+      return;
+    }
+
+    if (requestType === 'REQUISITION' && validReq.length === 0) {
+      alert('กรุณาเลือกรายการวัสดุสิ้นเปลืองที่ต้องการเบิกอย่างน้อย 1 รายการ');
+      return;
+    }
+
     if (validBorrow.length === 0 && validReq.length === 0) {
       alert('กรุณาเลือกรายการครุภัณฑ์หรือวัสดุที่ต้องการขออย่างน้อย 1 รายการ');
       return;
+    }
+
+    if (validBorrow.length > 0) {
+      if (!borrowDate) {
+        alert('กรุณาระบุวัน-เวลาที่ขอยืมครุภัณฑ์');
+        return;
+      }
+      if (!expectedReturnDate) {
+        alert('กรุณาระบุวัน-เวลาที่กำหนดส่งคืนครุภัณฑ์');
+        return;
+      }
+      if (new Date(expectedReturnDate).getTime() <= new Date(borrowDate).getTime()) {
+        alert('วัน-เวลาที่กำหนดส่งคืนต้องอยู่หลังวัน-เวลาที่ขอยืม');
+        return;
+      }
     }
 
     for (const it of validBorrow) {
@@ -501,8 +558,8 @@ export default function EditRequestModal({
           useTarget,
           courseId: courseId || null,
           advisorName: advisorName || null,
-          borrowDate: borrowDate ? new Date(borrowDate).toISOString() : undefined,
-          expectedReturnDate: expectedReturnDate ? new Date(expectedReturnDate).toISOString() : undefined,
+          borrowDate: validBorrow.length > 0 && borrowDate ? new Date(borrowDate).toISOString() : undefined,
+          expectedReturnDate: validBorrow.length > 0 && expectedReturnDate ? new Date(expectedReturnDate).toISOString() : undefined,
           dateNeeded: dateNeeded ? new Date(dateNeeded).toISOString() : undefined,
           borrowItems: validBorrow,
           requisitionItems: validReq,
@@ -752,7 +809,7 @@ export default function EditRequestModal({
                 <>
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                      วัน-เวลาที่ขอยืม
+                      วัน-เวลาที่ขอยืม <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="datetime-local"
@@ -761,18 +818,32 @@ export default function EditRequestModal({
                       onChange={(e) => setBorrowDate(e.target.value)}
                       className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
                     />
+                    {isAttachingBorrow && (
+                      <p className="mt-1 text-[11px] text-blue-600 dark:text-blue-400">
+                        ระบบเติมค่าเริ่มต้นจากวันที่ต้องการใช้วัสดุ (08:30 น.) และจะซิงก์วันที่ต้องการใช้วัสดุให้ตรงกันเมื่อบันทึก
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                      วัน-เวลาที่กำหนดส่งคืน
+                      วัน-เวลาที่กำหนดส่งคืน <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="datetime-local"
                       required
                       value={expectedReturnDate}
                       onChange={(e) => setExpectedReturnDate(e.target.value)}
-                      className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                      className={`w-full text-xs p-2.5 rounded-xl border bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 ${
+                        isAttachingBorrow && !expectedReturnDate
+                          ? 'border-amber-400 dark:border-amber-500 ring-2 ring-amber-400/30'
+                          : 'border-slate-200 dark:border-slate-700'
+                      }`}
                     />
+                    {isAttachingBorrow && !expectedReturnDate && (
+                      <p className="mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                        กรุณาระบุวัน-เวลาที่กำหนดส่งคืนครุภัณฑ์ก่อนกดบันทึก
+                      </p>
+                    )}
                   </div>
                 </>
               ) : (
@@ -795,19 +866,36 @@ export default function EditRequestModal({
           {/* Section 2: Equipment Borrow Items */}
           {showBorrowSection && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
                   <Package className="w-4 h-4 text-blue-600" />
                   <span>รายการครุภัณฑ์ที่ขอยืม</span>
+                  {isAttachingBorrow && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      เพิ่มใบยืม BRW ผูกคู่ One-Stop
+                    </span>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleAddBorrowItem}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>เพิ่มครุภัณฑ์</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {isAttachingBorrow && (
+                    <button
+                      type="button"
+                      onClick={handleCancelAttachBorrow}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>ยกเลิกการเพิ่มครุภัณฑ์</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddBorrowItem}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>เพิ่มครุภัณฑ์</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -1173,6 +1261,35 @@ export default function EditRequestModal({
                 })}
               </div>
             </div>
+          )}
+
+          {/* Optional CTA: Attach Equipment (BRW) when editing a PENDING standalone REQ */}
+          {requestType === 'REQUISITION' && !initialData?.borrowRequest && borrowItems.length === 0 && (
+            isPendingReqOnly ? (
+              <div className="p-4 rounded-2xl border border-dashed border-blue-300 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-blue-950 dark:text-blue-200 space-y-0.5">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <Package className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>ต้องการยืมครุภัณฑ์ (BRW) เพิ่มร่วมกับใบเบิกนี้หรือไม่?</span>
+                  </div>
+                  <p className="text-[11px] text-blue-700 dark:text-blue-300/90">
+                    ใบเบิกยังอยู่ในสถานะรออนุมัติ (PENDING) สามารถเพิ่มรายการครุภัณฑ์เพื่อผูกรวมเป็นคำขอ One-Stop ได้เลย
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleStartAttachBorrow}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>เพิ่มการยืมครุภัณฑ์ (BRW)</span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
+                หมายเหตุ: ใบเบิกที่ผ่านการอนุมัติหรือจ่ายพัสดุแล้ว ไม่สามารถสร้างใบยืมครุภัณฑ์ (BRW) ผูกเพิ่มจากหน้านี้ได้ (เจ้าหน้าที่สามารถกดเพิ่มให้หน้างานตอนจ่ายของที่ศูนย์จ่ายของ หรือยื่นคำขอยืมครุภัณฑ์ใบใหม่)
+              </div>
+            )
           )}
         </form>
 

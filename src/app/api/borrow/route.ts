@@ -7,6 +7,7 @@ import { notifyRoles, notifyAdvisorByName, createNotification, findScopeApprover
 import { parseBangkokDateTime } from '@/lib/date-time-utils';
 import { isViewerUser, VIEWER_FORBIDDEN_MESSAGE } from '@/lib/viewer-guard';
 import { validateStudentCourseEnrollment } from '@/lib/course-enrollment';
+import { resolveCourseSubGroupTag } from '@/lib/course-subgroup-utils';
 
 export async function GET(req: Request) {
   try {
@@ -29,6 +30,7 @@ export async function GET(req: Request) {
       include: {
         user: true,
         course: true,
+        courseSubGroup: { select: { id: true, name: true, code: true, groupType: true } },
         approver: true,
         items: {
           include: {
@@ -101,7 +103,17 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { userId, courseId, purpose, borrowDate, expectedReturnDate, items, advisorName } = body;
+    const {
+      userId,
+      courseId,
+      courseSubGroupId,
+      sectionLabel,
+      purpose,
+      borrowDate,
+      expectedReturnDate,
+      items,
+      advisorName,
+    } = body;
 
     if (await isViewerUser(userId)) {
       return NextResponse.json({ error: VIEWER_FORBIDDEN_MESSAGE }, { status: 403 });
@@ -116,8 +128,17 @@ export async function POST(req: Request) {
       return enrollmentCheck.errorResponse;
     }
 
-    // Determine final advisorName: use provided advisorName, or fallback to course instructor
+    const subGroupTag = await resolveCourseSubGroupTag(prisma, {
+      courseId,
+      courseSubGroupId,
+      sectionLabel,
+    });
+
+    // Determine final advisorName: use provided advisorName, or fallback to subGroup/course instructor
     let finalAdvisorName = advisorName ? formatTeacherName(advisorName) : null;
+    if (!finalAdvisorName && subGroupTag.subGroupInstructor) {
+      finalAdvisorName = formatTeacherName(subGroupTag.subGroupInstructor);
+    }
     if (!finalAdvisorName && courseId) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -182,6 +203,8 @@ export async function POST(req: Request) {
         requestNumber,
         userId,
         courseId: courseId || null,
+        courseSubGroupId: subGroupTag.courseSubGroupId,
+        sectionLabel: subGroupTag.sectionLabel,
         advisorName: finalAdvisorName,
         purpose,
         borrowDate: parseBangkokDateTime(borrowDate),

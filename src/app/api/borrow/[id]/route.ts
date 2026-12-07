@@ -956,7 +956,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
             let targetReq = attachedRequisitionId
               ? await tx.requisitionRequest.findUnique({
                   where: { id: attachedRequisitionId },
-                  select: { id: true, requestNumber: true, courseId: true, useTarget: true, totalCost: true },
+                  select: {
+                    id: true,
+                    requestNumber: true,
+                    courseId: true,
+                    courseSubGroupId: true,
+                    sectionLabel: true,
+                    useTarget: true,
+                    totalCost: true,
+                  },
                 })
               : null;
 
@@ -967,6 +975,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                   requestNumber: newReqNum,
                   userId: currentBorrow.userId,
                   courseId: currentBorrow.courseId,
+                  courseSubGroupId: currentBorrow.courseSubGroupId || null,
+                  sectionLabel: currentBorrow.sectionLabel || null,
                   advisorName: currentBorrow.advisorName,
                   purpose: currentBorrow.purpose,
                   useTarget: currentBorrow.useTarget,
@@ -981,7 +991,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                   acknowledgedAt: currentBorrow.acknowledgedAt,
                   totalCost: 0,
                 },
-                select: { id: true, requestNumber: true, courseId: true, useTarget: true, totalCost: true },
+                select: {
+                  id: true,
+                  requestNumber: true,
+                  courseId: true,
+                  courseSubGroupId: true,
+                  sectionLabel: true,
+                  useTarget: true,
+                  totalCost: true,
+                },
               });
               attachedRequisitionId = targetReq.id;
             }
@@ -998,6 +1016,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                 preferredLotId: addReq.lotId || null,
                 useTarget: targetReq.useTarget,
                 courseId: targetReq.courseId,
+                courseSubGroupId: targetReq.courseSubGroupId ?? currentBorrow.courseSubGroupId ?? null,
+                sectionLabel: targetReq.sectionLabel ?? currentBorrow.sectionLabel ?? null,
                 referenceNumber: targetReq.requestNumber,
                 actorUserId,
                 recipientLabel: recipientName,

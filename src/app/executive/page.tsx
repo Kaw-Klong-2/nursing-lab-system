@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import { getDocumentProvenanceMeta } from '@/lib/platform-integrity';
 import {
   TrendingUp,
   Boxes,
@@ -73,10 +74,12 @@ import {
   Legend,
   type PieSectorShapeProps,
 } from 'recharts';
+import CourseBreakdownModal from '@/components/courses/CourseBreakdownModal';
 
 export default function ExecutiveDashboardPage() {
   const { currentUser, isExecutive, isAdmin } = useAuth();
   const [data, setData] = useState<any | null>(null);
+  const [drillCourseId, setDrillCourseId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -410,6 +413,8 @@ export default function ExecutiveDashboardPage() {
     );
 
     const wb = XLSX.utils.book_new();
+    const meta = getDocumentProvenanceMeta('Executive Analytics Report');
+    wb.Props = { Author: meta.author, Company: meta.company, Subject: meta.subject, Comments: meta.description };
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'สรุปผู้บริหาร');
     if (categoryRows.length > 0) {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(categoryRows), 'โครงสร้างครุภัณฑ์ 6 กลุ่ม');
@@ -2540,6 +2545,9 @@ export default function ExecutiveDashboardPage() {
                                   <span>อัตราใช้งบ:</span>
                                   <span className="font-mono font-bold">{c.utilizationPercent}%</span>
                                 </div>
+                                <div className="text-[10px] text-indigo-300 pt-1 border-t border-slate-800">
+                                  คลิกแท่งกราฟเพื่อเจาะลึกกลุ่มย่อย &amp; Sec →
+                                </div>
                               </div>
                             );
                           }}
@@ -2550,6 +2558,11 @@ export default function ExecutiveDashboardPage() {
                           fill="#6366f1"
                           radius={[4, 4, 0, 0]}
                           maxBarSize={56}
+                          cursor="pointer"
+                          onClick={(entry: any) => {
+                            const cid = entry?.id || entry?.payload?.id;
+                            if (cid) setDrillCourseId(cid);
+                          }}
                           isAnimationActive={true}
                           animationBegin={0}
                           animationDuration={550}
@@ -2562,6 +2575,11 @@ export default function ExecutiveDashboardPage() {
                           fill="#f59e0b"
                           radius={[4, 4, 0, 0]}
                           maxBarSize={56}
+                          cursor="pointer"
+                          onClick={(entry: any) => {
+                            const cid = entry?.id || entry?.payload?.id;
+                            if (cid) setDrillCourseId(cid);
+                          }}
                           isAnimationActive={true}
                           animationBegin={130}
                           animationDuration={550}
@@ -2597,7 +2615,12 @@ export default function ExecutiveDashboardPage() {
                       </tr>
                     ) : (
                       (courseBudget?.courses || []).map((c: any) => (
-                        <tr key={c.id} className="hover:bg-indigo-50/40 dark:hover:bg-slate-800/40 transition-colors">
+                        <tr
+                          key={c.id}
+                          onClick={() => setDrillCourseId(c.id)}
+                          title="คลิกเพื่อเจาะลึกต้นทุนแยกกลุ่มย่อย & Sec"
+                          className="hover:bg-indigo-50/40 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                        >
                           <td className="p-3 font-mono font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
                             {c.code}
                           </td>
@@ -3378,6 +3401,14 @@ export default function ExecutiveDashboardPage() {
           </div>
         )}
       </div>
+
+      {/* Course Sub-Group / Lab Topic & Section Drill-Down Modal */}
+      <CourseBreakdownModal
+        isOpen={Boolean(drillCourseId)}
+        courseId={drillCourseId}
+        onClose={() => setDrillCourseId(null)}
+        onUpdated={() => fetchStats(true)}
+      />
     </div>
   );
 }

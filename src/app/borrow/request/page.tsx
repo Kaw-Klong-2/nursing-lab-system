@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { formatTeacherName, formatUserName } from '@/lib/user-utils';
 import StudentCourseNotice from '@/components/courses/StudentCourseNotice';
+import CourseSubGroupSelector from '@/components/courses/CourseSubGroupSelector';
 import {
   ArrowLeft,
   Package,
@@ -57,6 +58,8 @@ function BorrowRequestContent() {
 
   // Form State
   const [courseId, setCourseId] = useState('');
+  const [courseSubGroupId, setCourseSubGroupId] = useState('');
+  const [sectionLabel, setSectionLabel] = useState('');
   const [advisorName, setAdvisorName] = useState('');
   const [isEditingAdvisor, setIsEditingAdvisor] = useState(false);
   const [purpose, setPurpose] = useState('');
@@ -247,6 +250,8 @@ function BorrowRequestContent() {
         body: JSON.stringify({
           userId: currentUser.id,
           courseId: courseId || null,
+          courseSubGroupId: courseSubGroupId || null,
+          sectionLabel: sectionLabel || null,
           advisorName: advisorName ? formatTeacherName(advisorName) : null,
           purpose,
           useTarget,
@@ -494,6 +499,8 @@ function BorrowRequestContent() {
                 onChange={(e) => {
                   const cId = e.target.value;
                   setCourseId(cId);
+                  setCourseSubGroupId('');
+                  setSectionLabel('');
                   const selectedCourse = courses.find((c) => c.id === cId);
                   if (selectedCourse?.instructorName) {
                     setAdvisorName(formatTeacherName(selectedCourse.instructorName));
@@ -595,6 +602,22 @@ function BorrowRequestContent() {
                   )}
                 </div>
               )}
+            </div>
+
+            {/* Sub-Group / Lab Topic & Section Selector */}
+            <div className="md:col-span-2">
+              <CourseSubGroupSelector
+                course={courses.find((c) => c.id === courseId) || null}
+                courseSubGroupId={courseSubGroupId}
+                sectionLabel={sectionLabel}
+                onSubGroupChange={(sgId, matched) => {
+                  setCourseSubGroupId(sgId);
+                  if (matched?.instructorName) {
+                    setAdvisorName(formatTeacherName(matched.instructorName));
+                  }
+                }}
+                onSectionChange={setSectionLabel}
+              />
             </div>
 
             {/* Purpose */}

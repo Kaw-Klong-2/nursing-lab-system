@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { invalidateCache } from '@/lib/cache';
 import { formatTeacherName } from '@/lib/user-utils';
+import { normalizeCourseSections } from '@/lib/course-subgroup-utils';
 
 // GET: Fetch single course by ID
 export async function GET(
@@ -12,6 +13,11 @@ export async function GET(
     const { id } = await params;
     const course = await prisma.course.findUnique({
       where: { id },
+      include: {
+        subGroups: {
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        },
+      },
     });
 
     if (!course) {
@@ -44,6 +50,8 @@ export async function PUT(
       description,
       allocatedBudget,
       studentCount,
+      sections,
+      subGroups,
       status,
     } = body;
 
@@ -69,23 +77,117 @@ export async function PUT(
       );
     }
 
-    const updated = await prisma.course.update({
-      where: { id },
-      data: {
-        code: code.trim(),
-        name: name.trim(),
-        targetYear:
-          targetYear !== undefined && targetYear !== null && targetYear !== ''
-            ? Number(targetYear)
-            : null,
-        semester: semester ? String(semester) : '1',
-        academicYear: academicYear ? String(academicYear) : '2569',
-        instructorName: formatTeacherName(instructorName),
-        description: description !== undefined ? description : null,
-        allocatedBudget: Number(allocatedBudget) >= 0 ? Number(allocatedBudget) : 0,
-        studentCount: Number(studentCount) >= 0 ? Math.round(Number(studentCount)) : 0,
-        status: status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.course.update({
+        where: { id },
+        data: {
+          code: code.trim(),
+          name: name.trim(),
+          targetYear:
+            targetYear !== undefined && targetYear !== null && targetYear !== ''
+              ? Number(targetYear)
+              : null,
+          semester: semester ? String(semester) : '1',
+          academicYear: academicYear ? String(academicYear) : '2569',
+          instructorName: formatTeacherName(instructorName),
+          description: description !== undefined ? description : null,
+          allocatedBudget: Number(allocatedBudget) >= 0 ? Number(allocatedBudget) : 0,
+          studentCount: Number(studentCount) >= 0 ? Math.round(Number(studentCount)) : 0,
+          ...(sections !== undefined ? { sections: normalizeCourseSections(sections) } : {}),
+          status: status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        },
+      });
+
+      // Optionally sync subGroups if provided as an array
+      if (Array.isArray(subGroups)) {
+        const existingSubs = await tx.courseSubGroup.findMany({
+          where: { courseId: id },
+          include: {
+            _count: {
+              select: {
+                requisitionRequests: true,
+                borrowRequests: true,
+                stockTransactions: true,
+                practiceBookings: true,
+              },
+            },
+          },
+        });
+        const existingById = new Map(existingSubs.map((s) => [s.id, s]));
+        const incomingIds = new Set<string>();
+        const usedNames = new Set<string>();
+
+        for (let idx = 0; idx < subGroups.length; idx++) {
+          const sg = subGroups[idx];
+          const sgName = String(sg?.name || '').trim();
+          if (!sgName || usedNames.has(sgName)) continue;
+          usedNames.add(sgName);
+
+          const sgData = {
+            name: sgName,
+            code: sg?.code ? String(sg.code).trim() : null,
+            groupType: ['LAB_TOPIC', 'SECTION', 'CUSTOM'].includes(sg?.groupType)
+              ? sg.groupType
+              : 'LAB_TOPIC',
+            instructorName: sg?.instructorName
+              ? formatTeacherName(String(sg.instructorName).trim())
+              : null,
+            description: sg?.description ? String(sg.description).trim() : null,
+            sortOrder: idx,
+            isActive: sg?.isActive !== false,
+          };
+
+          if (sg?.id && existingById.has(sg.id)) {
+            incomingIds.add(sg.id);
+            await tx.courseSubGroup.update({
+              where: { id: sg.id },
+              data: sgData,
+            });
+          } else {
+            const byName = existingSubs.find((s) => s.name === sgName);
+            if (byName) {
+              incomingIds.add(byName.id);
+              await tx.courseSubGroup.update({
+                where: { id: byName.id },
+                data: sgData,
+              });
+            } else {
+              const createdSub = await tx.courseSubGroup.create({
+                data: { courseId: id, ...sgData },
+              });
+              incomingIds.add(createdSub.id);
+            }
+          }
+        }
+
+        // Removed subGroups: delete if unused, else soft-deactivate to preserve cost history
+        for (const oldSub of existingSubs) {
+          if (!incomingIds.has(oldSub.id)) {
+            const totalUsed =
+              oldSub._count.requisitionRequests +
+              oldSub._count.borrowRequests +
+              oldSub._count.stockTransactions +
+              oldSub._count.practiceBookings;
+            if (totalUsed > 0) {
+              await tx.courseSubGroup.update({
+                where: { id: oldSub.id },
+                data: { isActive: false },
+              });
+            } else {
+              await tx.courseSubGroup.delete({ where: { id: oldSub.id } });
+            }
+          }
+        }
+      }
+
+      return tx.course.findUnique({
+        where: { id },
+        include: {
+          subGroups: {
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          },
+        },
+      });
     });
 
     invalidateCache('courses_');

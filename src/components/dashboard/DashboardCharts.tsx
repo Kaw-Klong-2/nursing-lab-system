@@ -50,6 +50,7 @@ interface DashboardChartsProps {
     courses: any[],
     meta?: { totalSystemExpense?: number; periodInfo?: any }
   ) => void;
+  onSelectCourse?: (courseId: string) => void;
   monthlyTrends?: Array<{
     monthKey: string;
     month: string;
@@ -94,6 +95,7 @@ export default function DashboardCharts({
   courseCosts = [],
   periodInfo,
   onCourseCostsChange,
+  onSelectCourse,
   monthlyTrends = [],
   assetBreakdown = [],
   categoryDistribution = [],
@@ -193,6 +195,7 @@ export default function DashboardCharts({
 
   // Prepared Course Chart Data from currentCourses
   const courseChartData = (currentCourses || []).slice(0, 6).map((c) => ({
+    id: c.id,
     name: c.code,
     fullName: c.name,
     งบจัดสรร: c.allocatedBudget,
@@ -360,6 +363,11 @@ export default function DashboardCharts({
                             </div>
                             <div className="text-[10px] text-slate-400 pt-0.5 border-t border-slate-800">
                               ใช้ไปแล้ว {item.percent}%
+                              {onSelectCourse && (
+                                <span className="block text-indigo-300 font-semibold mt-0.5">
+                                  คลิกแท่งกราฟเพื่อเจาะลึกกลุ่มย่อย &amp; Sec →
+                                </span>
+                              )}
                             </div>
                           </div>
                         );
@@ -367,8 +375,28 @@ export default function DashboardCharts({
                       return null;
                     }}
                   />
-                  <Bar dataKey="งบจัดสรร" fill="#cbd5e1" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="ใช้จริง" fill="#0d9488" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  <Bar
+                    dataKey="งบจัดสรร"
+                    fill="#cbd5e1"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                    cursor={onSelectCourse ? 'pointer' : undefined}
+                    onClick={(entry: any) => {
+                      const cid = entry?.id || entry?.payload?.id;
+                      if (cid) onSelectCourse?.(cid);
+                    }}
+                  />
+                  <Bar
+                    dataKey="ใช้จริง"
+                    fill="#0d9488"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                    cursor={onSelectCourse ? 'pointer' : undefined}
+                    onClick={(entry: any) => {
+                      const cid = entry?.id || entry?.payload?.id;
+                      if (cid) onSelectCourse?.(cid);
+                    }}
+                  />
                   <Legend
                     wrapperStyle={{ fontSize: 11, paddingTop: 6 }}
                     iconType="circle"

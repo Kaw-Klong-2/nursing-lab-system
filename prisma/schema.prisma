@@ -74,10 +74,12 @@ model Course {
   description     String?
   allocatedBudget Float    @default(0)
   studentCount    Int      @default(0) // จำนวนนิสิตในรายวิชา (คน)
+  sections        String[] @default([]) // รายชื่อหมู่เรียน/Sec เช่น ["Sec 1", "Sec 2"]
   status          String   @default("ACTIVE") // "ACTIVE" or "INACTIVE"
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  subGroups           CourseSubGroup[]
   requisitionRequests RequisitionRequest[]
   borrowRequests      BorrowRequest[]
   stockTransactions   StockTransaction[]
@@ -87,6 +89,29 @@ model Course {
   enrollments         CourseEnrollment[]
 
   @@index([semester, academicYear, status])
+}
+
+model CourseSubGroup {
+  id             String   @id @default(cuid())
+  courseId       String
+  course         Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name           String   // ชื่อหัวข้อแล็บหรือกลุ่มย่อย เช่น "แล็บ 1: การฉีดยา", "กลุ่มย่อย อ.สมศรี"
+  code           String?  // รหัสย่อ (optional) เช่น "LAB-01"
+  groupType      String   @default("LAB_TOPIC") // "LAB_TOPIC" | "SECTION" | "CUSTOM"
+  instructorName String?  // อาจารย์ผู้รับผิดชอบหัวข้อแล็บ/กลุ่มย่อย (optional)
+  description    String?
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  requisitionRequests RequisitionRequest[]
+  borrowRequests      BorrowRequest[]
+  stockTransactions   StockTransaction[]
+  practiceBookings    PracticeBooking[]
+
+  @@unique([courseId, name])
+  @@index([courseId, isActive])
 }
 
 model CourseEnrollment {
@@ -268,22 +293,31 @@ model StockTransaction {
   quantity        Int
   unitCost        Float     @default(0)
   totalCost       Float     @default(0)
-  courseId        String?
-  course          Course?   @relation(fields: [courseId], references: [id])
-  referenceNumber String?
-  createdById     String
-  createdBy       User      @relation(fields: [createdById], references: [id])
-  note            String?
-  createdAt       DateTime  @default(now())
+  courseId         String?
+  course           Course?         @relation(fields: [courseId], references: [id])
+  courseSubGroupId String?
+  courseSubGroup   CourseSubGroup? @relation(fields: [courseSubGroupId], references: [id], onDelete: SetNull)
+  sectionLabel     String?         // หมู่เรียน / Sec (optional) เช่น "Sec 1"
+  referenceNumber  String?
+  createdById      String
+  createdBy        User            @relation(fields: [createdById], references: [id])
+  note             String?
+  createdAt        DateTime        @default(now())
+
+  @@index([courseId, courseSubGroupId])
+  @@index([referenceNumber])
 }
 
 model BorrowRequest {
-  id                 String    @id @default(cuid())
-  requestNumber      String    @unique
+  id                 String          @id @default(cuid())
+  requestNumber      String          @unique
   userId             String
-  user               User      @relation("UserBorrowRequests", fields: [userId], references: [id])
+  user               User            @relation("UserBorrowRequests", fields: [userId], references: [id])
   courseId           String?
-  course             Course?   @relation(fields: [courseId], references: [id])
+  course             Course?         @relation(fields: [courseId], references: [id])
+  courseSubGroupId   String?
+  courseSubGroup     CourseSubGroup? @relation(fields: [courseSubGroupId], references: [id], onDelete: SetNull)
+  sectionLabel       String?         // หมู่เรียน / Sec (optional) เช่น "Sec 1"
   purpose            String
   useTarget          String    @default("SIMULATION") // "SIMULATION" (ฝึกกับหุ่น), "HUMAN" (ใช้กับคนจริง)
   borrowDate         DateTime
@@ -319,6 +353,8 @@ model BorrowRequest {
   updatedAt          DateTime  @updatedAt
 
   items              BorrowItem[]
+
+  @@index([courseId, courseSubGroupId])
 }
 
 model BorrowItem {
@@ -336,12 +372,15 @@ model BorrowItem {
 }
 
 model RequisitionRequest {
-  id              String    @id @default(cuid())
-  requestNumber   String    @unique
-  userId          String
-  user            User      @relation("UserRequisitions", fields: [userId], references: [id])
-  courseId        String?
-  course          Course?   @relation(fields: [courseId], references: [id])
+  id               String          @id @default(cuid())
+  requestNumber    String          @unique
+  userId           String
+  user             User            @relation("UserRequisitions", fields: [userId], references: [id])
+  courseId         String?
+  course           Course?         @relation(fields: [courseId], references: [id])
+  courseSubGroupId String?
+  courseSubGroup   CourseSubGroup? @relation(fields: [courseSubGroupId], references: [id], onDelete: SetNull)
+  sectionLabel     String?         // หมู่เรียน / Sec (optional) เช่น "Sec 1"
   purpose         String
   useTarget       String    @default("SIMULATION") // "SIMULATION" (ฝึกกับหุ่น), "HUMAN" (ใช้กับคนจริง)
   dateNeeded      DateTime
@@ -369,6 +408,8 @@ model RequisitionRequest {
   updatedAt       DateTime  @updatedAt
 
   items           RequisitionItem[]
+
+  @@index([courseId, courseSubGroupId])
 }
 
 model RequisitionItem {
@@ -557,11 +598,14 @@ model PracticeBooking {
   objectives      String?        // วัตถุประสงค์เพิ่มเติม
   advisorName     String?        // ชื่ออาจารย์ผู้สอนหรือที่ปรึกษาที่ให้คำรับรอง
   
-  courseId        String?
-  course          Course?        @relation(fields: [courseId], references: [id])
-  practiceKitId   String?
-  practiceKit     PracticeKit?   @relation(fields: [practiceKitId], references: [id])
-  additionalEquipment String?    // อุปกรณ์ที่ต้องการขอเพิ่มเติม เช่น แผ่น Hydrocolloid, เข็มเบอร์ 24
+  courseId         String?
+  course           Course?         @relation(fields: [courseId], references: [id])
+  courseSubGroupId String?
+  courseSubGroup   CourseSubGroup? @relation(fields: [courseSubGroupId], references: [id], onDelete: SetNull)
+  sectionLabel     String?         // หมู่เรียน / Sec (optional) เช่น "Sec 1"
+  practiceKitId    String?
+  practiceKit      PracticeKit?    @relation(fields: [practiceKitId], references: [id])
+  additionalEquipment String?      // อุปกรณ์ที่ต้องการขอเพิ่มเติม เช่น แผ่น Hydrocolloid, เข็มเบอร์ 24
   
   status          String         @default("PENDING") // "PENDING", "APPROVED", "REJECTED", "CHECKED_IN", "COMPLETED", "CANCELLED"
   approverId      String?
@@ -583,6 +627,7 @@ model PracticeBooking {
 
   @@index([userId, status])
   @@index([slotId])
+  @@index([courseId, courseSubGroupId])
 }
 
 model PracticeConfig {

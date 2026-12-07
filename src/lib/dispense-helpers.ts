@@ -164,6 +164,8 @@ export async function dispenseConsumableItemFifo(
     preferredLotId?: string | null;
     useTarget?: string | null;
     courseId?: string | null;
+    courseSubGroupId?: string | null;
+    sectionLabel?: string | null;
     referenceNumber: string;
     actorUserId: string;
     noteSuffix?: string | null;
@@ -299,6 +301,8 @@ export async function dispenseConsumableItemFifo(
           unitCost: lot.unitCost,
           totalCost: cost,
           courseId: params.courseId || null,
+          courseSubGroupId: params.courseSubGroupId || null,
+          sectionLabel: params.sectionLabel || null,
           referenceNumber: params.referenceNumber,
           createdById: params.actorUserId,
           note: `จ่าย ${deduct} ${resolvedUnitLabel} ${refTag}${noteEnd}`,
@@ -381,6 +385,8 @@ export async function dispenseConsumableItemFifo(
           unitCost: lot.unitCost,
           totalCost: costForPacks,
           courseId: params.courseId || null,
+          courseSubGroupId: params.courseSubGroupId || null,
+          sectionLabel: params.sectionLabel || null,
           referenceNumber: params.referenceNumber,
           createdById: params.actorUserId,
           note: `จ่ายแพ็คเต็ม (Option A: เบิกย่อย ${deductPacks * lotPackSize} ${resolvedUnitLabel}) ${refTag}${noteEnd}`,
@@ -443,6 +449,8 @@ export async function dispenseConsumableItemFifo(
             unitCost: lot.unitCost,
             totalCost: costForLoose,
             courseId: params.courseId || null,
+            courseSubGroupId: params.courseSubGroupId || null,
+            sectionLabel: params.sectionLabel || null,
             referenceNumber: params.referenceNumber,
             createdById: params.actorUserId,
             note: `จ่ายจากเศษแพ็คเปิด ${takeFromOpen} ${resolvedUnitLabel} ${refTag}${noteEnd}`,
@@ -525,6 +533,8 @@ export async function dispenseConsumableItemFifo(
             unitCost: lot.unitCost,
             totalCost: costForDispensedPieces,
             courseId: params.courseId || null,
+            courseSubGroupId: params.courseSubGroupId || null,
+            sectionLabel: params.sectionLabel || null,
             referenceNumber: params.referenceNumber,
             createdById: params.actorUserId,
             note: `เปิดแพ็คใหม่ ${packsToOpen} แพ็ค → จ่าย ${piecesToDeduct} ${resolvedUnitLabel} (เก็บเศษ ${leftoverPieces} เข้าคลัง) ${refTag}${noteEnd}`,

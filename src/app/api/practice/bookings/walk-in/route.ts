@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { formatTeacherName, formatUserName } from '@/lib/user-utils';
 import { createNotification } from '@/lib/notifications';
 import { logActivity } from '@/lib/activity-log';
+import { resolveCourseSubGroupTag } from '@/lib/course-subgroup-utils';
 
 export async function POST(req: Request) {
   try {
@@ -14,6 +15,8 @@ export async function POST(req: Request) {
       slotId,
       skillTopic,
       courseId,
+      courseSubGroupId,
+      sectionLabel,
       advisorName,
       objectives,
       notes,
@@ -147,8 +150,17 @@ export async function POST(req: Request) {
       );
     }
 
+    const subGroupTag = await resolveCourseSubGroupTag(prisma, {
+      courseId,
+      courseSubGroupId,
+      sectionLabel,
+    });
+
     // Resolve advisorName
     let finalAdvisorName = advisorName ? formatTeacherName(advisorName) : null;
+    if (!finalAdvisorName && subGroupTag.subGroupInstructor) {
+      finalAdvisorName = formatTeacherName(subGroupTag.subGroupInstructor);
+    }
     if (courseId && !finalAdvisorName) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -183,6 +195,8 @@ export async function POST(req: Request) {
         objectives: objectives && String(objectives).trim() ? String(objectives).trim() : null,
         advisorName: finalAdvisorName,
         courseId: courseId || null,
+        courseSubGroupId: subGroupTag.courseSubGroupId,
+        sectionLabel: subGroupTag.sectionLabel,
         status: 'CHECKED_IN',
         approverId: actor.id,
         approvedAt: now,

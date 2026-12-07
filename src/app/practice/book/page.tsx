@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { formatTeacherName, formatUserName } from '@/lib/user-utils';
 import StudentCourseNotice from '@/components/courses/StudentCourseNotice';
+import CourseSubGroupSelector from '@/components/courses/CourseSubGroupSelector';
 import {
   ArrowLeft,
   Calendar,
@@ -56,6 +57,8 @@ function PracticeBookingContent() {
     objectives: '',
     advisorName: '',
     courseId: '',
+    courseSubGroupId: '',
+    sectionLabel: '',
     practiceKitId: '',
     additionalEquipment: '',
   });
@@ -223,6 +226,8 @@ function PracticeBookingContent() {
           objectives: bookingForm.objectives,
           advisorName: bookingForm.advisorName ? formatTeacherName(bookingForm.advisorName) : null,
           courseId: bookingForm.courseId || null,
+          courseSubGroupId: bookingForm.courseSubGroupId || null,
+          sectionLabel: bookingForm.sectionLabel || null,
           practiceKitId: bookingForm.practiceKitId || null,
           additionalEquipment: bookingForm.additionalEquipment || null,
           companionUserIds: selectedCompanions.map((c) => c.id),
@@ -577,6 +582,8 @@ function PracticeBookingContent() {
                     setBookingForm((prev) => ({
                       ...prev,
                       courseId: cId,
+                      courseSubGroupId: '',
+                      sectionLabel: '',
                       advisorName: formatTeacherName(selectedC.instructorName),
                     }));
                     setIsEditingAdvisor(false);
@@ -584,6 +591,8 @@ function PracticeBookingContent() {
                     setBookingForm((prev) => ({
                       ...prev,
                       courseId: cId,
+                      courseSubGroupId: '',
+                      sectionLabel: '',
                       advisorName: cId ? prev.advisorName : '',
                     }));
                   }
@@ -683,6 +692,25 @@ function PracticeBookingContent() {
                   )}
                 </div>
               )}
+            </div>
+
+            {/* Sub-Group / Lab Topic & Section Selector */}
+            <div className="md:col-span-2">
+              <CourseSubGroupSelector
+                course={courses.find((c) => c.id === bookingForm.courseId) || null}
+                courseSubGroupId={bookingForm.courseSubGroupId}
+                sectionLabel={bookingForm.sectionLabel}
+                onSubGroupChange={(sgId, matched) => {
+                  setBookingForm((prev) => ({
+                    ...prev,
+                    courseSubGroupId: sgId,
+                    advisorName: matched?.instructorName
+                      ? formatTeacherName(matched.instructorName)
+                      : prev.advisorName,
+                  }));
+                }}
+                onSectionChange={(sec) => setBookingForm((prev) => ({ ...prev, sectionLabel: sec }))}
+              />
             </div>
 
             {/* Practice Kit Selector */}

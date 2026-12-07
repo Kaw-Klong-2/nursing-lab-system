@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { formatTeacherName, formatUserName } from '@/lib/user-utils';
 import StudentCourseNotice from '@/components/courses/StudentCourseNotice';
+import CourseSubGroupSelector from '@/components/courses/CourseSubGroupSelector';
 
 interface EditRequestModalProps {
   isOpen: boolean;
@@ -54,6 +55,8 @@ export default function EditRequestModal({
 
   // Form State
   const [courseId, setCourseId] = useState('');
+  const [courseSubGroupId, setCourseSubGroupId] = useState('');
+  const [sectionLabel, setSectionLabel] = useState('');
   const [advisorName, setAdvisorName] = useState('');
   const [isEditingAdvisor, setIsEditingAdvisor] = useState(false);
   const [purpose, setPurpose] = useState('');
@@ -111,6 +114,8 @@ export default function EditRequestModal({
 
     setConflictError(null);
     setCourseId(initialData.courseId || '');
+    setCourseSubGroupId(initialData.courseSubGroupId || '');
+    setSectionLabel(initialData.sectionLabel || '');
     setAdvisorName(initialData.advisorName || '');
     setPurpose(initialData.purpose || '');
     setUseTarget(initialData.useTarget || 'SIMULATION');
@@ -557,6 +562,8 @@ export default function EditRequestModal({
           purpose,
           useTarget,
           courseId: courseId || null,
+          courseSubGroupId: courseSubGroupId || null,
+          sectionLabel: sectionLabel || null,
           advisorName: advisorName || null,
           borrowDate: validBorrow.length > 0 && borrowDate ? new Date(borrowDate).toISOString() : undefined,
           expectedReturnDate: validBorrow.length > 0 && expectedReturnDate ? new Date(expectedReturnDate).toISOString() : undefined,
@@ -702,6 +709,8 @@ export default function EditRequestModal({
                   onChange={(e) => {
                     const selCourseId = e.target.value;
                     setCourseId(selCourseId);
+                    setCourseSubGroupId('');
+                    setSectionLabel('');
                     const sel = courses.find((c) => c.id === selCourseId);
                     if (sel?.instructorName) {
                       setAdvisorName(sel.instructorName);
@@ -771,6 +780,21 @@ export default function EditRequestModal({
                 )}
               </div>
             </div>
+
+            {/* Sub-Group / Lab Topic & Section Selector (auto-hides if course has none configured) */}
+            <CourseSubGroupSelector
+              course={courses.find((c) => c.id === courseId) || null}
+              courseSubGroupId={courseSubGroupId}
+              sectionLabel={sectionLabel}
+              onSubGroupChange={(sgId, matched) => {
+                setCourseSubGroupId(sgId);
+                if (matched?.instructorName && !advisorName) {
+                  setAdvisorName(formatTeacherName(matched.instructorName));
+                }
+              }}
+              onSectionChange={setSectionLabel}
+              compact
+            />
 
             {/* Purpose & Target */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">

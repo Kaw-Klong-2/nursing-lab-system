@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import {
+  UNASSIGNED_SUBGROUP_KEY,
+  UNASSIGNED_SUBGROUP_LABEL,
+  UNASSIGNED_SECTION_LABEL,
+} from '@/lib/course-subgroup-utils';
 
 export async function GET(req: Request) {
   try {
@@ -144,12 +149,18 @@ export async function GET(req: Request) {
     const [courses, practiceKits] = await Promise.all([
       prisma.course.findMany({
         include: {
+          subGroups: {
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          },
           stockTransactions: {
             where: { type: 'OUT_REQUISITION' },
             select: {
               itemId: true,
               quantity: true,
               totalCost: true,
+              referenceNumber: true,
+              courseSubGroupId: true,
+              sectionLabel: true,
             },
           },
           practiceBookings: {
@@ -281,6 +292,93 @@ export async function GET(req: Request) {
           ? (totalCost / course.allocatedBudget) * 100
           : 0;
 
+      // Build SubGroup + Section breakdown for detailed reporting mode
+      const subGroupMap = new Map(course.subGroups.map((sg) => [sg.id, sg]));
+      const reqByRef = new Map(course.requisitionRequests.map((r) => [r.requestNumber, r]));
+      const breakdownMap = new Map<
+        string,
+        {
+          subGroupId: string | null;
+          subGroupName: string;
+          sectionLabel: string;
+          requisitionCost: number;
+          practiceKitsCost: number;
+          totalCost: number;
+          docCount: number;
+        }
+      >();
+
+      const addToBreakdown = (
+        sgId: string | null | undefined,
+        sec: string | null | undefined,
+        reqCostDelta: number,
+        kitCostDelta: number,
+        docDelta: number
+      ) => {
+        const sg = sgId && subGroupMap.has(sgId) ? subGroupMap.get(sgId)! : null;
+        const resolvedSgId = sg ? sg.id : null;
+        const resolvedSgName = sg ? sg.name : UNASSIGNED_SUBGROUP_LABEL;
+        const resolvedSec = sec && sec.trim() ? sec.trim() : UNASSIGNED_SECTION_LABEL;
+        const key = `${resolvedSgId || UNASSIGNED_SUBGROUP_KEY}::${resolvedSec}`;
+        const cur = breakdownMap.get(key) || {
+          subGroupId: resolvedSgId,
+          subGroupName: resolvedSgName,
+          sectionLabel: resolvedSec,
+          requisitionCost: 0,
+          practiceKitsCost: 0,
+          totalCost: 0,
+          docCount: 0,
+        };
+        cur.requisitionCost += reqCostDelta;
+        cur.practiceKitsCost += kitCostDelta;
+        cur.totalCost += reqCostDelta + kitCostDelta;
+        cur.docCount += docDelta;
+        breakdownMap.set(key, cur);
+      };
+
+      if (txExpense > 0) {
+        const seenRefs = new Set<string>();
+        course.stockTransactions.forEach((tx) => {
+          const linkedReq = tx.referenceNumber ? reqByRef.get(tx.referenceNumber) : undefined;
+          const sgId = tx.courseSubGroupId ?? linkedReq?.courseSubGroupId ?? null;
+          const sec = tx.sectionLabel ?? linkedReq?.sectionLabel ?? null;
+          const refKey = `${sgId || UNASSIGNED_SUBGROUP_KEY}::${sec || ''}::${tx.referenceNumber || tx.itemId}`;
+          const isNewDoc = !seenRefs.has(refKey);
+          if (isNewDoc) seenRefs.add(refKey);
+          addToBreakdown(sgId, sec, Math.abs(tx.totalCost), 0, isNewDoc ? 1 : 0);
+        });
+      } else if (course.requisitionRequests.length > 0) {
+        course.requisitionRequests.forEach((req) => {
+          let rCost = 0;
+          req.items.forEach((reqItem) => {
+            rCost +=
+              Number(reqItem.totalCost) ||
+              (reqItem.quantityDispensed || reqItem.quantityRequested) * (reqItem.unitCost || 0);
+          });
+          addToBreakdown(req.courseSubGroupId, req.sectionLabel, rCost, 0, 1);
+        });
+      }
+
+      course.practiceBookings.forEach((b) => {
+        const kCost = b.practiceKitId && kitCostMap.has(b.practiceKitId) ? kitCostMap.get(b.practiceKitId)! : 0;
+        addToBreakdown(b.courseSubGroupId, b.sectionLabel, 0, kCost, 1);
+      });
+
+      const subGroupBreakdown = Array.from(breakdownMap.values())
+        .map((row) => ({
+          ...row,
+          requisitionCost: Math.round(row.requisitionCost * 100) / 100,
+          practiceKitsCost: Math.round(row.practiceKitsCost * 100) / 100,
+          totalCost: Math.round(row.totalCost * 100) / 100,
+          percentOfSpent:
+            totalCost > 0 ? Math.round((row.totalCost / totalCost) * 1000) / 10 : 0,
+        }))
+        .sort((a, b) => {
+          if (!a.subGroupId && b.subGroupId) return 1;
+          if (a.subGroupId && !b.subGroupId) return -1;
+          return b.totalCost - a.totalCost || b.docCount - a.docCount;
+        });
+
       return {
         id: course.id,
         code: course.code,
@@ -297,6 +395,9 @@ export async function GET(req: Request) {
         studentTrainedCount: uniqueStudentIds.size,
         costPerStudent,
         budgetUtilization,
+        sections: course.sections || [],
+        subGroupsCount: course.subGroups.filter((sg) => sg.isActive !== false).length,
+        subGroupBreakdown,
       };
     });
 

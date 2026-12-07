@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { getDocumentProvenanceMeta } from '@/lib/platform-integrity';
 import {
   BarChart3,
   Boxes,
@@ -29,10 +30,13 @@ import * as XLSX from 'xlsx';
 import { TableLoadingRow } from '@/components/common/LoadingSpinner';
 import { ORG_CONFIG } from '@/lib/constants/organization';
 import { formatTermName } from '@/lib/academicTerm';
+import CourseBreakdownModal from '@/components/courses/CourseBreakdownModal';
 
 export default function ReportsPage() {
   const { currentUser, isOfficer, isApprover, isAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState<'CONSUMABLES' | 'EQUIPMENT' | 'COST_ANALYTICS'>('CONSUMABLES');
+  const [costReportMode, setCostReportMode] = useState<'SUMMARY' | 'DETAILED'>('SUMMARY');
+  const [drillCourseId, setDrillCourseId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState<any | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -496,6 +500,8 @@ export default function ReportsPage() {
     }
     const ws = buildGovernmentConsumablesWorksheet();
     const wb = XLSX.utils.book_new();
+    const meta = getDocumentProvenanceMeta('Consumables Ledger Report');
+    wb.Props = { Author: meta.author, Company: meta.company, Subject: meta.subject, Comments: meta.description };
     XLSX.utils.book_append_sheet(wb, ws, 'บัญชีคุมวัสดุสิ้นเปลือง');
     const dateStr = new Date().toISOString().split('T')[0];
     XLSX.writeFile(wb, `แบบฟอร์มบัญชีคุมวัสดุสิ้นเปลือง_${dateStr}.xlsx`);
@@ -509,6 +515,8 @@ export default function ReportsPage() {
     }
     const ws = buildGovernmentEquipmentWorksheet();
     const wb = XLSX.utils.book_new();
+    const meta = getDocumentProvenanceMeta('Equipment Registry Report');
+    wb.Props = { Author: meta.author, Company: meta.company, Subject: meta.subject, Comments: meta.description };
     XLSX.utils.book_append_sheet(wb, ws, 'ทะเบียนครุภัณฑ์');
     const dateStr = new Date().toISOString().split('T')[0];
     XLSX.writeFile(wb, `แบบฟอร์มทะเบียนครุภัณฑ์_${dateStr}.xlsx`);
@@ -517,6 +525,8 @@ export default function ReportsPage() {
   // Export Combined Government Report (2 Sheets)
   const handleExportCombinedGovernmentReport = () => {
     const wb = XLSX.utils.book_new();
+    const meta = getDocumentProvenanceMeta('Combined Inventory Report');
+    wb.Props = { Author: meta.author, Company: meta.company, Subject: meta.subject, Comments: meta.description };
     const wsEq = buildGovernmentEquipmentWorksheet();
     const wsCon = buildGovernmentConsumablesWorksheet();
     XLSX.utils.book_append_sheet(wb, wsEq, 'ทะเบียนครุภัณฑ์');
@@ -525,9 +535,10 @@ export default function ReportsPage() {
     XLSX.writeFile(wb, `รายงานทะเบียนพัสดุและครุภัณฑ์รวม_${dateStr}.xlsx`);
   };
 
-  // Export Cost Analytics to Excel
-  const handleExportCostAnalytics = () => {
+  // Export Cost Analytics to Excel (supports Summary vs Detailed Sub-Group/Sec breakdown)
+  const handleExportCostAnalytics = (exportMode?: 'SUMMARY' | 'DETAILED') => {
     if (!reportData?.costAnalytics?.courses) return;
+    const mode = exportMode || costReportMode;
 
     const courseRows = reportData.costAnalytics.courses.map((c: any) => ({
       'รหัสวิชา': c.code,
@@ -554,8 +565,46 @@ export default function ReportsPage() {
     }));
 
     const wb = XLSX.utils.book_new();
+    const meta = getDocumentProvenanceMeta('Cost Analytics Report');
+    wb.Props = { Author: meta.author, Company: meta.company, Subject: meta.subject, Comments: meta.description };
     const wsCourses = XLSX.utils.json_to_sheet(courseRows);
     XLSX.utils.book_append_sheet(wb, wsCourses, 'ต้นทุนรายวิชา');
+
+    if (mode === 'DETAILED') {
+      const subGroupRows: any[] = [];
+      for (const c of reportData.costAnalytics.courses) {
+        const list = c.subGroupBreakdown || [];
+        if (list.length === 0) {
+          subGroupRows.push({
+            'รหัสวิชา': c.code,
+            'ชื่อรายวิชา': c.name,
+            'หัวข้อแล็บ / กลุ่มย่อย': 'ส่วนกลางรายวิชา (ไม่ระบุกลุ่มย่อย)',
+            'หมู่เรียน (Sec)': 'ไม่ระบุ Sec',
+            'จำนวนเอกสาร/รอบ': c.totalBookings || 0,
+            'ต้นทุนเบิกวัสดุ (บาท)': c.requisitionCost || 0,
+            'ต้นทุนชุดฝึก (บาท)': c.practiceKitsCost || 0,
+            'ต้นทุนรวม (บาท)': c.totalCost || 0,
+            'สัดส่วนในรายวิชา (%)': 100,
+          });
+        } else {
+          for (const sg of list) {
+            subGroupRows.push({
+              'รหัสวิชา': c.code,
+              'ชื่อรายวิชา': c.name,
+              'หัวข้อแล็บ / กลุ่มย่อย': sg.subGroupName,
+              'หมู่เรียน (Sec)': sg.sectionLabel,
+              'จำนวนเอกสาร/รอบ': sg.docCount || 0,
+              'ต้นทุนเบิกวัสดุ (บาท)': sg.requisitionCost || 0,
+              'ต้นทุนชุดฝึก (บาท)': sg.practiceKitsCost || 0,
+              'ต้นทุนรวม (บาท)': sg.totalCost || 0,
+              'สัดส่วนในรายวิชา (%)': sg.percentOfSpent || 0,
+            });
+          }
+        }
+      }
+      const wsSubGroups = XLSX.utils.json_to_sheet(subGroupRows);
+      XLSX.utils.book_append_sheet(wb, wsSubGroups, 'เจาะลึกกลุ่มย่อย_Sec');
+    }
 
     if (kitRows.length > 0) {
       const wsKits = XLSX.utils.json_to_sheet(kitRows);
@@ -563,7 +612,11 @@ export default function ReportsPage() {
     }
 
     const dateStr = new Date().toISOString().split('T')[0];
-    XLSX.writeFile(wb, 'รายงานวิเคราะห์ต้นทุนการศึกษา_' + dateStr + '.xlsx');
+    const filePrefix =
+      mode === 'DETAILED'
+        ? 'รายงานวิเคราะห์ต้นทุน_เจาะลึกกลุ่มย่อย_'
+        : 'รายงานวิเคราะห์ต้นทุนการศึกษา_';
+    XLSX.writeFile(wb, filePrefix + dateStr + '.xlsx');
   };
 
   const handlePrint = () => {
@@ -651,7 +704,7 @@ export default function ReportsPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={handleExportCostAnalytics}
+                  onClick={() => handleExportCostAnalytics()}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-bold shadow-md shadow-indigo-700/20 transition cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
@@ -1289,16 +1342,57 @@ export default function ReportsPage() {
                   <span>การคำนวณต้นทุนต่อหัวนิสิตจำแนกตามรายวิชา (Cost per Student by Course)</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  วิเคราะห์ต้นทุนการเบิกจ่ายจริงเฉลี่ยต่อนิสิต และสัดส่วนการใช้งบประมาณรายวิชา (เชื่อมโยงข้อมูลจริงกับหน้ารายวิชา)
+                  วิเคราะห์ต้นทุนการเบิกจ่ายจริงเฉลี่ยต่อนิสิต และสัดส่วนการใช้งบประมาณรายวิชา (สลับดูภาพรวมรายวิชาเดิม หรือเจาะลึกแยกกลุ่มย่อย/Sec ได้)
                 </p>
               </div>
-              <a
-                href="/courses"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 text-xs font-bold border border-teal-200 dark:border-teal-800 transition shadow-xs w-fit cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>ไปที่หน้ารายวิชา &amp; จัดการเบิกจ่าย</span>
-              </a>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Report Depth Mode Switcher */}
+                <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setCostReportMode('SUMMARY')}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      costReportMode === 'SUMMARY'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    ภาพรวมรายวิชา (เดิม)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCostReportMode('DETAILED')}
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      costReportMode === 'DETAILED'
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" />
+                    <span>เจาะลึกกลุ่มย่อย &amp; Sec</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleExportCostAnalytics(costReportMode)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  <span>
+                    {costReportMode === 'DETAILED'
+                      ? 'Export Excel (เจาะลึกกลุ่มย่อย)'
+                      : 'Export Excel (ภาพรวมรายวิชา)'}
+                  </span>
+                </button>
+
+                <a
+                  href="/courses"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 text-xs font-bold border border-teal-200 dark:border-teal-800 transition shadow-xs w-fit cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>ไปที่หน้ารายวิชา</span>
+                </a>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -1324,58 +1418,119 @@ export default function ReportsPage() {
                     </tr>
                   ) : (
                     reportData.costAnalytics.courses.map((c: any) => (
-                      <tr key={c.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
-                        <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-teal-400">{c.code}</td>
-                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100">{c.name}</td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{c.instructorName || '-'}</td>
-                        <td className="py-3 px-4 text-center">
-                          <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold border border-blue-200 dark:border-blue-800">
-                            {c.studentCount} คน
-                          </span>
-                          {c.studentTrainedCount > 0 && (
-                            <span className="block text-[10px] text-slate-400 mt-0.5">ฝึกแล้ว {c.studentTrainedCount} คน</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{c.totalBookings} รอบ</td>
-                        <td className="py-3 px-4 text-right text-slate-600 dark:text-slate-400">
-                          {c.allocatedBudget > 0 ? `฿${c.allocatedBudget.toLocaleString()} บาท` : '-'}
-                        </td>
-                        <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100">
-                          ฿{c.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท
-                        </td>
-                        <td className="py-3 px-4 text-right font-black text-indigo-700 dark:text-indigo-400 text-sm">
-                          ฿{c.costPerStudent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <div className="flex items-center gap-2 justify-center">
-                            <div className="w-16 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
-                              <div
-                                className={`h-2 rounded-full ${
-                                  c.budgetUtilization > 100
-                                    ? 'bg-rose-500'
-                                    : c.budgetUtilization > 80
-                                    ? 'bg-amber-500'
-                                    : 'bg-emerald-500'
-                                }`}
-                                style={{ width: `${Math.min(100, c.budgetUtilization)}%` }}
-                              ></div>
-                            </div>
-                            <span className="text-[10px] font-bold text-slate-500">
-                              {c.budgetUtilization.toFixed(0)}%
+                      <React.Fragment key={c.id}>
+                        <tr className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+                          <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-teal-400">{c.code}</td>
+                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-100">
+                            <div>{c.name}</div>
+                            {(c.subGroupsCount > 0 || (c.sections || []).length > 0) && (
+                              <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                                {c.subGroupsCount || 0} หัวข้อแล็บ/กลุ่มย่อย
+                                {(c.sections || []).length > 0 ? ` • ${c.sections.length} Sec` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{c.instructorName || '-'}</td>
+                          <td className="py-3 px-4 text-center">
+                            <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold border border-blue-200 dark:border-blue-800">
+                              {c.studentCount} คน
                             </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <a
-                            href={`/courses?courseId=${c.id}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 text-[11px] font-bold transition border border-teal-200 dark:border-teal-800"
-                            title="ดูแจกแจงวัสดุที่ใช้จริงในรายวิชานี้"
-                          >
-                            <span>แจกแจงวัสดุ</span>
-                            <ChevronRight className="w-3 h-3" />
-                          </a>
-                        </td>
-                      </tr>
+                            {c.studentTrainedCount > 0 && (
+                              <span className="block text-[10px] text-slate-400 mt-0.5">ฝึกแล้ว {c.studentTrainedCount} คน</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center text-slate-600 dark:text-slate-400">{c.totalBookings} รอบ</td>
+                          <td className="py-3 px-4 text-right text-slate-600 dark:text-slate-400">
+                            {c.allocatedBudget > 0 ? `฿${c.allocatedBudget.toLocaleString()} บาท` : '-'}
+                          </td>
+                          <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100">
+                            ฿{c.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท
+                          </td>
+                          <td className="py-3 px-4 text-right font-black text-indigo-700 dark:text-indigo-400 text-sm">
+                            ฿{c.costPerStudent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center gap-2 justify-center">
+                              <div className="w-16 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
+                                <div
+                                  className={`h-2 rounded-full ${
+                                    c.budgetUtilization > 100
+                                      ? 'bg-rose-500'
+                                      : c.budgetUtilization > 80
+                                      ? 'bg-amber-500'
+                                      : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${Math.min(100, c.budgetUtilization)}%` }}
+                                ></div>
+                              </div>
+                              <span className="text-[10px] font-bold text-slate-500">
+                                {c.budgetUtilization.toFixed(0)}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => setDrillCourseId(c.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition border border-indigo-200 dark:border-indigo-800 cursor-pointer"
+                                title="เจาะลึกต้นทุนแยกกลุ่มย่อย & Sec"
+                              >
+                                <Layers className="w-3 h-3" />
+                                <span>เจาะลึก</span>
+                              </button>
+                              <a
+                                href={`/courses?courseId=${c.id}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 text-[11px] font-bold transition border border-teal-200 dark:border-teal-800"
+                                title="ดูแจกแจงวัสดุที่ใช้จริงในรายวิชานี้"
+                              >
+                                <span>หน้ารายวิชา</span>
+                                <ChevronRight className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                        {costReportMode === 'DETAILED' && (c.subGroupBreakdown || []).length > 0 && (
+                          (c.subGroupBreakdown || []).map((sg: any, sgIdx: number) => (
+                            <tr
+                              key={`${c.id}-sg-${sgIdx}`}
+                              className="bg-indigo-50/35 dark:bg-indigo-950/20 text-[11px]"
+                            >
+                              <td className="py-2 px-4 text-right text-slate-400 font-mono">↳</td>
+                              <td colSpan={3} className="py-2 px-4">
+                                <span className="font-bold text-slate-700 dark:text-slate-200">
+                                  {sg.subGroupName}
+                                </span>
+                                {sg.sectionLabel && sg.sectionLabel !== 'ไม่ระบุ Sec' && (
+                                  <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
+                                    {sg.sectionLabel}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-4 text-center text-slate-500">
+                                {sg.docCount} รายการ
+                              </td>
+                              <td className="py-2 px-4 text-right text-slate-400">-</td>
+                              <td className="py-2 px-4 text-right font-bold text-teal-700 dark:text-teal-400">
+                                ฿{(sg.totalCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท
+                              </td>
+                              <td className="py-2 px-4 text-right text-slate-400">-</td>
+                              <td className="py-2 px-4 text-center font-bold text-indigo-600 dark:text-indigo-400">
+                                {sg.percentOfSpent}% ของวิชา
+                              </td>
+                              <td className="py-2 px-4 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setDrillCourseId(c.id)}
+                                  className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                >
+                                  ดูวัสดุในกลุ่ม
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </React.Fragment>
                     ))
                   )}
                 </tbody>
@@ -1454,6 +1609,13 @@ export default function ReportsPage() {
         </div>
       )}
 
+      {/* Course Sub-Group / Lab Topic & Section Drill-Down Modal */}
+      <CourseBreakdownModal
+        isOpen={Boolean(drillCourseId)}
+        courseId={drillCourseId}
+        onClose={() => setDrillCourseId(null)}
+        onUpdated={() => fetchReports(true)}
+      />
     </div>
   );
 }

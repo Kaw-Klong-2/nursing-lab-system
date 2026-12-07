@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import CourseSubGroupSelector from '@/components/courses/CourseSubGroupSelector';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import {
   Store,
@@ -73,6 +74,8 @@ export default function PosPage() {
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [courses, setCourses] = useState<any[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  const [selectedSubGroupId, setSelectedSubGroupId] = useState<string>('');
+  const [selectedSectionLabel, setSelectedSectionLabel] = useState<string>('');
   const [purpose, setPurpose] = useState<string>('ฝึกหัตถการในรายวิชา');
 
   // Scanner State
@@ -487,6 +490,8 @@ export default function PosPage() {
       const payload = {
         userId: selectedUser.id,
         courseId: selectedCourseId || null,
+        courseSubGroupId: selectedSubGroupId || null,
+        sectionLabel: selectedSectionLabel || null,
         purpose: purpose || 'เบิกจ่ายด่วน ณ จุดบริการ (Lab Store POS)',
         operatorId: currentUser?.id,
         cart: cart.map((c) => ({
@@ -764,7 +769,11 @@ export default function PosPage() {
                 </label>
                 <select
                   value={selectedCourseId}
-                  onChange={(e) => setSelectedCourseId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedCourseId(e.target.value);
+                    setSelectedSubGroupId('');
+                    setSelectedSectionLabel('');
+                  }}
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-teal-500"
                 >
                   <option value="">-- ไม่ระบุวิชา (ซ้อมทักษะอิสระ / งานทั่วไป) --</option>
@@ -775,6 +784,15 @@ export default function PosPage() {
                   ))}
                 </select>
               </div>
+
+              <CourseSubGroupSelector
+                course={courses.find((c) => c.id === selectedCourseId) || null}
+                courseSubGroupId={selectedSubGroupId}
+                sectionLabel={selectedSectionLabel}
+                onSubGroupChange={(sgId) => setSelectedSubGroupId(sgId)}
+                onSectionChange={setSelectedSectionLabel}
+                compact
+              />
 
               <div className="space-y-1">
                 <label className="block text-[11px] text-slate-500 font-medium">

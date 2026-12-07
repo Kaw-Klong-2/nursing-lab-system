@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import StudentCourseNotice from '@/components/courses/StudentCourseNotice';
+import CourseSubGroupSelector from '@/components/courses/CourseSubGroupSelector';
 import {
   X,
   Package,
@@ -44,6 +45,8 @@ export default function UnifiedRequestModal({ isOpen, onClose, onSuccess }: Unif
 
   // Form State
   const [courseId, setCourseId] = useState('');
+  const [courseSubGroupId, setCourseSubGroupId] = useState('');
+  const [sectionLabel, setSectionLabel] = useState('');
   const [advisorName, setAdvisorName] = useState('');
   const [isEditingAdvisor, setIsEditingAdvisor] = useState(false);
   const [purpose, setPurpose] = useState('');
@@ -67,6 +70,8 @@ export default function UnifiedRequestModal({ isOpen, onClose, onSuccess }: Unif
 
   const resetForm = () => {
     setCourseId('');
+    setCourseSubGroupId('');
+    setSectionLabel('');
     setAdvisorName('');
     setIsEditingAdvisor(false);
     setPurpose('');
@@ -241,6 +246,8 @@ export default function UnifiedRequestModal({ isOpen, onClose, onSuccess }: Unif
         body: JSON.stringify({
           userId: currentUser?.id,
           courseId: courseId || null,
+          courseSubGroupId: courseSubGroupId || null,
+          sectionLabel: sectionLabel || null,
           advisorName: advisorName ? formatTeacherName(advisorName) : null,
           purpose,
           borrowDate,
@@ -385,6 +392,8 @@ export default function UnifiedRequestModal({ isOpen, onClose, onSuccess }: Unif
                     onChange={(e) => {
                       const cId = e.target.value;
                       setCourseId(cId);
+                      setCourseSubGroupId('');
+                      setSectionLabel('');
                       const selectedCourse = courses.find((c) => c.id === cId);
                       if (selectedCourse?.instructorName) {
                         setAdvisorName(formatTeacherName(selectedCourse.instructorName));
@@ -485,6 +494,20 @@ export default function UnifiedRequestModal({ isOpen, onClose, onSuccess }: Unif
                   )}
                 </div>
               </div>
+
+              <CourseSubGroupSelector
+                course={courses.find((c) => c.id === courseId) || null}
+                courseSubGroupId={courseSubGroupId}
+                sectionLabel={sectionLabel}
+                onSubGroupChange={(sgId, matched) => {
+                  setCourseSubGroupId(sgId);
+                  if (matched?.instructorName) {
+                    setAdvisorName(formatTeacherName(matched.instructorName));
+                  }
+                }}
+                onSectionChange={setSectionLabel}
+                compact
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

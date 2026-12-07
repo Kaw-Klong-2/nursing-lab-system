@@ -31,6 +31,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import CourseBudgetDonut from '@/components/dashboard/CourseBudgetDonut';
 import DashboardCharts from '@/components/dashboard/DashboardCharts';
 import MasterRoomCalendar from '@/components/calendar/MasterRoomCalendar';
+import CourseBreakdownModal from '@/components/courses/CourseBreakdownModal';
 import { formatUserName, formatTeacherName } from '@/lib/user-utils';
 import { getSubAppsForUser } from '@/lib/sub-apps';
 
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'CALENDAR' | 'ANALYTICS'>('CALENDAR');
   const [currentTerm, setCurrentTerm] = useState<any>(null);
+  const [drillCourseId, setDrillCourseId] = useState<string | null>(null);
 
   useEffect(() => {
     if (currentUser?.role === 'USER') {
@@ -454,6 +456,7 @@ export default function DashboardPage() {
       <DashboardCharts
         courseCosts={data?.courseCosts}
         periodInfo={data?.periodInfo}
+        onSelectCourse={(cid) => setDrillCourseId(cid)}
         onCourseCostsChange={(newCourses, meta) =>
           setData((prev: any) =>
             prev
@@ -519,7 +522,9 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={course.id}
-                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-teal-200 dark:hover:border-teal-800/80 hover:bg-teal-50/30 dark:hover:bg-slate-800 transition group"
+                      onClick={() => setDrillCourseId(course.id)}
+                      title="คลิกเพื่อเจาะลึกต้นทุนแยกกลุ่มย่อย & Sec"
+                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 hover:bg-teal-50/30 dark:hover:bg-slate-800 transition group cursor-pointer"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         {/* Left: Course details */}
@@ -747,6 +752,14 @@ export default function DashboardPage() {
     </div>
     )
   )}
+
+  {/* Course Sub-Group / Lab Topic & Section Drill-Down Modal */}
+  <CourseBreakdownModal
+    isOpen={Boolean(drillCourseId)}
+    courseId={drillCourseId}
+    onClose={() => setDrillCourseId(null)}
+    onUpdated={fetchDashboard}
+  />
 </div>
 );
 }

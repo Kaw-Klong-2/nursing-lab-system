@@ -38,6 +38,7 @@ import RequisitionSlipModal from '@/components/slips/RequisitionSlipModal';
 import ConsumableReturnModal from '@/components/requisitions/ConsumableReturnModal';
 import UnifiedRequestModal from '@/components/requests/UnifiedRequestModal';
 import EditRequestModal from '@/components/requests/EditRequestModal';
+import CourseSubGroupSelector from '@/components/courses/CourseSubGroupSelector';
 import { formatUserName, formatTeacherName, formatApproverDisplay, formatAcknowledgeDisplay } from '@/lib/user-utils';
 import { formatLocationDisplay } from '@/lib/location-utils';
 import { formatTermName, getAcademicTermByDate, AcademicTermInfo } from '@/lib/academicTerm';
@@ -65,6 +66,8 @@ export default function RequisitionsPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [newReq, setNewReq] = useState<{
     courseId: string;
+    courseSubGroupId: string;
+    sectionLabel: string;
     advisorName: string;
     purpose: string;
     dateNeeded: string;
@@ -78,6 +81,8 @@ export default function RequisitionsPage() {
     }[];
   }>({
     courseId: '',
+    courseSubGroupId: '',
+    sectionLabel: '',
     advisorName: '',
     purpose: '',
     dateNeeded: '',
@@ -88,6 +93,8 @@ export default function RequisitionsPage() {
   const resetNewReqForm = () => {
     setNewReq({
       courseId: '',
+      courseSubGroupId: '',
+      sectionLabel: '',
       advisorName: '',
       purpose: '',
       dateNeeded: '',
@@ -281,6 +288,8 @@ export default function RequisitionsPage() {
         body: JSON.stringify({
           userId: currentUser?.id,
           courseId: newReq.courseId,
+          courseSubGroupId: newReq.courseSubGroupId || null,
+          sectionLabel: newReq.sectionLabel || null,
           advisorName: formatTeacherName(newReq.advisorName || courses.find((c) => c.id === newReq.courseId)?.instructorName) || null,
           purpose: newReq.purpose,
           dateNeeded: newReq.dateNeeded,
@@ -1042,6 +1051,8 @@ export default function RequisitionsPage() {
                       setNewReq({
                         ...newReq,
                         courseId: cid,
+                        courseSubGroupId: '',
+                        sectionLabel: '',
                         advisorName: cMatch ? formatTeacherName(cMatch.instructorName) : (newReq.advisorName ? formatTeacherName(newReq.advisorName) : ''),
                       });
                     }}
@@ -1071,6 +1082,23 @@ export default function RequisitionsPage() {
                   <span className="text-[10px] text-slate-400 dark:text-slate-500">ระบุวันและเวลาที่จะมารับวัสดุที่ห้องแล็บ</span>
                 </div>
               </div>
+
+              <CourseSubGroupSelector
+                course={courses.find((c) => c.id === newReq.courseId) || null}
+                courseSubGroupId={newReq.courseSubGroupId}
+                sectionLabel={newReq.sectionLabel}
+                onSubGroupChange={(sgId, matched) => {
+                  setNewReq((prev) => ({
+                    ...prev,
+                    courseSubGroupId: sgId,
+                    advisorName: matched?.instructorName
+                      ? formatTeacherName(matched.instructorName)
+                      : prev.advisorName,
+                  }));
+                }}
+                onSectionChange={(sec) => setNewReq((prev) => ({ ...prev, sectionLabel: sec }))}
+                compact
+              />
 
               {newReq.courseId ? (
                 <div className="p-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs space-y-2">

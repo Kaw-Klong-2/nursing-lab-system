@@ -7,6 +7,7 @@ import { notifyRoles, notifyAdvisorByName, createNotification, findScopeApprover
 import { combineSlotDateAndBangkokTime, getBangkokEndOfDay } from '@/lib/date-time-utils';
 import { isViewerUser, VIEWER_FORBIDDEN_MESSAGE } from '@/lib/viewer-guard';
 import { validateStudentCourseEnrollment } from '@/lib/course-enrollment';
+import { resolveCourseSubGroupTag } from '@/lib/course-subgroup-utils';
 
 export async function GET(req: Request) {
   try {
@@ -69,6 +70,8 @@ export async function POST(req: Request) {
       objectives,
       advisorName,
       courseId,
+      courseSubGroupId,
+      sectionLabel,
       practiceKitId,
       additionalEquipment,
       companionUserIds = [],
@@ -253,8 +256,17 @@ export async function POST(req: Request) {
       ? `GRP-${todayStr}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
       : null;
 
-    // 6. Resolve advisorName: from course if provided, otherwise from user selection
+    const subGroupTag = await resolveCourseSubGroupTag(prisma, {
+      courseId,
+      courseSubGroupId,
+      sectionLabel,
+    });
+
+    // 6. Resolve advisorName: from subGroup, course if provided, otherwise from user selection
     let finalAdvisorName = advisorName ? formatTeacherName(advisorName) : null;
+    if (!finalAdvisorName && subGroupTag.subGroupInstructor) {
+      finalAdvisorName = formatTeacherName(subGroupTag.subGroupInstructor);
+    }
     if (courseId && !finalAdvisorName) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -295,6 +307,8 @@ export async function POST(req: Request) {
             objectives: objectives || null,
             advisorName: finalAdvisorName,
             courseId: courseId || null,
+            courseSubGroupId: subGroupTag.courseSubGroupId,
+            sectionLabel: subGroupTag.sectionLabel,
             practiceKitId: practiceKitId || null,
             additionalEquipment: additionalEquipment || null,
             status: 'PENDING',

@@ -32,6 +32,7 @@ import {
 import ExcelJS from 'exceljs';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import CourseEnrollmentModal from '@/components/courses/CourseEnrollmentModal';
+import CourseBreakdownModal from '@/components/courses/CourseBreakdownModal';
 import { formatUserName, formatTeacherName, getExporterSignatureInfo } from '@/lib/user-utils';
 import { formatTermName, toLegacySemesterCode } from '@/lib/academicTerm';
 import { escapeHtml } from '@/lib/html-escape';
@@ -64,6 +65,8 @@ export default function CoursesPage() {
     description: string;
     allocatedBudget: number;
     studentCount: number;
+    sectionsText: string;
+    subGroupsText: string;
     status: string;
   }>({
     code: '',
@@ -75,6 +78,8 @@ export default function CoursesPage() {
     description: '',
     allocatedBudget: 50000,
     studentCount: 0,
+    sectionsText: '',
+    subGroupsText: '',
     status: 'ACTIVE',
   });
   const [submitting, setSubmitting] = useState(false);
@@ -92,11 +97,14 @@ export default function CoursesPage() {
     description: string;
     allocatedBudget: number;
     studentCount: number;
+    sectionsText: string;
     status: string;
   } | null>(null);
   const [isEditCustomInstructor, setIsEditCustomInstructor] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [showEnrollmentModal, setShowEnrollmentModal] = useState(false);
+  const [showBreakdownModal, setShowBreakdownModal] = useState(false);
+  const [breakdownDefaultTab, setBreakdownDefaultTab] = useState<'subgroups' | 'items' | 'records' | 'manage'>('subgroups');
 
   const fetchCourses = async () => {
     try {
@@ -173,12 +181,24 @@ export default function CoursesPage() {
     }
     setSubmitting(true);
     try {
+      const sectionsArr = newCourse.sectionsText
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const subGroupsArr = newCourse.subGroupsText
+        .split(/\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((name) => ({ name, groupType: 'LAB_TOPIC' }));
+
       const res = await fetch('/api/courses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...newCourse,
           instructorName: formatTeacherName(newCourse.instructorName),
+          sections: sectionsArr,
+          subGroups: subGroupsArr,
         }),
       });
       if (res.ok) {
@@ -193,6 +213,8 @@ export default function CoursesPage() {
           description: '',
           allocatedBudget: 50000,
           studentCount: 0,
+          sectionsText: '',
+          subGroupsText: '',
           status: 'ACTIVE',
         });
         setIsCustomInstructor(false);
@@ -229,6 +251,7 @@ export default function CoursesPage() {
       description: course.description || '',
       allocatedBudget: course.allocatedBudget || 0,
       studentCount: course.studentCount || 0,
+      sectionsText: Array.isArray(course.sections) ? course.sections.join(', ') : '',
       status: course.status || 'ACTIVE',
     });
     setIsEditCustomInstructor(!inList);
@@ -244,6 +267,10 @@ export default function CoursesPage() {
     }
     setEditSubmitting(true);
     try {
+      const sectionsArr = editCourse.sectionsText
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
       const res = await fetch(`/api/courses/${editCourse.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -251,6 +278,7 @@ export default function CoursesPage() {
           ...editCourse,
           instructorName: formatTeacherName(editCourse.instructorName),
           studentCount: Number(editCourse.studentCount) >= 0 ? Math.round(Number(editCourse.studentCount)) : 0,
+          sections: sectionsArr,
         }),
       });
       const data = await res.json();
@@ -1112,6 +1140,25 @@ export default function CoursesPage() {
                     <div className="flex items-center gap-2 pt-2 flex-wrap">
                       <button
                         type="button"
+                        onClick={() => {
+                          setBreakdownDefaultTab('subgroups');
+                          setShowBreakdownModal(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                        title="เจาะลึกต้นทุนแยกตามหัวข้อแล็บ/กลุ่มย่อย และหมู่เรียน (Sec) พร้อมจัดกลุ่มย้อนหลัง"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>
+                          เจาะลึกกลุ่มย่อย & Sec
+                          {((selectedCourse.subGroups || []).filter((s: any) => s.isActive !== false).length > 0 ||
+                            (selectedCourse.sections || []).length > 0) && (
+                            <> ({(selectedCourse.subGroups || []).filter((s: any) => s.isActive !== false).length} กลุ่ม{(selectedCourse.sections || []).length > 0 ? ` • ${selectedCourse.sections.length} Sec` : ''})</>
+                          )}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setShowEnrollmentModal(true)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition cursor-pointer shadow-xs"
                         title={
@@ -1228,14 +1275,27 @@ export default function CoursesPage() {
 
               {/* Materials Usage Breakdown Table (THE CORE REQUIREMENT) */}
               <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Layers className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                     รายการวัสดุที่ใช้ไปและต้นทุน (Material Usage & Cost Details)
                   </h4>
-                  <span className="text-xs text-slate-400 dark:text-slate-500">
-                    เรียงตามมูลค่าที่ใช้มากที่สุด
-                  </span>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBreakdownDefaultTab('items');
+                        setShowBreakdownModal(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800 transition cursor-pointer"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>ดูแยกตามกลุ่มย่อย &amp; Sec →</span>
+                    </button>
+                    <span className="text-xs text-slate-400 dark:text-slate-500">
+                      เรียงตามมูลค่าที่ใช้มากที่สุด
+                    </span>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1541,6 +1601,37 @@ export default function CoursesPage() {
                 />
               </div>
 
+              <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-2.5">
+                <div className="text-xs font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>ตั้งค่าหัวข้อแล็บ / กลุ่มย่อย และหมู่เรียน (Sec) (ไม่บังคับ)</span>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    หมู่เรียน / Sec (คั่นด้วยจุลภาค เช่น Sec 1, Sec 2)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="เช่น Sec 1, Sec 2, กลุ่ม A"
+                    value={newCourse.sectionsText}
+                    onChange={(e) => setNewCourse({ ...newCourse, sectionsText: e.target.value })}
+                    className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    หัวข้อแล็บ / กลุ่มย่อย (ใส่บรรทัดละ 1 หัวข้อ)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder={'แล็บ 1: การฉีดยา\nแล็บ 2: การทำแผล\nแล็บ 3: การสวนปัสสาวะ'}
+                    value={newCourse.subGroupsText}
+                    onChange={(e) => setNewCourse({ ...newCourse, subGroupsText: e.target.value })}
+                    className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
@@ -1785,6 +1876,24 @@ export default function CoursesPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  หมู่เรียน / Sec (คั่นด้วยจุลภาค เช่น Sec 1, Sec 2)
+                </label>
+                <input
+                  type="text"
+                  placeholder="เช่น Sec 1, Sec 2, กลุ่ม A"
+                  value={editCourse.sectionsText}
+                  onChange={(e) =>
+                    setEditCourse({ ...editCourse, sectionsText: e.target.value })
+                  }
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-teal-500/20"
+                />
+                <p className="mt-1 text-[10px] text-slate-400">
+                  *หากต้องการเพิ่ม/แก้ไขรายชื่อหัวข้อแล็บหรือกลุ่มย่อย สามารถกดปุ่ม &quot;เจาะลึกกลุ่มย่อย &amp; Sec&quot; → แท็บ &quot;ตั้งค่ากลุ่มย่อย &amp; Sec&quot;
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   คำอธิบายหรือรายละเอียดเพิ่มเติม (ไม่บังคับ)
                 </label>
                 <textarea
@@ -1833,6 +1942,15 @@ export default function CoursesPage() {
         allCourses={courses}
         canManage={Boolean(isAdmin || isOfficer || isTeacher)}
         onClose={() => setShowEnrollmentModal(false)}
+        onUpdated={fetchCourses}
+      />
+
+      {/* Course Sub-Group / Lab Topic & Section Drill-Down Modal */}
+      <CourseBreakdownModal
+        isOpen={showBreakdownModal}
+        courseId={selectedCourse?.id || null}
+        defaultTab={breakdownDefaultTab}
+        onClose={() => setShowBreakdownModal(false)}
         onUpdated={fetchCourses}
       />
     </div>

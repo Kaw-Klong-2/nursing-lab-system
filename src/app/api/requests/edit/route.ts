@@ -7,6 +7,7 @@ import { parseBangkokDateTime } from '@/lib/date-time-utils';
 import { validateStudentCourseEnrollment } from '@/lib/course-enrollment';
 import { getSessionFromRequest } from '@/lib/session';
 import { generateUniqueRequestNumber } from '@/lib/dispense-helpers';
+import { resolveCourseSubGroupTag } from '@/lib/course-subgroup-utils';
 
 export async function PUT(req: Request) {
   try {
@@ -20,6 +21,8 @@ export async function PUT(req: Request) {
       purpose,
       useTarget = 'SIMULATION',
       courseId,
+      courseSubGroupId,
+      sectionLabel,
       advisorName,
       borrowDate,
       expectedReturnDate,
@@ -147,8 +150,26 @@ export async function PUT(req: Request) {
       return enrollmentCheck.errorResponse;
     }
 
-    // 4. Resolve advisor name
-    let finalAdvisorName = advisorName || primaryRecord.advisorName || null;
+    // 4. Resolve advisor name & courseSubGroup tag
+    const effectiveCourseId = courseId || null;
+    const isSameCourse = effectiveCourseId === (primaryRecord.courseId || null);
+    const subGroupTag = await resolveCourseSubGroupTag(prisma, {
+      courseId: effectiveCourseId,
+      courseSubGroupId:
+        courseSubGroupId !== undefined
+          ? courseSubGroupId
+          : isSameCourse
+            ? primaryRecord.courseSubGroupId
+            : null,
+      sectionLabel:
+        sectionLabel !== undefined
+          ? sectionLabel
+          : isSameCourse
+            ? primaryRecord.sectionLabel
+            : null,
+    });
+
+    let finalAdvisorName = advisorName || subGroupTag.subGroupInstructor || primaryRecord.advisorName || null;
     if (courseId) {
       const courseInfo = await prisma.course.findUnique({
         where: { id: courseId },
@@ -696,6 +717,8 @@ export async function PUT(req: Request) {
               where: { id: requisitionRecord.id },
               data: {
                 courseId: courseId || null,
+                courseSubGroupId: subGroupTag.courseSubGroupId,
+                sectionLabel: subGroupTag.sectionLabel,
                 advisorName: finalAdvisorName,
                 purpose: purpose || requisitionRecord.purpose,
                 useTarget,
@@ -709,11 +732,19 @@ export async function PUT(req: Request) {
               },
             });
 
-            // 5. If course changed, update StockTransaction courseId
-            if (courseId && courseId !== requisitionRecord.courseId) {
+            // 5. Sync StockTransaction courseId / subGroup / sectionLabel
+            if (
+              (courseId || null) !== (requisitionRecord.courseId || null) ||
+              subGroupTag.courseSubGroupId !== (requisitionRecord.courseSubGroupId || null) ||
+              subGroupTag.sectionLabel !== (requisitionRecord.sectionLabel || null)
+            ) {
               await tx.stockTransaction.updateMany({
                 where: { referenceNumber: requisitionRecord.requestNumber },
-                data: { courseId: courseId },
+                data: {
+                  courseId: courseId || null,
+                  courseSubGroupId: subGroupTag.courseSubGroupId,
+                  sectionLabel: subGroupTag.sectionLabel,
+                },
               });
             }
           } else {
@@ -734,6 +765,8 @@ export async function PUT(req: Request) {
               where: { id: requisitionRecord.id },
               data: {
                 courseId: courseId || null,
+                courseSubGroupId: subGroupTag.courseSubGroupId,
+                sectionLabel: subGroupTag.sectionLabel,
                 advisorName: finalAdvisorName,
                 purpose: purpose || requisitionRecord.purpose,
                 useTarget,
@@ -767,6 +800,8 @@ export async function PUT(req: Request) {
               requestNumber: newReqNumber,
               userId: borrowRecord.userId,
               courseId: courseId || null,
+              courseSubGroupId: subGroupTag.courseSubGroupId,
+              sectionLabel: subGroupTag.sectionLabel,
               advisorName: finalAdvisorName,
               purpose: purpose || borrowRecord.purpose,
               useTarget,
@@ -866,6 +901,8 @@ export async function PUT(req: Request) {
               where: { id: borrowRecord.id },
               data: {
                 courseId: courseId || null,
+                courseSubGroupId: subGroupTag.courseSubGroupId,
+                sectionLabel: subGroupTag.sectionLabel,
                 advisorName: finalAdvisorName,
                 purpose: purpose || borrowRecord.purpose,
                 useTarget,
@@ -899,6 +936,8 @@ export async function PUT(req: Request) {
               where: { id: borrowRecord.id },
               data: {
                 courseId: courseId || null,
+                courseSubGroupId: subGroupTag.courseSubGroupId,
+                sectionLabel: subGroupTag.sectionLabel,
                 advisorName: finalAdvisorName,
                 purpose: purpose || borrowRecord.purpose,
                 useTarget,
@@ -934,6 +973,8 @@ export async function PUT(req: Request) {
               requestNumber: newBrwNumber,
               userId: requisitionRecord.userId,
               courseId: courseId || null,
+              courseSubGroupId: subGroupTag.courseSubGroupId,
+              sectionLabel: subGroupTag.sectionLabel,
               advisorName: finalAdvisorName,
               purpose: purpose || requisitionRecord.purpose,
               useTarget,

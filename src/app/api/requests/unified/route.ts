@@ -7,6 +7,7 @@ import { stripAllPrefixes, formatUserName, formatRequesterWithRole } from '@/lib
 import { parseBangkokDateTime } from '@/lib/date-time-utils';
 import { isViewerUser, VIEWER_FORBIDDEN_MESSAGE } from '@/lib/viewer-guard';
 import { validateStudentCourseEnrollment } from '@/lib/course-enrollment';
+import { resolveCourseSubGroupTag } from '@/lib/course-subgroup-utils';
 
 export async function POST(req: Request) {
   try {
@@ -14,6 +15,8 @@ export async function POST(req: Request) {
     const {
       userId,
       courseId,
+      courseSubGroupId,
+      sectionLabel,
       advisorName,
       purpose,
       useTarget = 'SIMULATION',
@@ -52,8 +55,14 @@ export async function POST(req: Request) {
       );
     }
 
-    // Determine advisor name from course or manual input
-    let finalAdvisorName = advisorName || null;
+    const subGroupTag = await resolveCourseSubGroupTag(prisma, {
+      courseId,
+      courseSubGroupId,
+      sectionLabel,
+    });
+
+    // Determine advisor name from subGroup, course or manual input
+    let finalAdvisorName = advisorName || subGroupTag.subGroupInstructor || null;
     let courseInfo: any = null;
     if (courseId) {
       courseInfo = await prisma.course.findUnique({
@@ -320,6 +329,8 @@ export async function POST(req: Request) {
               requestNumber: reqNumber,
               userId,
               courseId: courseId || null,
+              courseSubGroupId: subGroupTag.courseSubGroupId,
+              sectionLabel: subGroupTag.sectionLabel,
               advisorName: finalAdvisorName,
               purpose,
               useTarget,
@@ -345,6 +356,8 @@ export async function POST(req: Request) {
               requestNumber: brwNumber,
               userId,
               courseId: courseId || null,
+              courseSubGroupId: subGroupTag.courseSubGroupId,
+              sectionLabel: subGroupTag.sectionLabel,
               advisorName: finalAdvisorName,
               purpose,
               useTarget,

@@ -4,6 +4,7 @@ import { getCached, setCached, invalidateCache } from '@/lib/cache';
 import { formatTeacherName } from '@/lib/user-utils';
 import { getSessionFromRequest } from '@/lib/session';
 import { isStudentUser } from '@/lib/course-enrollment';
+import { normalizeCourseSections } from '@/lib/course-subgroup-utils';
 
 export async function GET(req: Request) {
   try {
@@ -65,7 +66,20 @@ export async function GET(req: Request) {
           instructorName: true,
           allocatedBudget: true,
           studentCount: true,
+          sections: true,
           status: true,
+          subGroups: {
+            where: { isActive: true },
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              groupType: true,
+              instructorName: true,
+              sortOrder: true,
+            },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          },
           _count: {
             select: { enrollments: true },
           },
@@ -84,12 +98,16 @@ export async function GET(req: Request) {
     const courses = await prisma.course.findMany({
       where: whereCondition,
       include: {
+        subGroups: {
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        },
         _count: {
           select: { enrollments: true },
         },
         requisitionRequests: {
           include: {
             user: { select: { id: true, name: true, prefix: true } },
+            courseSubGroup: { select: { id: true, name: true, groupType: true } },
             items: {
               include: { item: { select: { id: true, code: true, name: true, unit: true, usageUnit: true, conversionRatio: true } } },
             },
@@ -103,6 +121,8 @@ export async function GET(req: Request) {
             quantity: true,
             totalCost: true,
             note: true,
+            courseSubGroupId: true,
+            sectionLabel: true,
             item: { select: { code: true, name: true, unit: true, usageUnit: true, conversionRatio: true } },
           },
         },
@@ -216,6 +236,8 @@ export async function GET(req: Request) {
             ? Math.round((course.allocatedBudget / course.studentCount) * 100) / 100
             : 0,
         status: course.status || 'ACTIVE',
+        sections: course.sections || [],
+        subGroups: course.subGroups || [],
         totalExpense,
         remainingBudget,
         percentUsed:
@@ -238,6 +260,27 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    const cleanedSections = normalizeCourseSections(body.sections);
+    const rawSubGroups = Array.isArray(body.subGroups) ? body.subGroups : [];
+    const seenNames = new Set<string>();
+    const validSubGroups = rawSubGroups
+      .map((sg: any, idx: number) => ({
+        name: String(sg?.name || '').trim(),
+        code: sg?.code ? String(sg.code).trim() : null,
+        groupType: ['LAB_TOPIC', 'SECTION', 'CUSTOM'].includes(sg?.groupType)
+          ? sg.groupType
+          : 'LAB_TOPIC',
+        instructorName: sg?.instructorName ? formatTeacherName(String(sg.instructorName).trim()) : null,
+        description: sg?.description ? String(sg.description).trim() : null,
+        sortOrder: idx,
+        isActive: sg?.isActive !== false,
+      }))
+      .filter((sg: any) => {
+        if (!sg.name || seenNames.has(sg.name)) return false;
+        seenNames.add(sg.name);
+        return true;
+      });
+
     const course = await prisma.course.create({
       data: {
         code: body.code,
@@ -252,7 +295,20 @@ export async function POST(req: Request) {
         description: body.description,
         allocatedBudget: Number(body.allocatedBudget) || 0,
         studentCount: Number(body.studentCount) >= 0 ? Math.round(Number(body.studentCount)) : 0,
+        sections: cleanedSections,
         status: body.status || 'ACTIVE',
+        ...(validSubGroups.length > 0
+          ? {
+              subGroups: {
+                create: validSubGroups,
+              },
+            }
+          : {}),
+      },
+      include: {
+        subGroups: {
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        },
       },
     });
 

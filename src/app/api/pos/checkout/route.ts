@@ -3,11 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { invalidateCache } from '@/lib/cache';
 import { logActivity } from '@/lib/activity-log';
 import { getBangkokParts, BANGKOK_TZ_OFFSET_MS } from '@/lib/date-time-utils';
+import { resolveCourseSubGroupTag } from '@/lib/course-subgroup-utils';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { userId, courseId, purpose, cart, operatorId } = body;
+    const { userId, courseId, courseSubGroupId, sectionLabel, purpose, cart, operatorId } = body;
 
     if (!userId) {
       return NextResponse.json({ error: 'กรุณาระบุผู้ทำรายการเบิก' }, { status: 400 });
@@ -30,6 +31,11 @@ export async function POST(req: Request) {
     const course = courseId
       ? await prisma.course.findUnique({ where: { id: courseId }, select: { id: true, code: true, name: true } })
       : null;
+    const subGroupTag = await resolveCourseSubGroupTag(prisma, {
+      courseId,
+      courseSubGroupId,
+      sectionLabel,
+    });
 
     const timestamp = Date.now();
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -55,6 +61,8 @@ export async function POST(req: Request) {
             requestNumber: reqNumber,
             userId: user.id,
             courseId: courseId || null,
+            courseSubGroupId: subGroupTag.courseSubGroupId,
+            sectionLabel: subGroupTag.sectionLabel,
             purpose: purpose || 'เบิกจ่ายด่วน ณ จุดบริการ (Express POS)',
             dateNeeded: new Date(),
             status: 'DISPENSED',
@@ -105,6 +113,8 @@ export async function POST(req: Request) {
                   unitCost: cost,
                   totalCost: cost,
                   courseId: courseId || null,
+                  courseSubGroupId: subGroupTag.courseSubGroupId,
+                  sectionLabel: subGroupTag.sectionLabel,
                   referenceNumber: receiptNumber,
                   createdById: operatorId || user.id,
                   note: `เบิกกล่องด่วน [${box.boxCode}] ผ่าน POS`,
@@ -168,6 +178,8 @@ export async function POST(req: Request) {
                     unitCost: cost,
                     totalCost: cost,
                     courseId: courseId || null,
+                    courseSubGroupId: subGroupTag.courseSubGroupId,
+                    sectionLabel: subGroupTag.sectionLabel,
                     referenceNumber: receiptNumber,
                     createdById: operatorId || user.id,
                     note: `เบิกซองสเตอร์ไรด์ [${pack.packCode}] ผ่าน POS`,
@@ -256,6 +268,8 @@ export async function POST(req: Request) {
                   unitCost: lot.unitCost,
                   totalCost: costThisLot,
                   courseId: courseId || null,
+                  courseSubGroupId: subGroupTag.courseSubGroupId,
+                  sectionLabel: subGroupTag.sectionLabel,
                   referenceNumber: receiptNumber,
                   createdById: operatorId || user.id,
                   note: `เบิกจ่ายด่วนผ่าน POS (${deduct} ${item.unit || 'ชิ้น'})`,
@@ -302,6 +316,8 @@ export async function POST(req: Request) {
             requestNumber: borNumber,
             userId: user.id,
             courseId: courseId || null,
+            courseSubGroupId: subGroupTag.courseSubGroupId,
+            sectionLabel: subGroupTag.sectionLabel,
             purpose: purpose || 'ยืมอุปกรณ์ด่วน ณ จุดบริการ (Express POS)',
             borrowDate: today,
             expectedReturnDate: endOfDay,

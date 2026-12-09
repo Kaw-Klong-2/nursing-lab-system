@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Home,
   ChevronRight,
+  ArrowLeft,
   ArrowLeftRight,
   Layers,
   Sparkles,
@@ -20,11 +21,56 @@ import {
 } from '@/lib/sub-apps';
 import AppLauncherModal from '@/components/layout/AppLauncherModal';
 
+interface NavHistoryEntry {
+  url: string;
+  pathname: string;
+  title: string;
+}
+
+const NAV_HISTORY_STORAGE_KEY = 'kunurse_inapp_nav_history_v1';
+const MAX_NAV_HISTORY = 30;
+
+function getFallbackParentRoute(pathname: string): { url: string; title: string } {
+  if (pathname === '/borrow/request') return { url: '/borrow', title: 'ยืม-คืนครุภัณฑ์' };
+  if (pathname === '/practice/book') return { url: '/practice', title: 'จองห้องฝึกปฏิบัติการ' };
+  if (pathname === '/maintenance/report') return { url: '/maintenance', title: 'ซ่อมบำรุงและตรวจเช็กครุภัณฑ์' };
+  if (pathname.startsWith('/admin/sandbox/')) return { url: '/admin/sandbox', title: 'ศูนย์ทดลองระบบ (Sandbox)' };
+  if (pathname.startsWith('/admin/')) return { url: '/admin', title: 'ศูนย์ผู้ดูแลระบบ' };
+  if (pathname.startsWith('/storage/')) return { url: '/inventory', title: 'คลังพัสดุและครุภัณฑ์' };
+  return { url: '/', title: 'หน้าหลัก' };
+}
+
+function readNavHistory(): NavHistoryEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.sessionStorage.getItem(NAV_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeNavHistory(entries: NavHistoryEntry[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      NAV_HISTORY_STORAGE_KEY,
+      JSON.stringify(entries.slice(-MAX_NAV_HISTORY))
+    );
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 export default function SubAppBreadcrumbBar() {
   const pathname = usePathname();
   const router = useRouter();
   const { currentUser, isTeacher, isOfficer, isAdmin, isApprover, isExecutive } = useAuth();
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
+  const [previousEntry, setPreviousEntry] = useState<NavHistoryEntry | null>(null);
+  const isGoingBackRef = useRef(false);
 
   // If on login or public verify/asset/storage pages, don't show breadcrumb bar
   const isLoginPage = pathname === '/login';
@@ -34,18 +80,16 @@ export default function SubAppBreadcrumbBar() {
     pathname?.startsWith('/storage/public') ||
     pathname?.startsWith('/verify');
 
-  if (isLoginPage || isPublicPage || !currentUser) {
-    return null;
-  }
-
-  // Get accessible sub-apps for current user role
-  const accessibleApps = getSubAppsForUser(currentUser.role, {
-    isTeacher,
-    isOfficer,
-    isAdmin,
-    isApprover,
-    isExecutive,
-  });
+  // Get accessible sub-apps for current user role (safe when currentUser is null)
+  const accessibleApps = currentUser
+    ? getSubAppsForUser(currentUser.role, {
+        isTeacher,
+        isOfficer,
+        isAdmin,
+        isApprover,
+        isExecutive,
+      })
+    : [];
 
   // Detect current sub-app
   const detectedAppId = detectSubAppFromPathname(pathname);
@@ -62,7 +106,7 @@ export default function SubAppBreadcrumbBar() {
     if (pathname === '/borrow/request') return 'ยื่นคำขอยืมครุภัณฑ์ & เบิกวัสดุ';
     if (pathname === '/maintenance/report') return 'เปิดใบแจ้งซ่อมครุภัณฑ์';
     if (activeItem) return activeItem.label;
-    if (pathname === '/') return 'ภาพรวมห้องปฏิบัติการพยาบาล (All Apps Hub)';
+    if (pathname === '/') return 'หน้าหลัก';
     if (pathname.startsWith('/asset/')) return 'รายละเอียดข้อมูลครุภัณฑ์';
     if (pathname.startsWith('/consumable/')) return 'รายละเอียดเวชภัณฑ์สิ้นเปลือง';
     if (pathname.startsWith('/storage/')) return 'แผนผังสถานที่จัดเก็บ & ตู้พัสดุ';
@@ -71,19 +115,88 @@ export default function SubAppBreadcrumbBar() {
     return 'หน้าทำงาน';
   };
 
+  const currentPageTitle = getPageTitle();
+
+  // Track safe in-app navigation history (skip /login & public pages)
+  useEffect(() => {
+    if (!pathname || isLoginPage || isPublicPage || !currentUser) return;
+
+    const search = typeof window !== 'undefined' ? window.location.search || '' : '';
+    const currentUrl = `${pathname}${search}`;
+    const stack = readNavHistory().filter((e) => e.pathname !== '/login');
+
+    if (isGoingBackRef.current) {
+      isGoingBackRef.current = false;
+      const top = stack[stack.length - 1];
+      if (!top || top.pathname !== pathname) {
+        stack.push({ url: currentUrl, pathname, title: currentPageTitle });
+        writeNavHistory(stack);
+      }
+      setPreviousEntry(stack.length >= 2 ? stack[stack.length - 2] : null);
+      return;
+    }
+
+    const top = stack[stack.length - 1];
+    if (top && top.pathname === pathname) {
+      // Same pathname (e.g. query filter change): refresh top entry in place
+      stack[stack.length - 1] = { url: currentUrl, pathname, title: currentPageTitle };
+    } else {
+      stack.push({ url: currentUrl, pathname, title: currentPageTitle });
+    }
+
+    const trimmed = stack.slice(-MAX_NAV_HISTORY);
+    writeNavHistory(trimmed);
+    setPreviousEntry(trimmed.length >= 2 ? trimmed[trimmed.length - 2] : null);
+  }, [pathname, currentPageTitle, isLoginPage, isPublicPage, currentUser]);
+
+  if (isLoginPage || isPublicPage || !currentUser) {
+    return null;
+  }
+
   const isHome = pathname === '/';
+  const fallbackParent = getFallbackParentRoute(pathname);
+  const backTargetTitle = previousEntry ? previousEntry.title : fallbackParent.title;
+
+  const handleGoBack = () => {
+    const stack = readNavHistory().filter((e) => e.pathname !== '/login');
+    if (stack.length >= 2) {
+      stack.pop(); // Remove current page
+      const target = stack[stack.length - 1];
+      writeNavHistory(stack);
+      setPreviousEntry(stack.length >= 2 ? stack[stack.length - 2] : null);
+      isGoingBackRef.current = true;
+      router.push(target.url);
+      return;
+    }
+
+    // Direct entry / empty history fallback -> parent route or home
+    isGoingBackRef.current = true;
+    router.push(fallbackParent.url);
+  };
 
   return (
     <>
       {/* 
         Breadcrumb Bar: 
-        - Desktop/Tablet (sm:block): Full trail with sub-app, page title & launcher button
+        - Desktop/Tablet (sm:block): Full trail with back button, sub-app, page title & launcher button
         - Mobile (hidden on sm): Minimal single-line compact pill, saving vertical space
       */}
       <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80 px-3 sm:px-4 md:px-6 py-1.5 sm:py-2 transition-colors duration-200">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           {/* Mobile View (sm:hidden): Compact Single Line */}
-          <div className="flex sm:hidden items-center gap-1.5 min-w-0 text-xs flex-1">
+          <div className="flex sm:hidden items-center gap-1 min-w-0 text-xs flex-1">
+            {!isHome && (
+              <button
+                type="button"
+                onClick={handleGoBack}
+                className="p-1 text-slate-600 hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95 shrink-0 cursor-pointer"
+                aria-label="ย้อนกลับ"
+                title={`ย้อนกลับไป: ${backTargetTitle}`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+            )}
+
             <Link
               href="/"
               className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
@@ -110,7 +223,7 @@ export default function SubAppBreadcrumbBar() {
               <>
                 <ChevronRight className="w-3 h-3 text-slate-300 dark:text-slate-600 shrink-0" />
                 <span className="font-bold text-slate-900 dark:text-white truncate">
-                  {getPageTitle()}
+                  {currentPageTitle}
                 </span>
               </>
             )}
@@ -118,6 +231,22 @@ export default function SubAppBreadcrumbBar() {
 
           {/* Desktop/Tablet View (hidden on mobile, sm:flex): Full Trail */}
           <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-wrap">
+            {/* 0. Safe In-App Back Button (Hidden on Home) */}
+            {!isHome && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoBack}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-teal-700 dark:hover:text-teal-300 transition active:scale-95 cursor-pointer shrink-0"
+                  title={`ย้อนกลับไป: ${backTargetTitle}`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>ย้อนกลับ</span>
+                </button>
+                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700/80 shrink-0" aria-hidden="true" />
+              </>
+            )}
+
             {/* 1. Home Hub Link */}
             <Link
               href="/"
@@ -151,7 +280,7 @@ export default function SubAppBreadcrumbBar() {
               <>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 shrink-0" />
                 <span className="font-bold text-slate-900 dark:text-white truncate max-w-[260px] md:max-w-none">
-                  {getPageTitle()}
+                  {currentPageTitle}
                 </span>
               </>
             )}

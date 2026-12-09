@@ -17,6 +17,29 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-09] เพิ่มปุ่ม "ย้อนกลับ" แบบ In-App History บนแถบ Breadcrumb ด้านบน (`v2.14.1`)
+- **หมวดหมู่**: Navigation & UX (`v2.14.1`)
+- **สิ่งที่ดำเนินการ**:
+  - อัปเดต `src/components/layout/SubAppBreadcrumbBar.tsx` เพิ่มปุ่ม `← ย้อนกลับ` (Desktop/Tablet พร้อมเส้นคั่นก่อนปุ่มหน้าหลัก) และไอคอน `←` (มือถือ) วางซ้ายสุดหน้าปุ่ม `หน้าหลัก` โดยซ่อนอัตโนมัติเมื่ออยู่หน้าหลัก (`/`)
+  - เก็บประวัติการเข้าชมภายในแอป (`sessionStorage`) เพื่อย้อนกลับไปหน้าก่อนหน้าจริงอย่างปลอดภัย (ข้าม `/login`, ไม่หลุดออกจากระบบหรือ iframe) พร้อม Fallback กลับไปยังหน้าแม่ (เช่น `/borrow/request` → `/borrow`) หรือหน้าหลัก (`/`) เมื่อเปิดลิงก์ตรง และแสดงชื่อหน้าปลายทางบน Tooltip เมื่อนำเมาส์ชี้
+- **ไฟล์ที่แก้ไข**: `src/components/layout/SubAppBreadcrumbBar.tsx`, `docs/WORK_LOG.md`, `package.json`, `src/lib/version.ts`
+
+### [2026-12-09] จัดทำชุดคู่มือการใช้งานสำหรับนิสิต `v2.14.0` ครบ 3 ช่องทาง (ฉบับสมบูรณ์ PDF/Word, ฉบับย่อ Quick Start Infographic และหน้า In-App Help Center `/help`)
+- **หมวดหมู่**: Student Documentation, In-App Help Center & Knowledge Base (`v2.14.0`)
+- **สิ่งที่ดำเนินการ**:
+  1. **จัดระเบียบไฟล์เดิม**: ย้ายไฟล์คู่มือนิสิตชุด ก.ย. 2026 จำนวน 9 ไฟล์ไปเก็บใน `manual/archive_2026-09/`
+  2. **แคปภาพหน้าจอระบบจริง `v2.14.0` & ผังงาน ISO 5807**: สร้าง `scripts/capture-student-manual-v214.mjs` แคปหน้าจอจริง 13 ภาพ (Desktop + Mobile) ด้วยข้อมูลนิสิตจำลองปลอด PII พร้อมป้ายชี้จุดหมายเลข และสร้าง `scripts/generate-student-flowcharts-v214.mjs` วาดผังงานเส้นตรงมุมฉาก ISO 5807 ใหม่ 3 แผนภาพ (`manual/images/student_v214/`, `manual/flowcharts/student_v214/` และ `public/manuals/images/`)
+  3. **คู่มือฉบับสมบูรณ์ & ฉบับย่อพกพา (`MD`/`HTML`/`PDF`/`DOCX`)**: สร้าง `scripts/build-student-manual-v214.mjs` และ `scripts/generate-student-manual-docx-v214.py` ผลิตคู่มือฉบับสมบูรณ์ฟอนต์ทางการ **TH Sarabun New 16pt** ครบ 9 บท + 12 FAQ (`คู่มือการใช้งานระบบสำหรับนิสิตพยาบาล_ฉบับสมบูรณ์_v2.14.pdf/.docx`) และคู่มือฉบับย่อพกพามือถือ **Quick Start PDF 6 หน้า Infographic** (`คู่มือฉบับย่อสำหรับนิสิต_QuickStart_v2.14.pdf`) จบที่ข้อปฏิบัติและ FAQ (ไม่มีกล่องติดต่อท้ายเล่ม) พร้อมซิงก์ไฟล์ดาวน์โหลดเข้า `public/manuals/`
+  4. **หน้าคู่มือออนไลน์ในระบบ (`/help`) & จุดเข้าถึง 3 จุด**: สร้าง `src/lib/student-manual-data.ts` และ `src/app/help/page.tsx` แบบ Interactive (ค้นหาหัวข้อ/FAQ เรียลไทม์, สารบัญแยกบท, คลิกซูมภาพ Lightbox, Accordion FAQ, ปุ่มดาวน์โหลด PDF ทั้ง 2 ฉบับ, รองรับ Dark Mode และเปิดอ่านได้ก่อนเข้าสู่ระบบ) พร้อมเชื่อมจุดเข้าถึงใน `AppLayout.tsx`, `Navbar.tsx`, `StudentDashboard.tsx` และ `src/app/login/page.tsx`
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/app/help/page.tsx`, `src/lib/student-manual-data.ts`, `src/components/layout/AppLayout.tsx`, `src/components/layout/Navbar.tsx`, `src/components/dashboard/StudentDashboard.tsx`, `src/app/login/page.tsx`, `scripts/capture-student-manual-v214.mjs`, `scripts/generate-student-flowcharts-v214.mjs`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/STUDENT_USER_MANUAL.{md,html}`, `manual/STUDENT_QUICK_START.html`, `manual/คู่มือการใช้งานระบบสำหรับนิสิตพยาบาล_ฉบับสมบูรณ์_v2.14.{pdf,docx}`, `manual/คู่มือฉบับย่อสำหรับนิสิต_QuickStart_v2.14.pdf`, `public/manuals/*`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และ `node scripts/graphify.mjs update .`)
+
+### [2026-12-08] ปรับโฉมเอกสารจดแจ้งลิขสิทธิ์ (DIP `V 2`) เป็นแบบเอกสารทางการมาตรฐานราชการ (`TH Sarabun New`)
+- **หมวดหมู่**: Licensing & DIP Copyright Documentation
+- **สิ่งที่ดำเนินการ**: ปรับโฉม `scripts/generate-dip-copyright-pdf.mjs` และสร้าง `docs/dip_copyright/KUNurseLab_V2_DIP_Copyright_WorkSample.pdf` (693.6 KB, 22 หน้า) เป็นรูปแบบเอกสารทางการยื่นต่อกรมทรัพย์สินทางปัญญาเต็มรูปแบบ ใช้ฟอนต์ **TH Sarabun New** โทนขาว-ดำ/เทาเข้ม เส้นตารางคมแบบทางการ เพิ่มชื่อเจ้าของลิขสิทธิ์ **ณัฐกุล บำรุงราษฎร์ (นามแฝง: `KIy{d6]K`)** รุ่น **`V 2`**, กรอบคำรับรองพร้อมช่องลงลายมือชื่อบนหน้าปก, สรุปลักษณะงาน 4 หัวข้อบนหน้า 2 และจัดซอร์สโค้ดเป็น **ภาคผนวก ก (10 หน้าแรก)** และ **ภาคผนวก ข (10 หน้าสุดท้าย)** พร้อมตรวจภาพครบทุกหน้าไม่มีข้อความล้นขอบ
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `scripts/generate-dip-copyright-pdf.mjs`, `docs/dip_copyright/KUNurseLab_V2_DIP_Copyright_WorkSample.pdf`, `docs/dip_copyright/ร่างข้อความกรอกแบบ_ลข01.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/librarian-audit.mjs` และตรวจภาพ PDF ครบทั้ง 22 หน้า)
+
 ### [2026-12-07] ระบบติดตามต้นทุนและยอดใช้งานแยกตาม "หัวข้อแล็บ/กลุ่มย่อย" และ "หมู่เรียน (Sec)" ภายใต้รายวิชา (`v2.14.0`)
 - **หมวดหมู่**: Course Sub-Group Cost Tracking, Drill-Down Analytics & Dual-Mode Reporting (`v2.14.0`)
 - **สิ่งที่ดำเนินการ**:

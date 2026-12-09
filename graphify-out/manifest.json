@@ -30,9 +30,9 @@
     "semantic_hash": "37b1cb4e6f6620c52c02fc48ea4a206f"
   },
   "package.json": {
-    "mtime": 1796664112.1964917,
-    "seen": 1796666976.0525188,
-    "ast_hash": "c384a603942f304f8c1c5d23e29f7685",
+    "mtime": 1796797934.605057,
+    "seen": 1796798162.8275933,
+    "ast_hash": "cd99aa265e8eb8041ed58f0c3e5e14e4",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -1152,9 +1152,9 @@
     "semantic_hash": ""
   },
   "src/app/login/page.tsx": {
-    "mtime": 1796144525.1483917,
-    "seen": 1796144746.0504615,
-    "ast_hash": "21342bcee7d27a59c8b7f21f5d3b0145",
+    "mtime": 1796746246.5771816,
+    "seen": 1796782874.258073,
+    "ast_hash": "c101ae2c30a4242f222ca5503972deb7",
     "semantic_hash": ""
   },
   "src/app/maintenance/page.tsx": {
@@ -1368,9 +1368,9 @@
     "semantic_hash": ""
   },
   "src/components/dashboard/StudentDashboard.tsx": {
-    "mtime": 1796029620.5675979,
-    "seen": 1796029787.6530437,
-    "ast_hash": "e7ff04a04564d2829ff55826e8ca39fb",
+    "mtime": 1796746256.830688,
+    "seen": 1796782874.258122,
+    "ast_hash": "7554fe3588d8b2dd9e3dda8cfd20ba63",
     "semantic_hash": ""
   },
   "src/components/feedback/PostActionFeedbackModal.tsx": {
@@ -1392,16 +1392,16 @@
     "semantic_hash": "1a99c8ab22977ab21d768db054fa2a40"
   },
   "src/components/layout/AppLayout.tsx": {
-    "mtime": 1796144523.6174428,
-    "seen": 1796144746.0506966,
-    "ast_hash": "6f1ee0a8d8cc50d0750b00f10d93aac6",
+    "mtime": 1796746212.764748,
+    "seen": 1796782874.258129,
+    "ast_hash": "c82a1cdcefcb1e163e6ce66f046ec1f7",
     "semantic_hash": ""
   },
   "src/components/layout/Navbar.tsx": {
-    "mtime": 1795016605.1088147,
-    "seen": 1795533554.5958247,
-    "ast_hash": "f36c970febd5a5d5f4d35ac9d34e0b2a",
-    "semantic_hash": "f36c970febd5a5d5f4d35ac9d34e0b2a"
+    "mtime": 1796746217.1140976,
+    "seen": 1796782874.2581298,
+    "ast_hash": "a80aa91e61975298c2a27fcbf45c565d",
+    "semantic_hash": ""
   },
   "src/components/layout/Sidebar.tsx": {
     "mtime": 1793609939.8561635,
@@ -1410,10 +1410,10 @@
     "semantic_hash": "887db1ce654552c45d8c1a4056593bcd"
   },
   "src/components/layout/SubAppBreadcrumbBar.tsx": {
-    "mtime": 1792948169.7615771,
-    "seen": 1795533554.5958288,
-    "ast_hash": "3e35239bc455726892ae0746e5b072ab",
-    "semantic_hash": "3e35239bc455726892ae0746e5b072ab"
+    "mtime": 1796797930.3649194,
+    "seen": 1796798162.8281066,
+    "ast_hash": "43aa23a235b25ad8d90b26807d929f79",
+    "semantic_hash": ""
   },
   "src/components/notifications/NotificationBell.tsx": {
     "mtime": 1795408400.1012468,
@@ -1788,9 +1788,9 @@
     "semantic_hash": "a8b668e029736aa62066645f2b9c85a1"
   },
   "src/lib/version.ts": {
-    "mtime": 1796664112.1964917,
-    "seen": 1796666976.0537043,
-    "ast_hash": "5b295a10823b0ffc0c41d1e502806c93",
+    "mtime": 1796797934.605057,
+    "seen": 1796798162.8282578,
+    "ast_hash": "b62dfd6698c0aec55a1c83caaceb45ae",
     "semantic_hash": ""
   },
   "src/lib/viewer-guard.ts": {
@@ -3240,15 +3240,15 @@
     "semantic_hash": ""
   },
   "LIBRARY_CATALOG.md": {
-    "mtime": 1796664229.350982,
-    "seen": 1796666976.0544326,
-    "ast_hash": "e7f4e4a8e53336ed18fb5a6668de94c9",
+    "mtime": 1796782312.8424497,
+    "seen": 1796782874.2592504,
+    "ast_hash": "2d5f5f9adf3d24e9b77646b1b41d2298",
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1796664254.6633658,
-    "seen": 1796666976.0544355,
-    "ast_hash": "1d8a6087df9d9a2d44f3376c4b8358c3",
+    "mtime": 1796797966.2762096,
+    "seen": 1796798162.828683,
+    "ast_hash": "7eab6b11966493b265e9766775a057ff",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3288,9 +3288,9 @@
     "semantic_hash": ""
   },
   "graphify-out/converted/student_user_manual_2ef78294.md": {
-    "mtime": 1795533292.769909,
-    "seen": 1795533960.420976,
-    "ast_hash": "acd8062c2addfef0fe711805fdb22d4d",
+    "mtime": 1796782441.1888793,
+    "seen": 1796782874.259273,
+    "ast_hash": "7cd7cd89248cd572d8a116c89c2027a7",
     "semantic_hash": ""
   },
   "graphify-out/converted/system_flow_b4557760.md": {
@@ -3309,12 +3309,6 @@
     "mtime": 1795533305.2020807,
     "seen": 1795533960.4209795,
     "ast_hash": "c6d90d2b15245c39f4aeb4c2d79876b7",
-    "semantic_hash": ""
-  },
-  "graphify-out/converted/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_78290cf5.md": {
-    "mtime": 1795533293.31625,
-    "seen": 1795533960.4209821,
-    "ast_hash": "5e15aaac42cdc0ceb80a47d34b1ba538",
     "semantic_hash": ""
   },
   "graphify-out/converted/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2b\u0e49\u0e2d\u0e07\u0e1b\u0e0f\u0e34\u0e1a\u0e31\u0e15\u0e34\u0e01\u0e32\u0e23\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e2a\u0e21\u0e1a\u0e39\u0e23\u0e13\u0e4c_4c7af082.md": {
@@ -3378,15 +3372,15 @@
     "semantic_hash": ""
   },
   "manual/STUDENT_USER_MANUAL.html": {
-    "mtime": 1789129230.191807,
-    "seen": 1795533960.4209974,
-    "ast_hash": "f86e777182aefe868d8890f2beaa8105",
+    "mtime": 1796782221.6153977,
+    "seen": 1796782874.259317,
+    "ast_hash": "7bc91f97801f82c6eb8dfd0954b1d751",
     "semantic_hash": ""
   },
   "manual/STUDENT_USER_MANUAL.md": {
-    "mtime": 1789129226.949165,
-    "seen": 1795533960.4209983,
-    "ast_hash": "ff6a3b93d6b397fdf7d104aac0760df1",
+    "mtime": 1796782221.5700467,
+    "seen": 1796782874.2593205,
+    "ast_hash": "458ebc07997e98758fc14b583307ca8f",
     "semantic_hash": ""
   },
   "manual/USER_MANUAL.md": {
@@ -3516,33 +3510,9 @@
     "semantic_hash": ""
   },
   "manual/student_user_manual.pdf": {
-    "mtime": 1789129234.0974615,
-    "seen": 1795533960.4210246,
-    "ast_hash": "3322d9242e92623bdca688b92fa83a06",
-    "semantic_hash": ""
-  },
-  "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25.pdf": {
-    "mtime": 1789124724.203655,
-    "seen": 1795533960.4210262,
-    "ast_hash": "579dbaf92db546a413f256628e41fb0d",
-    "semantic_hash": ""
-  },
-  "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e1b\u0e23\u0e31\u0e1a\u0e1b\u0e23\u0e38\u0e07_\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e23\u0e34\u0e07.pdf": {
-    "mtime": 1789127287.0948763,
-    "seen": 1795533960.4210277,
-    "ast_hash": "725a99e4af938638ceb87acf411299ec",
-    "semantic_hash": ""
-  },
-  "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e25\u0e48\u0e32\u0e2a\u0e38\u0e14_\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e23\u0e34\u0e07.pdf": {
-    "mtime": 1789128657.0324643,
-    "seen": 1795533960.421029,
-    "ast_hash": "a00a658b6665a719533501b47eaf9708",
-    "semantic_hash": ""
-  },
-  "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e2a\u0e21\u0e1a\u0e39\u0e23\u0e13\u0e4c_\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e23\u0e34\u0e07.pdf": {
-    "mtime": 1789129234.0974615,
-    "seen": 1795533960.4210308,
-    "ast_hash": "3322d9242e92623bdca688b92fa83a06",
+    "mtime": 1796782226.6605117,
+    "seen": 1796782874.2593844,
+    "ast_hash": "5fb018c5e63a3d14d939c9c97265bc46",
     "semantic_hash": ""
   },
   "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2b\u0e49\u0e2d\u0e07\u0e1b\u0e0f\u0e34\u0e1a\u0e31\u0e15\u0e34\u0e01\u0e32\u0e23\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e2a\u0e21\u0e1a\u0e39\u0e23\u0e13\u0e4c.pdf": {
@@ -3864,27 +3834,15 @@
     "semantic_hash": ""
   },
   "scripts/generate-dip-copyright-pdf.mjs": {
-    "mtime": 1796294134.0941353,
-    "seen": 1796619972.805396,
-    "ast_hash": "ad47abfaf333432c62dcb6092a0552d0",
-    "semantic_hash": ""
-  },
-  "docs/dip_copyright/KUNurseLab_v2.13.0_DIP_Copyright_WorkSample.html": {
-    "mtime": 1796294151.9449358,
-    "seen": 1796619972.8077111,
-    "ast_hash": "eeb314f2f4aeb9e0b94153f7e3a62beb",
+    "mtime": 1796704719.144148,
+    "seen": 1796782874.2578394,
+    "ast_hash": "6d301d90298c17d43114b4c7a281515e",
     "semantic_hash": ""
   },
   "docs/dip_copyright/\u0e23\u0e48\u0e32\u0e07\u0e02\u0e49\u0e2d\u0e04\u0e27\u0e32\u0e21\u0e01\u0e23\u0e2d\u0e01\u0e41\u0e1a\u0e1a_\u0e25\u0e0201.md": {
-    "mtime": 1796294081.3394113,
-    "seen": 1796619972.8077185,
-    "ast_hash": "1d40828fa8930cfe0686a719e1dec63c",
-    "semantic_hash": ""
-  },
-  "docs/dip_copyright/KUNurseLab_v2.13.0_DIP_Copyright_WorkSample.pdf": {
-    "mtime": 1796294153.6870255,
-    "seen": 1796619972.8079355,
-    "ast_hash": "9c4a826d1e640838c076f6836257c629",
+    "mtime": 1796704265.4192033,
+    "seen": 1796782874.2592583,
+    "ast_hash": "0af066f75987123098cedf794483c84d",
     "semantic_hash": ""
   },
   "src/app/api/courses/[id]/breakdown/route.ts": {
@@ -3921,6 +3879,132 @@
     "mtime": 1796660845.6864803,
     "seen": 1796666976.0536141,
     "ast_hash": "c741d92d0ca2546c144fd414c6393fd6",
+    "semantic_hash": ""
+  },
+  "scripts/build-student-manual-v214.mjs": {
+    "mtime": 1796782220.9094052,
+    "seen": 1796782874.257815,
+    "ast_hash": "01a926fe1a0b90e6a21720a848ac962d",
+    "semantic_hash": ""
+  },
+  "scripts/capture-student-manual-v214.mjs": {
+    "mtime": 1796782117.6273391,
+    "seen": 1796782874.2578206,
+    "ast_hash": "0e812afbe9c305b44b7c05bbe29d170d",
+    "semantic_hash": ""
+  },
+  "scripts/generate-student-flowcharts-v214.mjs": {
+    "mtime": 1796746972.9395506,
+    "seen": 1796782874.257843,
+    "ast_hash": "c088729614db70b5e4888db4f34aad94",
+    "semantic_hash": ""
+  },
+  "scripts/generate-student-manual-docx-v214.py": {
+    "mtime": 1796781632.2546172,
+    "seen": 1796782874.2578442,
+    "ast_hash": "77418b9b3c25924f6c3195e291aa4042",
+    "semantic_hash": ""
+  },
+  "src/app/help/page.tsx": {
+    "mtime": 1796747195.1279237,
+    "seen": 1796782874.2580688,
+    "ast_hash": "0074754e01b6413778fdc89622415e25",
+    "semantic_hash": ""
+  },
+  "src/lib/student-manual-data.ts": {
+    "mtime": 1796746805.6163278,
+    "seen": 1796782874.2582192,
+    "ast_hash": "2d2fff6d34deec23648047fe337eee23",
+    "semantic_hash": ""
+  },
+  "docs/dip_copyright/KUNurseLab_V2_DIP_Copyright_WorkSample.html": {
+    "mtime": 1796704740.258348,
+    "seen": 1796782874.2592542,
+    "ast_hash": "024894f62c3677e6be7359c5f48b49b2",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/student_user_manual_cebe934b.md": {
+    "mtime": 1796782438.5879583,
+    "seen": 1796782874.2592745,
+    "ast_hash": "acd8062c2addfef0fe711805fdb22d4d",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_5eff1650.md": {
+    "mtime": 1796782439.332698,
+    "seen": 1796782874.2592828,
+    "ast_hash": "5e15aaac42cdc0ceb80a47d34b1ba538",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e2a\u0e21\u0e1a\u0e39\u0e23\u0e13\u0e4c_v2.14_30922a66.md": {
+    "mtime": 1796782443.251235,
+    "seen": 1796782874.2592852,
+    "ast_hash": "1df37f28472b5c506703566528321949",
+    "semantic_hash": ""
+  },
+  "manual/STUDENT_QUICK_START.html": {
+    "mtime": 1796782227.0935612,
+    "seen": 1796782874.2593153,
+    "ast_hash": "995340931ac086c275bab726ed945a96",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/STUDENT_USER_MANUAL.html": {
+    "mtime": 1789129230.191807,
+    "seen": 1796782874.2593262,
+    "ast_hash": "f86e777182aefe868d8890f2beaa8105",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/STUDENT_USER_MANUAL.md": {
+    "mtime": 1789129226.949165,
+    "seen": 1796782874.259328,
+    "ast_hash": "ff6a3b93d6b397fdf7d104aac0760df1",
+    "semantic_hash": ""
+  },
+  "docs/dip_copyright/KUNurseLab_V2_DIP_Copyright_WorkSample.pdf": {
+    "mtime": 1796704743.7867794,
+    "seen": 1796782874.259367,
+    "ast_hash": "ee9222bb46553d8ac8ca36cbd7feee68",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/student_user_manual.pdf": {
+    "mtime": 1789129234.0974615,
+    "seen": 1796782874.2593706,
+    "ast_hash": "3322d9242e92623bdca688b92fa83a06",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25.pdf": {
+    "mtime": 1789124724.203655,
+    "seen": 1796782874.2593749,
+    "ast_hash": "579dbaf92db546a413f256628e41fb0d",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e1b\u0e23\u0e31\u0e1a\u0e1b\u0e23\u0e38\u0e07_\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e23\u0e34\u0e07.pdf": {
+    "mtime": 1789127287.0948763,
+    "seen": 1796782874.2593772,
+    "ast_hash": "725a99e4af938638ceb87acf411299ec",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e25\u0e48\u0e32\u0e2a\u0e38\u0e14_\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e23\u0e34\u0e07.pdf": {
+    "mtime": 1789128657.0324643,
+    "seen": 1796782874.2593806,
+    "ast_hash": "a00a658b6665a719533501b47eaf9708",
+    "semantic_hash": ""
+  },
+  "manual/archive_2026-09/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e2a\u0e21\u0e1a\u0e39\u0e23\u0e13\u0e4c_\u0e23\u0e30\u0e1a\u0e1a\u0e08\u0e23\u0e34\u0e07.pdf": {
+    "mtime": 1789129234.0974615,
+    "seen": 1796782874.2593827,
+    "ast_hash": "3322d9242e92623bdca688b92fa83a06",
+    "semantic_hash": ""
+  },
+  "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_\u0e09\u0e1a\u0e31\u0e1a\u0e2a\u0e21\u0e1a\u0e39\u0e23\u0e13\u0e4c_v2.14.pdf": {
+    "mtime": 1796782226.6605117,
+    "seen": 1796782874.2593882,
+    "ast_hash": "5fb018c5e63a3d14d939c9c97265bc46",
+    "semantic_hash": ""
+  },
+  "manual/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e09\u0e1a\u0e31\u0e1a\u0e22\u0e48\u0e2d\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15_QuickStart_v2.14.pdf": {
+    "mtime": 1796782230.1318343,
+    "seen": 1796782874.259393,
+    "ast_hash": "e0d7a315364500260601c3f03ab8970b",
     "semantic_hash": ""
   },
   "package-lock.json": {

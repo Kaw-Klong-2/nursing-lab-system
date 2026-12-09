@@ -1410,9 +1410,9 @@
     "semantic_hash": "887db1ce654552c45d8c1a4056593bcd"
   },
   "src/components/layout/SubAppBreadcrumbBar.tsx": {
-    "mtime": 1796797930.3649194,
-    "seen": 1796798162.8281066,
-    "ast_hash": "43aa23a235b25ad8d90b26807d929f79",
+    "mtime": 1796800094.6730108,
+    "seen": 1796800263.8198054,
+    "ast_hash": "3dd5e56ec99169f3caaa85a4eaf5475e",
     "semantic_hash": ""
   },
   "src/components/notifications/NotificationBell.tsx": {
@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1796797966.2762096,
-    "seen": 1796798162.828683,
-    "ast_hash": "7eab6b11966493b265e9766775a057ff",
+    "mtime": 1796800096.192793,
+    "seen": 1796800263.820722,
+    "ast_hash": "f53867eedfacd5431edba74a089d718e",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {

@@ -117,34 +117,44 @@ export default function SubAppBreadcrumbBar() {
 
   const currentPageTitle = getPageTitle();
 
-  // Track safe in-app navigation history (skip /login & public pages)
+  // Track safe deduplicated in-app navigation history (skip /login & public pages; reset on Home `/`)
   useEffect(() => {
     if (!pathname || isLoginPage || isPublicPage || !currentUser) return;
 
     const search = typeof window !== 'undefined' ? window.location.search || '' : '';
     const currentUrl = `${pathname}${search}`;
+
+    // Reset history stack cleanly whenever landing on Home `/`
+    if (pathname === '/') {
+      isGoingBackRef.current = false;
+      const homeEntry: NavHistoryEntry = { url: '/', pathname: '/', title: 'หน้าหลัก' };
+      writeNavHistory([homeEntry]);
+      setPreviousEntry(null);
+      return;
+    }
+
     const stack = readNavHistory().filter((e) => e.pathname !== '/login');
 
     if (isGoingBackRef.current) {
       isGoingBackRef.current = false;
       const top = stack[stack.length - 1];
       if (!top || top.pathname !== pathname) {
-        stack.push({ url: currentUrl, pathname, title: currentPageTitle });
-        writeNavHistory(stack);
+        const deduped = stack.filter((e) => e.pathname !== pathname);
+        deduped.push({ url: currentUrl, pathname, title: currentPageTitle });
+        const trimmed = deduped.slice(-MAX_NAV_HISTORY);
+        writeNavHistory(trimmed);
+        setPreviousEntry(trimmed.length >= 2 ? trimmed[trimmed.length - 2] : null);
+      } else {
+        setPreviousEntry(stack.length >= 2 ? stack[stack.length - 2] : null);
       }
-      setPreviousEntry(stack.length >= 2 ? stack[stack.length - 2] : null);
       return;
     }
 
-    const top = stack[stack.length - 1];
-    if (top && top.pathname === pathname) {
-      // Same pathname (e.g. query filter change): refresh top entry in place
-      stack[stack.length - 1] = { url: currentUrl, pathname, title: currentPageTitle };
-    } else {
-      stack.push({ url: currentUrl, pathname, title: currentPageTitle });
-    }
+    // Deduplicated Move-to-Top: prevent A ↔ B ping-pong loops when toggling between pages
+    const deduped = stack.filter((e) => e.pathname !== pathname);
+    deduped.push({ url: currentUrl, pathname, title: currentPageTitle });
 
-    const trimmed = stack.slice(-MAX_NAV_HISTORY);
+    const trimmed = deduped.slice(-MAX_NAV_HISTORY);
     writeNavHistory(trimmed);
     setPreviousEntry(trimmed.length >= 2 ? trimmed[trimmed.length - 2] : null);
   }, [pathname, currentPageTitle, isLoginPage, isPublicPage, currentUser]);

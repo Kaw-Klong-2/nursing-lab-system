@@ -187,9 +187,16 @@ export default function LoginPage() {
         const loginHint = searchParams.get('login_hint') || searchParams.get('email');
 
         // Only iOS WebKit Standalone (Add to Home Screen) blocks window.opener popups.
-        // Windows / Desktop PWA and standard browsers work best with native popup mode.
+        // Windows / Desktop PWA, standard browsers, and cross-origin iframes MUST use popup mode
+        // because accounts.google.com blocks rendering inside an iframe.
         const isIosStandalone =
           typeof window !== 'undefined' && Boolean((window.navigator as any).standalone);
+        let inIframe = false;
+        try {
+          inIframe = window.self !== window.top;
+        } catch {
+          inIframe = true;
+        }
 
         const initOptions: any = {
           client_id: clientId,
@@ -202,8 +209,9 @@ export default function LoginPage() {
         }
 
         if (
-          (isIosStandalone && process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE !== 'false') ||
-          process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE === 'true'
+          !inIframe &&
+          ((isIosStandalone && process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE !== 'false') ||
+            process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE === 'true')
         ) {
           initOptions.ux_mode = 'redirect';
           initOptions.login_uri = `${window.location.origin}/api/auth/google/callback`;

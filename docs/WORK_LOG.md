@@ -122,6 +122,38 @@
 - **ไฟล์สำคัญที่แก้ไข**: `LICENSE`, `src/lib/system-info.ts`, `src/components/profile/ProfileModal.tsx`, `src/app/login/page.tsx`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และ `graphify update` อัปเดต 1,939 nodes)
 
+### [2026-12-02] รองรับการฝังระบบผ่าน Fullscreen `<iframe>` ข้ามโดเมนอย่างปลอดภัย (CSP `frame-ancestors`, CHIPS Cookie, CSRF Guard & Iframe UX)
+- **หมวดหมู่**: Security Headers, Session Cookie (CHIPS), Cross-Origin Iframe Embedding & Auth UX
+- **สิ่งที่ดำเนินการ**:
+  - **ปลดล็อก Header ให้ฝังผ่าน `<iframe>` ได้อย่างปลอดภัย (`next.config.mjs`, `.env.example`)**: เปลี่ยนจาก `X-Frame-Options: SAMEORIGIN` (ซึ่งบล็อกการฝังข้ามโดเมนทั้งหมด) เป็น `Content-Security-Policy: frame-ancestors ...` ที่รองรับตัวแปรสภาพแวดล้อม `ALLOWED_FRAME_ANCESTORS` (ค่าเริ่มต้น `'self' https: http://localhost:* http://127.0.0.1:*` เพื่อรองรับเว็บ HTTPS ของคณะ/มหาวิทยาลัยและสามารถจำกัดโดเมนเฉพาะเพิ่มเติมได้ทันที)
+  - **รองรับ Session Cookie ภายใน `<iframe>` ข้ามโดเมนพร้อมป้องกัน CSRF (`src/lib/session.ts`, `src/middleware.ts`)**: ปรับ `kunurse_session` บน HTTPS เป็น `SameSite=None; Secure; Partitioned` (มาตรฐาน CHIPS แยก Cookie Jar ตามเว็บแม่) เพื่อให้ล็อกอินและเรียก API ภายใน `<iframe>` ได้แม้เบราว์เซอร์ปิด Third-Party Cookies พร้อมล้างทั้งคุกกี้แบบ Partitioned และแบบเดิมตอนออกจากระบบ และเพิ่มการตรวจ `Origin` เทียบ `Host`/`X-Forwarded-Host` ใน `middleware.ts` สำหรับคำขอเปลี่ยนแปลงข้อมูล (`POST/PUT/PATCH/DELETE`) ที่ยืนยันตัวตนแล้ว
+  - **ป้องกัน Storage Error และปรับ UX ภายใน `<iframe>` (`src/lib/auth-context.tsx`, `src/components/auth/SessionActivityWatcher.tsx`, `src/components/pwa/PwaInstallPrompt.tsx`, `src/app/login/page.tsx`, `src/components/layout/AppLayout.tsx`, `src/lib/theme-context.tsx`)**: หุ้มการเข้าถึง `localStorage`/`sessionStorage` ด้วย Safe Wrapper ป้องกัน `SecurityError` บนเบราว์เซอร์ที่เข้มงวด, ซ่อนแบนเนอร์ติดตั้ง PWA เมื่ออยู่ใน `<iframe>`, ป้องกัน Google Sign-In สลับเป็นโหมด Redirect ภายในกรอบ, และปรับความสูง App Shell ให้รองรับ `100dvh` สำหรับจอมือถือ (นำลิงก์เปิดหน้าต่างใหม่ออกจากหน้า `/login` ตามความต้องการผู้ใช้งาน)
+- **ไฟล์สำคัญที่แก้ไข**: `next.config.mjs`, `.env.example`, `src/lib/session.ts`, `src/middleware.ts`, `src/lib/auth-context.tsx`, `src/components/auth/SessionActivityWatcher.tsx`, `src/components/pwa/PwaInstallPrompt.tsx`, `src/app/login/page.tsx`, `src/components/layout/AppLayout.tsx`, `src/lib/theme-context.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
+### [2026-12-02] ปรับการเปลี่ยนเดือน/ปีในหน้า `/executive` ให้อัปเดตแบบนุ่มนวลในหน้าเดิมโดยไม่ล้างจอเป็นหน้าโหลดเต็มจอ
+- **หมวดหมู่**: Executive Dashboard UX & State Stability
+- **สิ่งที่ดำเนินการ**:
+  - ปรับ `fetchStats` ใน `src/app/executive/page.tsx` ให้แสดงหน้าโหลดเต็มจอ (`LoadingSpinner`) เฉพาะการโหลดครั้งแรกเท่านั้น เมื่อเปลี่ยนเดือน/ปีจะใช้โหมด `refreshing` อัปเดตข้อมูลในหน้าเดิมทันทีพร้อมแสดงสถานะ `"กำลังอัปเดต..."` ขนาดกะทัดรัดข้างตัวเลือกเดือน/ปี และป้องกัน Race Condition ด้วย `fetchSeqRef` เมื่อเปลี่ยนเดือนติดกันอย่างรวดเร็ว
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/executive/page.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
+
+### [2026-12-02] ย้ายเมนูแดชบอร์ดผู้บริหารขึ้นบนสุดของ Sidebar และรายการแอปสำหรับบทบาท `EXECUTIVE`
+- **หมวดหมู่**: Navigation & Executive UX
+- **สิ่งที่ดำเนินการ**:
+  - ปักหมุดปุ่มลัด **แดชบอร์ดผู้บริหาร (Cockpit 360°)** (`/executive`) ไว้ด้านบนสุดของ `Sidebar` สำหรับผู้ใช้งานบทบาท `EXECUTIVE` (อยู่เหนือปุ่มภาพรวมห้องแล็บ เข้าถึงได้ในคลิกเดียวจากทุกหน้า)
+  - จัดเรียงลำดับ Sub-Apps ใน `getSubAppsForUser` (`src/lib/sub-apps.ts`) ให้กลุ่ม **รายงานและแดชบอร์ดผู้บริหาร (`executive-analytics`)** อยู่ลำดับที่ 1 เสมอสำหรับบทบาท `EXECUTIVE` ทั้งใน Sidebar Launcher, ตัวสลับระบบ และหน้า Home Hub
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/layout/Sidebar.tsx`, `src/lib/sub-apps.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
+
+### [2026-12-02] ปรับส่วนหัว Executive Cockpit Banner ให้กะทัดรัดและปรับข้อความ AI Executive Strategic Advisor
+- **หมวดหมู่**: Executive Dashboard UI & Responsive Layout
+- **สิ่งที่ดำเนินการ**:
+  - แยกเลเอาต์ส่วนหัวหน้า `/executive` ออกเป็น 2 แถวสมดุล (แถวบน: Badge `whitespace-nowrap` + หัวข้อหลัก + การ์ดผู้เข้าใช้งานและปุ่มรีเฟรชด้านขวา, แถวล่าง: ตัวกรองเดือน/ปี + ปุ่ม Excel/พิมพ์/โหมดนำเสนอ) พร้อมลด Padding แนวตั้ง ทำให้ไม่ถูกปุ่มฝั่งขวาที่มี `shrink-0` บีบจนหัวข้อตก 4–5 บรรทัดและลดความสูงการ์ดลงเกือบครึ่ง
+  - ลบข้อความ `(ไม่ส่งข้อมูลส่วนบุคคลออกนอกระบบ 100%)` ออกจากคำอธิบายใต้หัวข้อ `AI Executive Strategic Advisor (Zero-PII Insight Cockpit)` ตามความต้องการผู้ใช้งาน
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/executive/page.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
+
 ### [2026-12-01] จัดกลุ่มครุภัณฑ์แดชบอร์ดผู้บริหารเป็น 6 กลุ่มหลักพร้อม Donut Chart ซูมเจาะหมวดย่อย
 - **หมวดหมู่**: Executive Dashboard Analytics & Data Visualization
 - **สิ่งที่ดำเนินการ**:

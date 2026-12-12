@@ -11,6 +11,18 @@ export default function PwaInstallPrompt() {
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
+    // Do not show PWA install banner when embedded inside a cross-origin iframe
+    let isEmbeddedInIframe = false;
+    try {
+      isEmbeddedInIframe = window.self !== window.top;
+    } catch {
+      isEmbeddedInIframe = true;
+    }
+    if (isEmbeddedInIframe) {
+      setDismissed(true);
+      return;
+    }
+
     // Check if already running in standalone mode (already installed)
     const isApp =
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -20,7 +32,12 @@ export default function PwaInstallPrompt() {
     if (isApp) return;
 
     // Check if dismissed before
-    const isDismissed = sessionStorage.getItem('pwa_prompt_dismissed');
+    let isDismissed: string | null = null;
+    try {
+      isDismissed = sessionStorage.getItem('pwa_prompt_dismissed');
+    } catch {
+      isDismissed = null;
+    }
     if (isDismissed) {
       setDismissed(true);
       return;
@@ -64,7 +81,11 @@ export default function PwaInstallPrompt() {
   const handleDismiss = () => {
     setIsVisible(false);
     setDismissed(true);
-    sessionStorage.setItem('pwa_prompt_dismissed', 'true');
+    try {
+      sessionStorage.setItem('pwa_prompt_dismissed', 'true');
+    } catch {
+      // Ignore storage restriction
+    }
   };
 
   // Do not render if already standalone, dismissed, or in print/screenshot mode

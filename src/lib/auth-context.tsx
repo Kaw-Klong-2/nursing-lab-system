@@ -59,10 +59,68 @@ export function isDefaultAdminUser(user: Partial<User> | null | undefined): bool
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function safeLocalGet(key: string): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeLocalSet(key: string, value: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore storage SecurityError in strict cross-origin iframe contexts
+  }
+}
+
+function safeLocalRemove(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage SecurityError in strict cross-origin iframe contexts
+  }
+}
+
+function safeSessionGet(key: string): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore storage SecurityError in strict cross-origin iframe contexts
+  }
+}
+
+function safeSessionRemove(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage SecurityError in strict cross-origin iframe contexts
+  }
+}
+
 function checkSessionActive(): boolean {
   if (typeof window === 'undefined') return true;
-  const expiresAtStr = localStorage.getItem('session_expires_at');
-  const lastActiveStr = localStorage.getItem('session_last_active');
+  const expiresAtStr = safeLocalGet('session_expires_at');
+  const lastActiveStr = safeLocalGet('session_last_active');
 
   const now = Date.now();
 
@@ -94,14 +152,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearSessionStorage = () => {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('active_user_id');
-      localStorage.removeItem('cached_current_user');
-      localStorage.removeItem('session_expires_at');
-      localStorage.removeItem('session_last_active');
-      localStorage.removeItem('session_remember_me');
-      try {
-        sessionStorage.removeItem('active_admin_session');
-      } catch (e) {}
+      safeLocalRemove('active_user_id');
+      safeLocalRemove('cached_current_user');
+      safeLocalRemove('session_expires_at');
+      safeLocalRemove('session_last_active');
+      safeLocalRemove('session_remember_me');
+      safeSessionRemove('active_admin_session');
     }
   };
 
@@ -139,7 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastPulseSentAt = now;
 
       try {
-        const lastLoginTimeStr = localStorage.getItem('session_last_active');
+        const lastLoginTimeStr = safeLocalGet('session_last_active');
         const res = await fetch('/api/auth/heartbeat', {
           method: 'POST',
           headers: {
@@ -217,7 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const extendSession = () => {
     if (typeof window !== 'undefined' && currentUser) {
-      localStorage.setItem('session_last_active', Date.now().toString());
+      safeLocalSet('session_last_active', Date.now().toString());
     }
   };
 
@@ -245,11 +301,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.success && data.user) {
               const u: User = data.user;
-              localStorage.setItem('active_user_id', u.id);
-              localStorage.setItem('cached_current_user', JSON.stringify(u));
-              localStorage.setItem('session_last_active', Date.now().toString());
-              localStorage.setItem('session_expires_at', (Date.now() + SESSION_LIFETIME_REMEMBER_MS).toString());
-              localStorage.setItem('session_remember_me', 'true');
+              safeLocalSet('active_user_id', u.id);
+              safeLocalSet('cached_current_user', JSON.stringify(u));
+              safeLocalSet('session_last_active', Date.now().toString());
+              safeLocalSet('session_expires_at', (Date.now() + SESSION_LIFETIME_REMEMBER_MS).toString());
+              safeLocalSet('session_remember_me', 'true');
               setCurrentUser(u);
               setPortalHandoffNotice(null);
 
@@ -292,7 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // 1. Validate server-side HttpOnly session cookie via GET /api/auth/me before loading users
         const hadLocalSession = Boolean(
-          localStorage.getItem('active_user_id') || localStorage.getItem('cached_current_user')
+          safeLocalGet('active_user_id') || safeLocalGet('cached_current_user')
         );
         const sessionValid = checkSessionActive();
         if (!sessionValid) {
@@ -323,7 +379,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const isRootAdmin = isDefaultAdminUser(verifiedUser);
-        const hasActiveAdminSession = sessionStorage.getItem('active_admin_session') === 'true';
+        const hasActiveAdminSession = safeSessionGet('active_admin_session') === 'true';
 
         if (isRootAdmin && !hasActiveAdminSession) {
           console.warn('[AUTH SECURITY] Stale default admin session purged.');
@@ -335,14 +391,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         setCurrentUser(verifiedUser);
-        localStorage.setItem('active_user_id', verifiedUser.id);
-        localStorage.setItem('cached_current_user', JSON.stringify(verifiedUser));
-        localStorage.setItem('session_last_active', Date.now().toString());
-        if (!localStorage.getItem('session_expires_at')) {
-          localStorage.setItem('session_expires_at', (Date.now() + SESSION_LIFETIME_NORMAL_MS).toString());
+        safeLocalSet('active_user_id', verifiedUser.id);
+        safeLocalSet('cached_current_user', JSON.stringify(verifiedUser));
+        safeLocalSet('session_last_active', Date.now().toString());
+        if (!safeLocalGet('session_expires_at')) {
+          safeLocalSet('session_expires_at', (Date.now() + SESSION_LIFETIME_NORMAL_MS).toString());
         }
 
-        const cachedStr = localStorage.getItem('cached_users');
+        const cachedStr = safeLocalGet('cached_users');
         if (cachedStr) {
           try {
             const cachedUsers: User[] = JSON.parse(cachedStr);
@@ -364,16 +420,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const users: User[] = await res.json();
           setAvailableUsers(users);
           if (typeof window !== 'undefined') {
-            localStorage.setItem('cached_users', JSON.stringify(users));
-            const currentActiveId = localStorage.getItem('active_user_id');
+            safeLocalSet('cached_users', JSON.stringify(users));
+            const currentActiveId = safeLocalGet('active_user_id');
             if (currentActiveId && checkSessionActive()) {
               const freshUser = users.find((u) => u.id === currentActiveId);
               if (freshUser) {
                 const isRoot = isDefaultAdminUser(freshUser);
-                const hasAdminTab = sessionStorage.getItem('active_admin_session') === 'true';
+                const hasAdminTab = safeSessionGet('active_admin_session') === 'true';
                 if (!isRoot || hasAdminTab) {
                   setCurrentUser(freshUser);
-                  localStorage.setItem('cached_current_user', JSON.stringify(freshUser));
+                  safeLocalSet('cached_current_user', JSON.stringify(freshUser));
                 }
               }
             }
@@ -413,20 +469,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // SECURITY: Root admin sessions are session-only and never given 30-day persistence
         if (isRootAdmin) {
-          try {
-            sessionStorage.setItem('active_admin_session', 'true');
-          } catch (e) {}
+          safeSessionSet('active_admin_session', 'true');
         }
 
         const effectiveRememberMe = isRootAdmin ? false : rememberMe;
         const lifetime = effectiveRememberMe ? SESSION_LIFETIME_REMEMBER_MS : SESSION_LIFETIME_NORMAL_MS;
         const expiresAt = now + lifetime;
 
-        localStorage.setItem('active_user_id', user.id);
-        localStorage.setItem('cached_current_user', JSON.stringify(user));
-        localStorage.setItem('session_expires_at', expiresAt.toString());
-        localStorage.setItem('session_last_active', now.toString());
-        localStorage.setItem('session_remember_me', effectiveRememberMe ? 'true' : 'false');
+        safeLocalSet('active_user_id', user.id);
+        safeLocalSet('cached_current_user', JSON.stringify(user));
+        safeLocalSet('session_expires_at', expiresAt.toString());
+        safeLocalSet('session_last_active', now.toString());
+        safeLocalSet('session_remember_me', effectiveRememberMe ? 'true' : 'false');
       }
 
       setCurrentUser(user);
@@ -460,20 +514,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isRootAdmin = isDefaultAdminUser(user);
 
         if (isRootAdmin) {
-          try {
-            sessionStorage.setItem('active_admin_session', 'true');
-          } catch (e) {}
+          safeSessionSet('active_admin_session', 'true');
         }
 
         const effectiveRememberMe = isRootAdmin ? false : rememberMe;
         const lifetime = effectiveRememberMe ? SESSION_LIFETIME_REMEMBER_MS : SESSION_LIFETIME_NORMAL_MS;
         const expiresAt = now + lifetime;
 
-        localStorage.setItem('active_user_id', user.id);
-        localStorage.setItem('cached_current_user', JSON.stringify(user));
-        localStorage.setItem('session_expires_at', expiresAt.toString());
-        localStorage.setItem('session_last_active', now.toString());
-        localStorage.setItem('session_remember_me', effectiveRememberMe ? 'true' : 'false');
+        safeLocalSet('active_user_id', user.id);
+        safeLocalSet('cached_current_user', JSON.stringify(user));
+        safeLocalSet('session_expires_at', expiresAt.toString());
+        safeLocalSet('session_last_active', now.toString());
+        safeLocalSet('session_remember_me', effectiveRememberMe ? 'true' : 'false');
       }
 
       setCurrentUser(user);
@@ -497,7 +549,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (updated) {
             setCurrentUser(updated);
             if (typeof window !== 'undefined') {
-              localStorage.setItem('cached_current_user', JSON.stringify(updated));
+              safeLocalSet('cached_current_user', JSON.stringify(updated));
             }
           }
         }
@@ -519,7 +571,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const updated: User = await res.json();
         setCurrentUser(updated);
         if (typeof window !== 'undefined') {
-          localStorage.setItem('cached_current_user', JSON.stringify(updated));
+          safeLocalSet('cached_current_user', JSON.stringify(updated));
         }
         setAvailableUsers((prev) =>
           prev.map((u) => (u.id === updated.id ? updated : u))

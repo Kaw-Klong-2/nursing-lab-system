@@ -1043,7 +1043,8 @@ export interface Kong006TemplateFields {
   PAGE_1: string;
   PAGE_2: string;
   LINE_SUBMIT_TO: string;
-  LINE_BORROWER_INFO: string;
+  LINE_BORROWER_NAME_POS: string;
+  LINE_BORROWER_AFFIL: string;
   LINE_CONTACT_INFO: string;
   LINE_LOAN_SOURCE: string;
   LINE_LOAN_PURPOSE: string;
@@ -1088,17 +1089,22 @@ export function buildKong006Fields(round: ProcurementRoundDTO): Kong006TemplateF
   const phoneVal = cleanSingleSpace(borrower.phone || '') || '………………';
   const emailVal = cleanSingleSpace(borrower.email || '') || '……………………';
 
-  // บรรทัด ข้าพเจ้า...ตำแหน่ง... สังกัด...จังหวัด... (ปรับความยาวไข่ปลาให้จบพอดี 2 บรรทัด)
-  const nameSlotW = Math.max(thaiVisualWidth(nameVal) + 3, 20);
-  const line1Used = 6 + nameSlotW + 5 + thaiVisualWidth(posVal);
-  const posDotsLeft = line1Used > 70 ? 1 : 2;
-  const nameDots = line1Used > 70 ? 1 : Math.max(1, Math.round((nameSlotW - thaiVisualWidth(nameVal)) / 3));
-  const line1Str = `ข้าพเจ้า${'…'.repeat(nameDots)}${nameVal}${'…'.repeat(nameDots)}ตำแหน่ง${'…'.repeat(posDotsLeft)}${posVal}`;
+  // บรรทัดที่ 1 (ย่อหน้า): ข้าพเจ้า…[ชื่อ]…ตำแหน่ง…[ตำแหน่ง]… (ปรับไข่ปลาให้จบใน 1 บรรทัด)
+  const nameW = thaiVisualWidth(nameVal);
+  const posW = thaiVisualWidth(posVal);
+  const line1FixedW = 11; // ข้าพเจ้า (6) + ตำแหน่ง (5)
+  const line1FreeW = Math.max(0, 75 - line1FixedW - nameW - posW);
+  const line1TotalDots = Math.max(4, Math.round(line1FreeW / 1.5));
+  const nameLeftDots = Math.max(1, Math.min(3, Math.round(line1TotalDots * 0.18)));
+  const nameRightDots = Math.max(1, Math.min(3, Math.round(line1TotalDots * 0.18)));
+  const posLeftDots = Math.max(1, Math.min(3, Math.round(line1TotalDots * 0.18)));
+  const posRightDots = Math.max(1, line1TotalDots - nameLeftDots - nameRightDots - posLeftDots);
+  const lineBorrowerNamePos = `ข้าพเจ้า${'…'.repeat(nameLeftDots)}${nameVal}${'…'.repeat(nameRightDots)}ตำแหน่ง${'…'.repeat(posLeftDots)}${posVal}${'…'.repeat(posRightDots)}`;
 
-  const affSlot = padEllipsisAround(affVal, 36, 0.18, 2);
-  const provSlot = padEllipsisAround(provVal, 34, 0.2, 2);
-  const line2Str = `สังกัด${affSlot}จังหวัด${provSlot}`;
-  const borrowerInfoLine = `${line1Str} ${line2Str}`;
+  // บรรทัดที่ 2 (ชิดซ้าย ขึ้นบรรทัดใหม่เสมอ): สังกัด……[สังกัด]……จังหวัด……[จังหวัด]……
+  const affSlot = padEllipsisAround(affVal, 38, 0.2, 2);
+  const provSlot = padEllipsisAround(provVal, 33, 0.25, 2);
+  const lineBorrowerAffil = `สังกัด${affSlot}จังหวัด${provSlot}`;
 
   const sourceYearText = cleanSingleSpace(f(`${signers.defaultLoanSourceTemplate} ${round.fiscalYear}`));
   const purposeText = cleanSingleSpace(f(`จัดซื้อ${round.materialCategory} จำนวน ${normalizedCount} รายการ`));
@@ -1108,7 +1114,8 @@ export function buildKong006Fields(round: ProcurementRoundDTO): Kong006TemplateF
     PAGE_1: f('1'),
     PAGE_2: f('2'),
     LINE_SUBMIT_TO: `ยื่นต่อ${padEllipsisAround(affVal, 52, 0.35, 3)}`,
-    LINE_BORROWER_INFO: borrowerInfoLine,
+    LINE_BORROWER_NAME_POS: lineBorrowerNamePos,
+    LINE_BORROWER_AFFIL: lineBorrowerAffil,
     LINE_CONTACT_INFO: `เบอร์โทรศัพท์ (ที่ติดต่อได้) ${padEllipsisAround(phoneVal, 22, 0.25, 2)}E-mail${padEllipsisAround(emailVal, 26, 0.25, 2)}`,
     LINE_LOAN_SOURCE: `มีความประสงค์ขอยืมเงินจาก${padEllipsisAround(sourceYearText, 62, 0.15, 2)}`,
     LINE_LOAN_PURPOSE: `เพื่อเป็นค่าใช้จ่ายในการ${padEllipsisAround(purposeText, 48, 0.28, 2)}ดังรายละเอียดต่อไปนี้`,

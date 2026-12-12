@@ -1,7 +1,7 @@
 # Graph Report - admin_only_menu  (2026-12-12)
 
 ## Corpus Check
-- 372 files · ~964,746 words
+- 372 files · ~964,845 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 6, .example 1, .prisma 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f4aff5e4`
+- Built from commit: `8ec6715c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -144,12 +144,12 @@
   src/components/maintenance/MaintenanceAttachmentViewerModal.tsx → src/lib/maintenance-attachments.ts
 - `GET()` --calls--> `parseBangkokDateTime()`  [EXTRACTED]
   src/app/api/borrow/availability/route.ts → src/lib/date-time-utils.ts
-- `DELETE()` --calls--> `invalidateCache()`  [EXTRACTED]
-  src/app/api/room-bookings/[id]/route.ts → src/lib/cache.ts
 - `GET()` --calls--> `requireActiveActor()`  [EXTRACTED]
   src/app/api/admin/procurement/rounds/[id]/route.ts → src/lib/viewer-guard.ts
-- `BatchStockInModal()` --calls--> `ThaiDatePicker()`  [EXTRACTED]
-  src/components/procurement/BatchStockInModal.tsx → src/components/common/ThaiDatePicker.tsx
+- `DELETE()` --calls--> `invalidateCache()`  [EXTRACTED]
+  src/app/api/room-bookings/[id]/route.ts → src/lib/cache.ts
+- `normalizeItemForDocument()` --calls--> `mergeParentAndSingleSubName()`  [EXTRACTED]
+  src/lib/procurement-docx.ts → src/lib/procurement-types.ts
 
 ## Import Cycles
 - 2-file cycle: `src/components/borrow/BorrowCatalogBrowser.tsx -> src/components/borrow/BorrowCheckoutDrawer.tsx -> src/components/borrow/BorrowCatalogBrowser.tsx`
@@ -511,15 +511,15 @@ Nodes (5): fs, path, prisma, { PrismaClient }, XLSX
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `next` connect `next` to `inventory/page.tsx`, `executive/stats/route.ts`, `ku-drive.ts`, `chatbot.ts`, `useAuth`, `invalidateCache`, `requireActiveActor`, `course-subgroup-utils.ts`, `date-time-utils.ts`, `ProcurementRoundWorkspace.tsx`, `session.ts`, `xlsx`, `app/page.tsx`, `borrow/page.tsx`, `google-drive.ts`, `lucide-react`, `dependencies`, `rounds/[id]/route.ts`, `maintenance/page.tsx`, `maintenance-attachments.ts`, `procurement-server.ts`, `createNotification`, `ac-memo-docx.ts`, `react`, `Sidebar.tsx`, `auth-security.ts`, `devDependencies`, `chatbot/route.ts`, `room-schedules/route.ts`, `maintenance/[id]/route.ts`, `items/bulk/route.ts`, `date-time-utils.ts`, `broadcast/route.ts`, `NotificationBell.tsx`, `enrollments/route.ts`, `quick-action/route.ts`, `borrow/page.tsx`, `borrow/[id]/route.ts`, `ChatMarkdown.tsx`, `upload/route.ts`, `logActivity`, `ebooks/page.tsx`, `ViewerModeGuard.tsx`?**
-  _High betweenness centrality (0.222) - this node is a cross-community bridge._
+  _High betweenness centrality (0.206) - this node is a cross-community bridge._
 - **Should `next` be split into smaller, more focused modules?**
   _Cohesion score 0.03956043956043956 - nodes in this community are weakly interconnected._
 - **Why does `@prisma/client` connect `@prisma/client` to `next`, `requireActiveActor`, `course-subgroup-utils.ts`, `xlsx`, `dependencies`, `rounds/[id]/route.ts`, `procurement-server.ts`, `xlsx`, `generate_consumables_excel.js`, `import_consumables.js`, `devDependencies`, `generate_sample_excel_reports.js`, `simulate_full_system.js`, `update_riester_omron.js`, `seed.js`, `restore-backup.mjs`, `ref_path`, `borrow/[id]/route.ts`, `logActivity`, `sync_master_excel_from_db.js`, `audit_all_missing_images.js`, `fix_fms_reorder.js`, `list_consumables.js`, `seed_august_ac_logs.js`, `execute_brand_model_fix.js`, `reorder_sim_and_fms.js`, `seed_demo_manual_data.js`, `seed_september_ac_logs.js`, `update_ng_images.js`, `update_specific_images.js`, `update_sam_images.js`?**
-  _High betweenness centrality (0.107) - this node is a cross-community bridge._
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
 - **Should `inventory/page.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.07207207207207207 - nodes in this community are weakly interconnected._
-- **Why does `prisma` connect `next` to `inventory/page.tsx`, `executive/stats/route.ts`, `invalidateCache`, `requireActiveActor`, `chatbot-engine.ts`, `course-subgroup-utils.ts`, `date-time-utils.ts`, `session.ts`, `chatbot-gemini.ts`, `google-drive.ts`, `rounds/[id]/route.ts`, `procurement-server.ts`, `createNotification`, `chatbot-sql-engine.ts`, `ac-memo-docx.ts`, `auth-security.ts`, `chatbot/route.ts`, `room-schedules/route.ts`, `maintenance/[id]/route.ts`, `items/bulk/route.ts`, `chatbot-admin-actions.ts`, `date-time-utils.ts`, `broadcast/route.ts`, `NotificationBell.tsx`, `enrollments/route.ts`, `quick-action/route.ts`, `borrow/[id]/route.ts`, `upload/route.ts`, `logActivity`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+- **Why does `react` connect `lucide-react` to `inventory/page.tsx`, `chatbot.ts`, `useAuth`, `date-time-utils.ts`, `ProcurementRoundWorkspace.tsx`, `xlsx`, `app/page.tsx`, `borrow/page.tsx`, `dependencies`, `CourseEnrollmentModal.tsx`, `ThaiDatePicker.tsx`, `maintenance/page.tsx`, `maintenance-attachments.ts`, `BorrowCatalogBrowser.tsx`, `ac-memo-docx.ts`, `react`, `Sidebar.tsx`, `devDependencies`, `NotificationBell.tsx`, `borrow/page.tsx`, `ChatMarkdown.tsx`, `ebooks/page.tsx`, `ProcurementPreviewModal.tsx`, `ViewerModeGuard.tsx`?**
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Should `chatbot.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.12682926829268293 - nodes in this community are weakly interconnected._
 - **Should `drawio_extract.py` be split into smaller, more focused modules?**

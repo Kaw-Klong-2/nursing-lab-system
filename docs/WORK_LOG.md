@@ -17,6 +17,13 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-12] แยกบรรทัด "สังกัด... จังหวัด..." ในแบบ กง.006 ขึ้นบรรทัดใหม่เสมอทั้ง Word และพรีวิว A4
+- **หมวดหมู่**: Admin-Only Procurement — Official Finance Form (`แบบ กง.006`)
+- **สิ่งที่ดำเนินการ**:
+  - แยกย่อหน้าข้อมูลผู้ยืมใน `public/templates/kong006-template.docx`, `src/lib/procurement-docx.ts` และ `src/lib/procurement-preview-html.ts` ออกเป็น 2 บรรทัดแยกกันชัดเจน (`{{LINE_BORROWER_NAME_POS}}`: `ข้าพเจ้า…[ชื่อ]…ตำแหน่ง…[ตำแหน่ง]…` และ `{{LINE_BORROWER_AFFIL}}`: `สังกัด…[สังกัด]…จังหวัด…[จังหวัด]…`) เพื่อให้คำว่า `สังกัด` อยู่ขึ้นต้นบรรทัดที่ 2 ชิดซ้ายเสมอ ไม่ลอยไปต่อท้ายตำแหน่งแม้ชื่อตำแหน่งจะสั้น
+- **ไฟล์สำคัญที่แก้ไข**: `public/templates/kong006-template.docx`, `src/lib/procurement-docx.ts`, `src/lib/procurement-preview-html.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit` 0 error, `npm run librarian:audit` ผ่าน 100%)
+
 ### [2026-12-12] เพิ่มปฏิทินไทย (พ.ศ.) แบบคลิกเด้งได้ทุกจุด (`ThaiDatePicker`) แทนช่อง `<input type="date">` ในระบบจัดซื้อวัสดุ
 - **หมวดหมู่**: Admin-Only Procurement UX & Date Picker
 - **สิ่งที่ดำเนินการ**:

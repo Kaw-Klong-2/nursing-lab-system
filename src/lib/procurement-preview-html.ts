@@ -337,7 +337,8 @@ export function renderProcurementPreviewHtml(
           </tr>
           <tr>
             <td colspan="2">
-              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_BORROWER_INFO)}</div>
+              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_BORROWER_NAME_POS)}</div>
+              <div class="thai-dist">${escapeHtml(k.LINE_BORROWER_AFFIL)}</div>
               <div class="thai-dist">${escapeHtml(k.LINE_CONTACT_INFO)}</div>
               <div class="thai-dist">${escapeHtml(k.LINE_LOAN_SOURCE)}</div>
               <div class="thai-dist">${escapeHtml(k.LINE_LOAN_PURPOSE)}</div>

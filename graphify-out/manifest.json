@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797093803.0110936,
-    "seen": 1797093867.6586447,
-    "ast_hash": "06c4a6d38751706cd6633456053114de",
+    "mtime": 1797094008.4308355,
+    "seen": 1797094041.7647514,
+    "ast_hash": "fb83589abcbf799c4b52038c5ce86d55",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3942,15 +3942,15 @@
     "semantic_hash": ""
   },
   "src/lib/procurement-docx.ts": {
-    "mtime": 1797093486.0842392,
-    "seen": 1797093576.9795206,
-    "ast_hash": "599bfe5e79e3955d0e6abea747333703",
+    "mtime": 1797093995.9162245,
+    "seen": 1797094041.7642314,
+    "ast_hash": "0d12e85817b74c1b92603d528bcd7d5f",
     "semantic_hash": ""
   },
   "src/lib/procurement-preview-html.ts": {
-    "mtime": 1797093486.5027835,
-    "seen": 1797093576.979528,
-    "ast_hash": "c6c12b2560516090b3c060f2d3c0f643",
+    "mtime": 1797093996.510385,
+    "seen": 1797094041.764234,
+    "ast_hash": "2d4486cb7960b4fb9c0627b7a67f470b",
     "semantic_hash": ""
   },
   "src/lib/procurement-seed-data.ts": {

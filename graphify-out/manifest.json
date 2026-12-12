@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797094008.4308355,
-    "seen": 1797094041.7647514,
-    "ast_hash": "fb83589abcbf799c4b52038c5ce86d55",
+    "mtime": 1797094769.078633,
+    "seen": 1797094843.7677135,
+    "ast_hash": "428c33368e2914fea677ac1164c72fba",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3918,9 +3918,9 @@
     "semantic_hash": ""
   },
   "src/components/procurement/ProcurementPreviewModal.tsx": {
-    "mtime": 1797090949.8344219,
-    "seen": 1797091220.461869,
-    "ast_hash": "af99169515b65cbafddfc5661cb6d4f2",
+    "mtime": 1797094752.49499,
+    "seen": 1797094843.7658684,
+    "ast_hash": "10d8cd703b56e9dfef9e7918d352f6bc",
     "semantic_hash": ""
   },
   "src/components/procurement/ProcurementRoundWorkspace.tsx": {
@@ -3942,15 +3942,15 @@
     "semantic_hash": ""
   },
   "src/lib/procurement-docx.ts": {
-    "mtime": 1797093995.9162245,
-    "seen": 1797094041.7642314,
-    "ast_hash": "0d12e85817b74c1b92603d528bcd7d5f",
+    "mtime": 1797094657.6700675,
+    "seen": 1797094843.7662604,
+    "ast_hash": "52a4dc80a33bacc72b5e7beb10133bb0",
     "semantic_hash": ""
   },
   "src/lib/procurement-preview-html.ts": {
-    "mtime": 1797093996.510385,
-    "seen": 1797094041.764234,
-    "ast_hash": "2d4486cb7960b4fb9c0627b7a67f470b",
+    "mtime": 1797094751.861022,
+    "seen": 1797094843.766266,
+    "ast_hash": "fc9d47e2eb398f1880180361f97c6aca",
     "semantic_hash": ""
   },
   "src/lib/procurement-seed-data.ts": {

@@ -546,7 +546,6 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
           verticalAlign: VerticalAlign.CENTER,
           borders: CELL_BORDERS,
           margins: { top: 80, bottom: 80, left: 80, right: 80 },
-          shading: { fill: 'F1F5F9' },
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
@@ -1296,7 +1295,6 @@ export async function generateStep3SettlementBundleDocxBlob(
             width: { size: pCols[i], type: WidthType.DXA },
             verticalAlign: VerticalAlign.CENTER,
             borders: CELL_BORDERS,
-            shading: { fill: 'F1F5F9' },
             margins: { top: 60, bottom: 60, left: 50, right: 50 },
             children: [
               new Paragraph({
@@ -1683,22 +1681,31 @@ export async function generateStep3SettlementBundleDocxBlob(
       children.push(new Paragraph({ children: [new PageBreak()] }));
     }
 
-    const rDate = round.step3DocDate ? new Date(round.step3DocDate) : new Date();
-    const validRDate = !Number.isNaN(rDate.getTime()) ? rDate : new Date();
-    const rMonth = THAI_MONTHS[validRDate.getMonth()];
-    const rYear = f(validRDate.getFullYear() + 543);
+    const padUnderline = (text: string, targetChars: number, leftRatio = 0.25): string => {
+      const clean = cleanSingleSpace(text);
+      const w = thaiVisualWidth(clean);
+      const padTotal = Math.max(4, Math.round((targetChars - w) * 1.6));
+      const leftPad = Math.max(2, Math.round(padTotal * leftRatio));
+      const rightPad = Math.max(2, padTotal - leftPad);
+      return `${'\u00A0'.repeat(leftPad)}${clean}${'\u00A0'.repeat(rightPad)}`;
+    };
+
+    const rCol0 = 7369;
+    const rCol1 = 1982;
+    const rTableWidth = rCol0 + rCol1; // 9351 DXA ตามแบบฟอร์มต้นฉบับการเงิน
 
     const receiptTable = new Table({
-      width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+      width: { size: rTableWidth, type: WidthType.DXA },
       layout: TableLayoutType.FIXED,
-      columnWidths: [7287, 2300],
+      columnWidths: [rCol0, rCol1],
       rows: [
         new TableRow({
+          height: { value: 710, rule: 'atLeast' },
           children: [
             new TableCell({
-              width: { size: 7287, type: WidthType.DXA },
+              width: { size: rCol0, type: WidthType.DXA },
+              verticalAlign: VerticalAlign.CENTER,
               borders: CELL_BORDERS,
-              shading: { fill: 'F1F5F9' },
               margins: { top: 80, bottom: 80, left: 100, right: 100 },
               children: [
                 new Paragraph({
@@ -1708,43 +1715,84 @@ export async function generateStep3SettlementBundleDocxBlob(
               ],
             }),
             new TableCell({
-              width: { size: 2300, type: WidthType.DXA },
+              width: { size: rCol1, type: WidthType.DXA },
+              verticalAlign: VerticalAlign.CENTER,
               borders: CELL_BORDERS,
-              shading: { fill: 'F1F5F9' },
-              margins: { top: 80, bottom: 80, left: 100, right: 100 },
+              margins: { top: 80, bottom: 80, left: 80, right: 80 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
-                  children: [run('จำนวนเงิน (บาท)', { bold: true, size: 32 })],
+                  spacing: { before: 0, after: 0, line: LINE_SPACING },
+                  children: [run('จำนวนเงิน', { bold: true, size: 32 })],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0, line: LINE_SPACING },
+                  children: [run('(บาท)', { bold: true, size: 32 })],
                 }),
               ],
             }),
           ],
         }),
         new TableRow({
-          height: { value: 2400, rule: 'atLeast' },
           children: [
             new TableCell({
-              width: { size: 7287, type: WidthType.DXA },
+              width: { size: rCol0, type: WidthType.DXA },
               verticalAlign: VerticalAlign.TOP,
               borders: CELL_BORDERS,
-              margins: { top: 140, bottom: 140, left: 120, right: 120 },
+              margins: { top: 120, bottom: 120, left: 120, right: 120 },
               children: [
                 new Paragraph({
-                  spacing: { line: LINE_SPACING },
-                  children: [run(`${round.materialCategory}`, { size: 32 })],
+                  spacing: { before: 0, after: 0, line: 276 },
+                  children: [run(cleanSingleSpace(round.materialCategory), { size: 32 })],
                 }),
+                new Paragraph({ spacing: { before: 0, after: 0, line: 276 }, children: [run('', { size: 32 })] }),
                 new Paragraph({
-                  spacing: { before: 60, line: LINE_SPACING },
-                  children: [run(f(`สัญญายืมเงินเลขที่ ${contractNo}`), { size: 32 })],
+                  spacing: { before: 0, after: 0, line: 276 },
+                  children: [run(cleanSingleSpace(f(`สัญญายืมเงินเลขที่ ${contractNo}`)), { size: 32 })],
+                }),
+                new Paragraph({ spacing: { before: 0, after: 0, line: 276 }, children: [run('', { size: 32 })] }),
+                new Paragraph({ spacing: { before: 0, after: 0, line: 276 }, children: [run('', { size: 32 })] }),
+                new Paragraph({ spacing: { before: 0, after: 0, line: 276 }, children: [run('', { size: 32 })] }),
+                new Paragraph({ spacing: { before: 0, after: 0, line: 276 }, children: [run('', { size: 32 })] }),
+                new Paragraph({ spacing: { before: 0, after: 0, line: 276 }, children: [run('', { size: 32 })] }),
+              ],
+            }),
+            new TableCell({
+              width: { size: rCol1, type: WidthType.DXA },
+              verticalAlign: VerticalAlign.TOP,
+              borders: CELL_BORDERS,
+              margins: { top: 120, bottom: 120, left: 80, right: 100 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { before: 0, after: 0, line: 276 },
+                  children: [run(f(formatMoney(totalActual)), { size: 32 })],
+                }),
+              ],
+            }),
+          ],
+        }),
+        new TableRow({
+          height: { value: 585, rule: 'atLeast' },
+          children: [
+            new TableCell({
+              width: { size: rCol0, type: WidthType.DXA },
+              verticalAlign: VerticalAlign.CENTER,
+              borders: CELL_BORDERS,
+              margins: { top: 80, bottom: 80, left: 120, right: 120 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [run('รวมเป็นเงิน', { size: 32 })],
                 }),
               ],
             }),
             new TableCell({
-              width: { size: 2300, type: WidthType.DXA },
-              verticalAlign: VerticalAlign.TOP,
+              width: { size: rCol1, type: WidthType.DXA },
+              verticalAlign: VerticalAlign.CENTER,
               borders: CELL_BORDERS,
-              margins: { top: 140, bottom: 140, left: 80, right: 100 },
+              margins: { top: 80, bottom: 80, left: 80, right: 100 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.RIGHT,
@@ -1754,27 +1802,54 @@ export async function generateStep3SettlementBundleDocxBlob(
             }),
           ],
         }),
+      ],
+    });
+
+    const receiptSignerTable = new Table({
+      width: { size: rTableWidth, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      columnWidths: [4351, 5000],
+      borders: {
+        top: NO_BORDER,
+        bottom: NO_BORDER,
+        left: NO_BORDER,
+        right: NO_BORDER,
+        insideHorizontal: NO_BORDER,
+        insideVertical: NO_BORDER,
+      },
+      rows: [
         new TableRow({
+          cantSplit: true,
           children: [
             new TableCell({
-              width: { size: 7287, type: WidthType.DXA },
-              borders: CELL_BORDERS,
-              margins: { top: 80, bottom: 80, left: 120, right: 120 },
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.RIGHT,
-                  children: [run('รวมเป็นเงิน', { bold: true, size: 32 })],
-                }),
-              ],
+              width: { size: 4351, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
+              children: [new Paragraph({ text: '' })],
             }),
             new TableCell({
-              width: { size: 2300, type: WidthType.DXA },
-              borders: CELL_BORDERS,
-              margins: { top: 80, bottom: 80, left: 80, right: 100 },
+              width: { size: 5000, type: WidthType.DXA },
+              borders: NO_CELL_BORDERS,
               children: [
                 new Paragraph({
-                  alignment: AlignmentType.RIGHT,
-                  children: [run(f(formatMoney(totalActual)), { bold: true, size: 32 })],
+                  spacing: { before: 360, after: 0, line: 276 },
+                  children: [
+                    run('(ลงชื่อ) ', { size: 32 }),
+                    run('\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0ส่งใช้คืนเงินยืม\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0', { size: 32, underline: true }),
+                    run(' ผู้รับเงิน', { size: 32 }),
+                  ],
+                }),
+                new Paragraph({
+                  spacing: { before: 560, after: 40, line: 276 },
+                  children: [
+                    run('(ลงชื่อ) ', { size: 32 }),
+                    run('\u00A0'.repeat(28), { size: 32, underline: true }),
+                    run(' ผู้จ่ายเงิน', { size: 32 }),
+                  ],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 0, line: 276 },
+                  children: [run(`(${cleanSingleSpace(borrower.fullName)})`, { size: fitSignerSize(`(${borrower.fullName})`, 46) })],
                 }),
               ],
             }),
@@ -1783,60 +1858,68 @@ export async function generateStep3SettlementBundleDocxBlob(
       ],
     });
 
+    const bAddrNo = cleanSingleSpace(borrower.addressNo || '');
+    const bSubdist = cleanSingleSpace(borrower.subdistrict || '');
+    const bDist = cleanSingleSpace(borrower.district || '');
+    const bProv = cleanSingleSpace(borrower.addressProvince || '');
+    const totalWords = numberToThaiBahtText(totalActual);
+
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 120, after: 200 },
-        children: [run('ใบสำคัญรับเงิน', { bold: true, size: 42 })],
+        spacing: { before: 80, after: 220 },
+        children: [run('ใบสำคัญรับเงิน', { bold: true, size: 36 })],
       }),
       new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { before: 40, after: 160, line: LINE_SPACING },
-        children: [run(`วันที่ \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 เดือน ${rMonth} พ.ศ. ${rYear}`, { size: 32 })],
-      }),
-      new Paragraph({
-        indent: { firstLine: 720 },
-        spacing: { before: 40, after: 60, line: LINE_SPACING },
+        indent: { left: 4536 },
+        spacing: { before: 20, after: 80, line: 276 },
         children: [
-          run(
-            cleanSingleSpace(
-              f(`ข้าพเจ้า ${borrower.fullName} อยู่บ้านเลขที่ ${borrower.addressNo || '..............'}`)
-            ),
-            { size: 32 }
-          ),
+          run('วันที่', { size: 32 }),
+          run('\u00A0'.repeat(11), { size: 32, underline: true }),
+          run('เดือน', { size: 32 }),
+          run('\u00A0'.repeat(22), { size: 32, underline: true }),
+          run('พ.ศ.', { size: 32 }),
+          run('\u00A0'.repeat(10), { size: 32, underline: true }),
         ],
       }),
       new Paragraph({
-        spacing: { before: 20, after: 60, line: LINE_SPACING },
+        indent: { firstLine: 1134 },
+        spacing: { before: 20, after: 40, line: 276 },
         children: [
-          run(
-            cleanSingleSpace(
-              f(
-                `ตำบล/แขวง ${borrower.subdistrict || '..................'} อำเภอ/เขต ${borrower.district || '..................'} จังหวัด ${borrower.addressProvince || '..................'}`
-              )
-            ),
-            { size: 32 }
-          ),
+          run('ข้าพเจ้า', { size: 32 }),
+          run(padUnderline(borrower.fullName, 36, 0.35), { size: 32, underline: true }),
+          run('อยู่บ้านเลขที่', { size: 32 }),
+          run(bAddrNo ? padUnderline(f(bAddrNo), 16, 0.3) : '\u00A0'.repeat(22), { size: 32, underline: true }),
         ],
       }),
       new Paragraph({
-        spacing: { before: 20, after: 180, line: LINE_SPACING },
-        children: [run('ได้รับเงินจาก คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ดังรายการต่อไปนี้', { size: 32 })],
+        spacing: { before: 20, after: 40, line: 276 },
+        children: [
+          run('ตำบล/แขวง', { size: 32 }),
+          run(bSubdist ? padUnderline(bSubdist, 20, 0.25) : '\u00A0'.repeat(24), { size: 32, underline: true }),
+          run('อำเภอ/เขต', { size: 32 }),
+          run(bDist ? padUnderline(bDist, 20, 0.25) : '\u00A0'.repeat(24), { size: 32, underline: true }),
+          run('จังหวัด', { size: 32 }),
+          run(bProv ? padUnderline(bProv, 16, 0.3) : '\u00A0'.repeat(20), { size: 32, underline: true }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { before: 20, after: 200, line: 276 },
+        children: [
+          run('ได้รับเงินจาก', { size: 32 }),
+          run('\u00A0\u00A0\u00A0\u00A0คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0', { size: 32, underline: true }),
+          run('ดังรายการต่อไปนี้', { size: 32 }),
+        ],
       }),
       receiptTable,
       new Paragraph({
-        spacing: { before: 180, after: 220, line: LINE_SPACING },
+        spacing: { before: 220, after: 120, line: 276 },
         children: [
-          run('จำนวนเงิน (ตัวอักษร) ', { bold: true, size: 32 }),
-          run(`(${numberToThaiBahtText(totalActual)})`, { size: 32 }),
+          run('จำนวนเงิน (ตัวอักษร)\u00A0\u00A0\u00A0\u00A0', { size: 32 }),
+          run(padUnderline(totalWords, 54, 0.12), { size: 32, underline: true }),
         ],
       }),
-      buildRightSignerTable([
-        '(ลงชื่อ)   ส่งใช้คืนเงินยืม   ผู้รับเงิน',
-        ' ',
-        '(ลงชื่อ) .............................................. ผู้จ่ายเงิน',
-        `(${borrower.fullName})`,
-      ])
+      receiptSignerTable
     );
   }
 

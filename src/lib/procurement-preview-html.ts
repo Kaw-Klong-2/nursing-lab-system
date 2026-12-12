@@ -1,4 +1,4 @@
-import { formatDigits, THAI_MONTHS } from '@/lib/ac-memo-docx';
+import { formatDigits } from '@/lib/ac-memo-docx';
 import { escapeHtml } from '@/lib/html-escape';
 import {
   buildKong006Fields,
@@ -27,6 +27,10 @@ export type ProcurementPreviewType =
   | 'STEP3_SUMMARY'
   | 'STEP3_SETTLEMENT'
   | 'STEP3_RECEIPT';
+
+export interface ProcurementPreviewOptions {
+  highlightDynamic?: boolean;
+}
 
 const A4_BASE_CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
@@ -88,12 +92,12 @@ const A4_BASE_CSS = `
   .sig-nowrap { white-space: nowrap; font-size: 14.5pt; }
   table.official { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14pt; }
   table.official th, table.official td { border: 1px solid #000; padding: 5px 6px; vertical-align: top; }
-  table.official th { background: #f1f5f9; text-align: center; font-weight: 700; }
+  table.official th { background: transparent; text-align: center; font-weight: 700; }
   table.kong { width: 100%; border-collapse: collapse; font-size: 14.5pt; line-height: 1.38; }
   table.kong td, table.kong th { border: 1px solid #000; padding: 5px 8px; vertical-align: top; }
   table.kong-back { width: 100%; border-collapse: collapse; font-size: 13.5pt; line-height: 1.25; }
   table.kong-back th, table.kong-back td { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; }
-  table.kong-back th { text-align: center; font-weight: 700; }
+  table.kong-back th { background: transparent; text-align: center; font-weight: 700; }
   .kong-page { padding: 10mm 16mm 10mm 16mm !important; }
   .kong-indent { text-indent: 1.25cm; }
   .kong-note { font-size: 13.5pt; line-height: 1.35; margin-top: 8px; }
@@ -101,12 +105,69 @@ const A4_BASE_CSS = `
   .kong-note-sub { padding-left: 2.2cm; }
   .page-head { text-align: center; font-size: 14pt; margin-bottom: 4px; color: #000; }
   .page-foot { text-align: center; font-size: 14pt; margin-top: 10px; color: #000; }
+  /* Receipt Voucher exact underline form styling */
+  .rcp-line { line-height: 1.75; margin: 2px 0; }
+  .rcp-u {
+    display: inline-block;
+    border-bottom: 1px solid #000;
+    line-height: 1.15;
+    padding: 0 6px;
+    text-align: center;
+  }
+  .rcp-u-left {
+    display: inline-block;
+    border-bottom: 1px solid #000;
+    line-height: 1.15;
+    padding: 0 8px;
+    text-align: left;
+  }
+  table.rcp-tbl { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15pt; }
+  table.rcp-tbl th, table.rcp-tbl td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; }
+  table.rcp-tbl th { background: transparent; text-align: center; font-weight: 700; vertical-align: middle; }
+  /* Proofreading highlight mode (Purple in preview, pure Black when printing) */
+  body.proof-mode .dyn-val {
+    color: #7c3aed;
+  }
   @media print {
     body { background: #fff; padding: 0; }
+    body.proof-mode .dyn-val { color: #000 !important; }
     .page { width: auto; min-height: auto; margin: 0; box-shadow: none; page-break-after: always; padding: 12mm 15mm 12mm 22mm; }
     .page:last-child { page-break-after: auto; }
   }
 `;
+
+function dyn(html: string): string {
+  return `<span class="dyn-val">${html}</span>`;
+}
+
+function highlightDynamicValuesInText(rawText: string, dynamicValues: string[]): string {
+  let out = escapeHtml(rawText);
+  // Deduplicate & sort longest first so substrings don't collide
+  const unique = Array.from(new Set(dynamicValues.map((v) => cleanSingleSpace(v)).filter((v) => v && !/^…+$/.test(v) && !/^\.+$/.test(v))))
+    .sort((a, b) => b.length - a.length);
+  for (const val of unique) {
+    const escaped = escapeHtml(val);
+    if (!escaped) continue;
+    // Only wrap occurrences not already inside a dyn-val span
+    out = out.split(escaped).join(`__DYN_START__${escaped}__DYN_END__`);
+  }
+  // Clean nested markers if any substring matched inside a longer match
+  let depth = 0;
+  const parts = out.split(/(__DYN_START__|__DYN_END__)/);
+  let rebuilt = '';
+  for (const part of parts) {
+    if (part === '__DYN_START__') {
+      if (depth === 0) rebuilt += '<span class="dyn-val">';
+      depth++;
+    } else if (part === '__DYN_END__') {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) rebuilt += '</span>';
+    } else {
+      rebuilt += part;
+    }
+  }
+  return rebuilt;
+}
 
 function renderMemoHeaderHtml(opts: {
   sealUrl: string;
@@ -114,7 +175,7 @@ function renderMemoHeaderHtml(opts: {
   departmentLine: string;
   docNo: string;
   docDateText: string;
-  subject: string;
+  subjectHtml: string;
   useThaiDigits: boolean;
 }): string {
   const f = (s: string | number) => escapeHtml(formatDigits(s, opts.useThaiDigits));
@@ -130,10 +191,10 @@ function renderMemoHeaderHtml(opts: {
     <div class="memo-meta">
       <div><span class="bold">ส่วนงาน</span>&nbsp;&nbsp;${f(opts.departmentLine)}</div>
       <div class="memo-meta-row">
-        <div><span class="bold">ที่</span>&nbsp;&nbsp;${f(opts.docNo)}</div>
-        <div><span class="bold">วันที่</span>&nbsp;&nbsp;${f(opts.docDateText)}</div>
+        <div><span class="bold">ที่</span>&nbsp;&nbsp;${dyn(f(opts.docNo))}</div>
+        <div><span class="bold">วันที่</span>&nbsp;&nbsp;${dyn(f(opts.docDateText))}</div>
       </div>
-      <div><span class="bold">เรื่อง</span>&nbsp;&nbsp;${f(opts.subject)}</div>
+      <div><span class="bold">เรื่อง</span>&nbsp;&nbsp;${opts.subjectHtml}</div>
     </div>
   `;
 }
@@ -146,8 +207,10 @@ function fmtQty(qty: number, useThaiDigits: boolean): string {
 export function renderProcurementPreviewHtml(
   round: ProcurementRoundDTO,
   docType: ProcurementPreviewType,
-  sealUrl = '/images/ku-seal.png'
+  sealUrl = '/images/ku-seal.png',
+  options?: ProcurementPreviewOptions
 ): string {
+  const highlightDynamic = options?.highlightDynamic !== false;
   const signers = getRoundSigners(round);
   const borrower = getRoundBorrower(round);
   const normalizedItems = round.items.map(normalizeItemForDocument);
@@ -156,6 +219,15 @@ export function renderProcurementPreviewHtml(
   if (docType === 'STEP1_PRINCIPLE_TOR') {
     const useThai = round.useThaiDigitsStep12;
     const f = (s: string | number) => escapeHtml(formatDigits(s, useThai));
+    const catHtml = dyn(f(cleanSingleSpace(round.materialCategory)));
+    const countHtml = dyn(f(normalizedItems.length));
+    const budgetHtml = dyn(f(formatNumberClean(round.budgetLimit)));
+    const budgetWordsHtml = dyn(escapeHtml(numberToThaiBahtText(round.budgetLimit)));
+    const budgetSourceHtml = dyn(f(cleanSingleSpace(round.budgetSource)));
+    const fiscalYearHtml = dyn(f(round.fiscalYear));
+    const reasonHtml = dyn(f(cleanSingleSpace(round.reasonText)));
+    const borrowerNameHtml = dyn(escapeHtml(cleanSingleSpace(borrower.fullName)));
+    const borrowerPosHtml = dyn(escapeHtml(cleanSingleSpace(borrower.positionInCenter)));
 
     pages.push(`
       <div class="page">
@@ -165,20 +237,20 @@ export function renderProcurementPreviewHtml(
           departmentLine: signers.departmentLine,
           docNo: round.step1DocNo || signers.docPrefix,
           docDateText: formatThaiBlankDayMonthYear(round.step1DocDate, useThai),
-          subject: `ขออนุมัติหลักการจัดซื้อ${round.materialCategory} (วงเงินเล็กน้อยตาม ว 804)`,
+          subjectHtml: `ขออนุมัติหลักการจัดซื้อ${catHtml} (${f('วงเงินเล็กน้อยตาม ว 804')})`,
           useThaiDigits: useThai,
         })}
         <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ ฯ')}</p>
-        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`${round.reasonText} จึงจำเป็นต้องจัดซื้อ${round.materialCategory}สำหรับใช้ในการเรียนการสอน จำนวน ${normalizedItems.length} รายการ วงเงินงบประมาณ ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) รายละเอียดดังต่อไปนี้`, useThai)))}</p>
+        <p class="indent thai-dist">${reasonHtml} จึงจำเป็นต้องจัดซื้อ${catHtml}สำหรับใช้ในการเรียนการสอน จำนวน ${countHtml} รายการ วงเงินงบประมาณ ${budgetHtml} บาท (${budgetWordsHtml}) รายละเอียดดังต่อไปนี้</p>
         <div class="sub-indent thai-dist">${f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)')}</div>
-        <div class="sub-indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`2. วงเงินงบประมาณหรือวงเงินที่ประมาณว่าจะซื้อ ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) เบิกจ่ายจาก${round.budgetSource} ประจำปีงบประมาณ พ.ศ. ${round.fiscalYear}`, useThai)))}</div>
-        <div class="sub-indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`3. ราคากลางของพัสดุที่จะซื้อจำนวน ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) (โดยถือว่าวงเงินข้อ 2 เป็นราคากลาง)`, useThai)))}</div>
-        <p class="indent" style="margin-top:8px">${escapeHtml(cleanSingleSpace(`ทั้งนี้ ขอให้ ${borrower.fullName} ${borrower.positionInCenter}`))}</p>
+        <div class="sub-indent thai-dist">${f('2. วงเงินงบประมาณหรือวงเงินที่ประมาณว่าจะซื้อ')} ${budgetHtml} บาท (${budgetWordsHtml}) เบิกจ่ายจาก${budgetSourceHtml} ประจำปีงบประมาณ พ.ศ. ${fiscalYearHtml}</div>
+        <div class="sub-indent thai-dist">${f('3. ราคากลางของพัสดุที่จะซื้อจำนวน')} ${budgetHtml} บาท (${budgetWordsHtml}) (${f('โดยถือว่าวงเงินข้อ 2 เป็นราคากลาง')})</div>
+        <p class="indent" style="margin-top:8px">ทั้งนี้ ขอให้ ${borrowerNameHtml} ${borrowerPosHtml}</p>
         <div class="sub-indent2">${f('1) เป็นผู้รับผิดชอบเพื่อให้เป็นผู้ดำเนินการจัดซื้อ')}</div>
         <div class="sub-indent2">${f('2) เป็นผู้ยืมเงินสำหรับการจัดซื้อ')}</div>
         <div class="sub-indent2">${f('3) เป็นผู้ตรวจรับพัสดุ')}</div>
         <p class="indent thai-dist" style="margin-top:8px">${escapeHtml(cleanSingleSpace(formatDigits(`เพื่อให้การบริหารงานพัสดุมีความคล่องตัวและรวดเร็ว เหมาะสมกับวงเงินการจัดซื้อจัดจ้างที่มีมูลค่าเล็กน้อย จึงเห็นควรดำเนินการตาม ${signers.w804RefText}`, useThai)))}</p>
-        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติหลักการ ให้จัดซื้อ${round.materialCategory}ตามรายการแนบท้าย ภายในวงเงิน ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) และมอบหมายงานคลังและพัสดุ ดำเนินการจัดซื้อตามระเบียบกฎหมายที่เกี่ยวข้องต่อไป`, useThai)))}</p>
+        <p class="indent thai-dist">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติหลักการ ให้จัดซื้อ${catHtml}ตามรายการแนบท้าย ภายในวงเงิน ${budgetHtml} บาท (${budgetWordsHtml}) และมอบหมายงานคลังและพัสดุ ดำเนินการจัดซื้อตามระเบียบกฎหมายที่เกี่ยวข้องต่อไป</p>
         <div class="sig-right">
           <div class="sig-nowrap">(${escapeHtml(signers.chairName)})</div>
           <div class="sig-nowrap">${escapeHtml(signers.chairTitleLine1)}</div>
@@ -209,16 +281,18 @@ export function renderProcurementPreviewHtml(
       .map((item, idx) => {
         const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
         const qtyStr = hasSubs
-          ? `(${item.subItems!.map((s) => `${f(cleanSingleSpace(s.label))} จำนวน ${fmtQty(s.requestedQty, useThai)} ${f(s.requestedUnit)}`).join(', ')})`
-          : `จำนวน ${fmtQty(item.requestedQty, useThai)} ${f(item.requestedUnit)}`;
-        return `<div style="margin-bottom:3px">${f(idx + 1)}. ${f(cleanSingleSpace(item.name))} ${qtyStr}</div>`;
+          ? `(${item.subItems!
+              .map((s) => `${dyn(f(cleanSingleSpace(s.label)))} จำนวน ${dyn(fmtQty(s.requestedQty, useThai))} ${dyn(f(s.requestedUnit))}`)
+              .join(', ')})`
+          : `จำนวน ${dyn(fmtQty(item.requestedQty, useThai))} ${dyn(f(item.requestedUnit))}`;
+        return `<div style="margin-bottom:3px">${f(idx + 1)}. ${dyn(f(cleanSingleSpace(item.name)))} ${qtyStr}</div>`;
       })
       .join('');
 
     pages.push(`
       <div class="page">
         <div class="center bold" style="font-size:17pt">รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน</div>
-        <div class="center bold" style="font-size:17pt;margin-bottom:14px">${f(`การจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ`)}</div>
+        <div class="center bold" style="font-size:17pt;margin-bottom:14px">การจัดซื้อ${catHtml} จำนวน ${countHtml} รายการ</div>
         ${summaryRows}
       </div>
     `);
@@ -228,20 +302,23 @@ export function renderProcurementPreviewHtml(
         const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
         const subLines = hasSubs
           ? item.subItems!
-              .map((s, sIdx) => `<div><strong>${f(`${idx + 1}.${sIdx + 1}`)}</strong> ${f(cleanSingleSpace(s.label))}${s.specDetail ? ` ${f(cleanSingleSpace(s.specDetail))}` : ''}</div>`)
+              .map(
+                (s, sIdx) =>
+                  `<div><strong>${f(`${idx + 1}.${sIdx + 1}`)}</strong> ${dyn(f(cleanSingleSpace(s.label)))}${s.specDetail ? ` ${dyn(f(cleanSingleSpace(s.specDetail)))}` : ''}</div>`
+              )
               .join('')
           : '';
         const qtyCell = hasSubs
-          ? item.subItems!.map((s) => `<div>${fmtQty(s.requestedQty, useThai)}</div>`).join('')
-          : fmtQty(item.requestedQty, useThai);
+          ? item.subItems!.map((s) => `<div>${dyn(fmtQty(s.requestedQty, useThai))}</div>`).join('')
+          : dyn(fmtQty(item.requestedQty, useThai));
         const unitCell = hasSubs
-          ? item.subItems!.map((s) => `<div>${f(s.requestedUnit || item.requestedUnit)}</div>`).join('')
-          : f(item.requestedUnit);
+          ? item.subItems!.map((s) => `<div>${dyn(f(s.requestedUnit || item.requestedUnit))}</div>`).join('')
+          : dyn(f(item.requestedUnit));
         return `
           <tr>
             <td class="center" style="width:7%">${f(idx + 1)}</td>
-            <td style="width:24%">${escapeHtml(cleanSingleSpace(formatDigits(item.name, useThai)))}</td>
-            <td class="thai-dist" style="width:51%">${subLines}${escapeHtml(cleanSingleSpace(formatDigits(item.specification, useThai))).replace(/\n/g, '<br/>')}</td>
+            <td style="width:24%">${dyn(escapeHtml(cleanSingleSpace(formatDigits(item.name, useThai))))}</td>
+            <td class="thai-dist" style="width:51%">${subLines}${dyn(escapeHtml(cleanSingleSpace(formatDigits(item.specification, useThai))).replace(/\n/g, '<br/>'))}</td>
             <td class="center" style="width:9%">${qtyCell}</td>
             <td class="center" style="width:9%">${unitCell}</td>
           </tr>
@@ -252,7 +329,7 @@ export function renderProcurementPreviewHtml(
     pages.push(`
       <div class="page">
         <div class="center bold" style="font-size:17pt">รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน</div>
-        <div class="center bold" style="font-size:17pt;margin-bottom:10px">${f(`การจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ`)}</div>
+        <div class="center bold" style="font-size:17pt;margin-bottom:10px">การจัดซื้อ${catHtml} จำนวน ${countHtml} รายการ</div>
         <table class="official">
           <thead>
             <tr>
@@ -273,6 +350,15 @@ export function renderProcurementPreviewHtml(
     const useThai = round.useThaiDigitsStep12;
     const f = (s: string | number) => escapeHtml(formatDigits(s, useThai));
     const loanAmount = round.loanAmount ?? round.budgetLimit;
+    const catHtml = dyn(f(cleanSingleSpace(round.materialCategory)));
+    const countHtml = dyn(f(normalizedItems.length));
+    const appNoHtml = dyn(f(round.approvalDocNo || `${signers.docPrefix}........`));
+    const appDateHtml = dyn(escapeHtml(formatThaiFullDate(round.approvalDocDate, useThai)));
+    const borrowerNameHtml = dyn(escapeHtml(cleanSingleSpace(borrower.fullName)));
+    const borrowerPosHtml = dyn(escapeHtml(cleanSingleSpace(borrower.positionInCenter)));
+    const borrowerCenterHtml = dyn(escapeHtml(cleanSingleSpace(borrower.centerName)));
+    const loanMoneyHtml = dyn(f(formatMoney(loanAmount)));
+    const loanWordsHtml = dyn(escapeHtml(numberToThaiBahtText(loanAmount)));
 
     pages.push(`
       <div class="page">
@@ -282,17 +368,17 @@ export function renderProcurementPreviewHtml(
           departmentLine: signers.departmentLine,
           docNo: round.step2DocNo || signers.docPrefix,
           docDateText: formatThaiBlankDayMonthYear(round.step2DocDate, useThai),
-          subject: `ขออนุมัติยืมเงินเพื่อใช้ในการจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ`,
+          subjectHtml: `ขออนุมัติยืมเงินเพื่อใช้ในการจัดซื้อ${catHtml} จำนวน ${countHtml} รายการ`,
           useThaiDigits: useThai,
         })}
         <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ')}</p>
-        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`ตามบันทึกที่ ${round.approvalDocNo || `${signers.docPrefix}........`} ลว. ${formatThaiFullDate(round.approvalDocDate, useThai)} คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ได้อนุมัติให้ดำเนินการจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ โดยมอบหมายให้${borrower.fullName} ${borrower.positionInCenter} ${borrower.centerName} เป็นผู้มีหน้าที่ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพขายพัสดุโดยตรง พร้อมทั้งตรวจรับพัสดุในครั้งนี้ และจัดทำรายงานสรุปผลการจัดซื้อภายใน 3 วันทำการ นับถัดจากวันที่ได้ดำเนินการจัดซื้อ และรวบรวมเอกสารหลักฐานการรับเงิน นั้น`, useThai)))}</p>
-        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`เพื่อให้การปฏิบัติตามภารกิจต่างๆ ที่มหาวิทยาลัย หรือคณะพยาบาลศาสตร์มอบหมาย บรรลุตามวัตถุประสงค์ ข้าพเจ้าใคร่ขอยืมเงินรายได้ งบดำเนินงาน เพื่อเป็นค่าใช้จ่ายค่า${round.materialCategory} จำนวน ${normalizedItems.length} รายการ เป็นจำนวนเงิน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) โดยได้แนบสัญญายืมเงินมาพร้อมนี้แล้ว`, useThai)))}</p>
+        <p class="indent thai-dist">ตามบันทึกที่ ${appNoHtml} ลว. ${appDateHtml} คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ได้อนุมัติให้ดำเนินการจัดซื้อ${catHtml} จำนวน ${countHtml} รายการ โดยมอบหมายให้${borrowerNameHtml} ${borrowerPosHtml} ${borrowerCenterHtml} เป็นผู้มีหน้าที่ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพขายพัสดุโดยตรง พร้อมทั้งตรวจรับพัสดุในครั้งนี้ และจัดทำรายงานสรุปผลการจัดซื้อภายใน ${f('3')} วันทำการ นับถัดจากวันที่ได้ดำเนินการจัดซื้อ และรวบรวมเอกสารหลักฐานการรับเงิน นั้น</p>
+        <p class="indent thai-dist">เพื่อให้การปฏิบัติตามภารกิจต่างๆ ที่มหาวิทยาลัย หรือคณะพยาบาลศาสตร์มอบหมาย บรรลุตามวัตถุประสงค์ ข้าพเจ้าใคร่ขอยืมเงินรายได้ งบดำเนินงาน เพื่อเป็นค่าใช้จ่ายค่า${catHtml} จำนวน ${countHtml} รายการ เป็นจำนวนเงิน ${loanMoneyHtml} บาท (${loanWordsHtml}) โดยได้แนบสัญญายืมเงินมาพร้อมนี้แล้ว</p>
         <p class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</p>
         <div class="sig-right">
-          <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
-          <div class="sig-nowrap">${escapeHtml(borrower.positionInCenter)}</div>
-          <div class="sig-nowrap">${escapeHtml(borrower.centerName)}</div>
+          <div class="sig-nowrap">(${borrowerNameHtml})</div>
+          <div class="sig-nowrap">${borrowerPosHtml}</div>
+          <div class="sig-nowrap">${borrowerCenterHtml}</div>
         </div>
         <div class="sig-grid">
           <div class="sig-box">
@@ -317,7 +403,17 @@ export function renderProcurementPreviewHtml(
   }
 
   if (docType === 'STEP2_KONG006') {
+    const useThai = round.useThaiDigitsStep12;
+    const fStr = (s: string | number) => formatDigits(s, useThai);
     const k = buildKong006Fields(round);
+    const loanAmount = round.loanAmount ?? round.budgetLimit;
+    const loanMoney = fStr(formatMoney(loanAmount));
+    const loanText = numberToThaiBahtText(loanAmount);
+    const hasBorrower = Boolean(round.borrowerSnapshot?.fullName?.trim());
+    const sourceYearText = cleanSingleSpace(fStr(`${signers.defaultLoanSourceTemplate} ${round.fiscalYear}`));
+    const purposeText = cleanSingleSpace(fStr(`จัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ`));
+
+    const hl = (line: string, vals: string[]) => highlightDynamicValuesInText(line, vals);
 
     pages.push(`
       <div class="page kong-page">
@@ -327,7 +423,7 @@ export function renderProcurementPreviewHtml(
           <tr>
             <td style="width:73.6%;padding-top:8px;padding-bottom:8px">
               <div class="center bold" style="font-size:22pt;line-height:1.15;margin-bottom:10px">สัญญาการยืมเงิน</div>
-              <div class="thai-dist">${escapeHtml(k.LINE_SUBMIT_TO)}</div>
+              <div class="thai-dist">${hl(k.LINE_SUBMIT_TO, [borrower.affiliation || 'คณะพยาบาลศาสตร์'])}</div>
             </td>
             <td style="width:26.4%;text-align:center;vertical-align:middle;padding-top:10px">
               <div>เลขที่……………………</div>
@@ -337,19 +433,19 @@ export function renderProcurementPreviewHtml(
           </tr>
           <tr>
             <td colspan="2">
-              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_BORROWER_NAME_POS)}</div>
-              <div class="thai-dist">${escapeHtml(k.LINE_BORROWER_AFFIL)}</div>
-              <div class="thai-dist">${escapeHtml(k.LINE_CONTACT_INFO)}</div>
-              <div class="thai-dist">${escapeHtml(k.LINE_LOAN_SOURCE)}</div>
-              <div class="thai-dist">${escapeHtml(k.LINE_LOAN_PURPOSE)}</div>
+              <div class="kong-indent thai-dist">${hl(k.LINE_BORROWER_NAME_POS, hasBorrower ? [borrower.fullName, borrower.officialPosition || borrower.positionInCenter] : [])}</div>
+              <div class="thai-dist">${hl(k.LINE_BORROWER_AFFIL, [borrower.affiliation, borrower.province])}</div>
+              <div class="thai-dist">${hl(k.LINE_CONTACT_INFO, [borrower.phone, borrower.email])}</div>
+              <div class="thai-dist">${hl(k.LINE_LOAN_SOURCE, [sourceYearText])}</div>
+              <div class="thai-dist">${hl(k.LINE_LOAN_PURPOSE, [purposeText])}</div>
             </td>
           </tr>
           <tr>
             <td style="height:56px;vertical-align:top">
-              <div>${escapeHtml(k.LINE_ITEM_DESC)}</div>
-              <div style="margin-top:8px">${escapeHtml(k.LINE_ITEM_WORDS)}</div>
+              <div>${hl(k.LINE_ITEM_DESC, [cleanSingleSpace(fStr(round.materialCategory)), fStr(normalizedItems.length)])}</div>
+              <div style="margin-top:8px">${hl(k.LINE_ITEM_WORDS, [loanText])}</div>
             </td>
-            <td class="right" style="vertical-align:top">${escapeHtml(k.LOAN_MONEY)}</td>
+            <td class="right" style="vertical-align:top">${dyn(escapeHtml(k.LOAN_MONEY))}</td>
           </tr>
           <tr>
             <td colspan="2">
@@ -360,19 +456,19 @@ export function renderProcurementPreviewHtml(
           <tr>
             <td colspan="2">
               <div>เสนอ คณบดีคณะพยาบาลศาสตร์</div>
-              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_VERIFY_AMOUNT)}</div>
-              <div>${escapeHtml(k.LINE_WORDS_PAREN)}</div>
+              <div class="kong-indent thai-dist">${hl(k.LINE_VERIFY_AMOUNT, [loanMoney])}</div>
+              <div>${hl(k.LINE_WORDS_PAREN, [loanText])}</div>
               <div style="margin-top:8px">ลงชื่อ…………………………………………..………………………….. &nbsp; วันที่……………………………………………………..………………</div>
               <div class="center bold" style="margin:8px 0 4px 0">คำอนุมัติ</div>
-              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_APPROVE_AMOUNT)}</div>
-              <div>${escapeHtml(k.LINE_WORDS_PAREN)}</div>
+              <div class="kong-indent thai-dist">${hl(k.LINE_APPROVE_AMOUNT, [loanMoney])}</div>
+              <div>${hl(k.LINE_WORDS_PAREN, [loanText])}</div>
               <div style="margin-top:8px">ลงชื่อ…………………………………………………………..…..ผู้อนุมัติ &nbsp; วันที่…………………………………………………………..………</div>
             </td>
           </tr>
           <tr>
             <td colspan="2">
               <div class="center bold" style="margin:4px 0">ใบรับเงิน</div>
-              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_RECEIPT_AMOUNT)}</div>
+              <div class="kong-indent thai-dist">${hl(k.LINE_RECEIPT_AMOUNT, [loanMoney, loanText])}</div>
               <div>ไปเป็นการถูกต้องแล้ว</div>
               <div style="margin-top:8px">ลงชื่อ…………………………………………..…………………..ผู้รับเงิน &nbsp; วันที่…………………………………………………………………</div>
             </td>
@@ -440,9 +536,8 @@ export function renderProcurementPreviewHtml(
     const f = (s: string | number) => escapeHtml(formatDigits(s, useThai));
     const purchasedItems = normalizedItems.filter((i) => i.isPurchased);
     const purchasedCount = countPurchasedItems(normalizedItems);
-    const totalActual = Math.round(
-      purchasedItems.reduce((sum, it) => sum + computeRoundItemTotals(it).total, 0) * 100
-    ) / 100;
+    const totalActual =
+      Math.round(purchasedItems.reduce((sum, it) => sum + computeRoundItemTotals(it).total, 0) * 100) / 100;
     const loanAmount = round.loanAmount ?? round.budgetLimit;
     const cashReturn =
       round.cashReturnAmount !== undefined && round.cashReturnAmount !== null
@@ -452,10 +547,35 @@ export function renderProcurementPreviewHtml(
     const contractNo = f(round.loanContractNo || '........................');
     const step3DateBlankDay = formatThaiBlankDayMonthYear(round.step3DocDate, useThai);
 
+    const catHtml = dyn(f(cleanSingleSpace(round.materialCategory)));
+    const allCountHtml = dyn(f(normalizedItems.length));
+    const purchasedCountHtml = dyn(f(purchasedCount));
+    const appNoHtml = dyn(f(round.approvalDocNo || `${signers.docPrefix}........`));
+    const appDateHtml = dyn(escapeHtml(formatThaiFullDate(round.approvalDocDate, useThai)));
+    const contractNoHtml = dyn(contractNo);
+    const contractDateHtml = dyn(escapeHtml(formatThaiFullDate(round.loanContractDate, useThai)));
+    const purchaseDateHtml = dyn(escapeHtml(formatThaiFullDate(round.purchaseDate, useThai)));
+    const deliveryDateHtml = dyn(escapeHtml(formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai)));
+    const totalActualHtml = dyn(f(formatMoney(totalActual)));
+    const totalActualWordsHtml = dyn(escapeHtml(numberToThaiBahtText(totalActual)));
+    const loanAmountHtml = dyn(f(formatMoney(loanAmount)));
+    const loanWordsHtml = dyn(escapeHtml(numberToThaiBahtText(loanAmount)));
+    const budgetLimitHtml = dyn(f(formatNumberClean(round.budgetLimit)));
+    const borrowerNameHtml = dyn(escapeHtml(cleanSingleSpace(borrower.fullName)));
+    const borrowerPosHtml = dyn(escapeHtml(cleanSingleSpace(borrower.positionInCenter)));
+    const borrowerCenterHtml = dyn(escapeHtml(cleanSingleSpace(borrower.centerName)));
+
     if (docType === 'STEP3_ALL' || docType === 'STEP3_SUMMARY') {
       const vendorListHtml = vendors
-        .map((v, idx) => `<div class="sub-indent2">${f(`1.${idx + 1} ${v.vendorName}`)}</div>`)
+        .map((v, idx) => `<div class="sub-indent2">${f(`1.${idx + 1}`)} ${dyn(f(v.vendorName))}</div>`)
         .join('');
+
+      const invoiceListHtml =
+        vendors.length > 0
+          ? vendors
+              .map((v) => `${dyn(f(v.invoiceNo || '..................'))} (${dyn(escapeHtml(v.vendorName))})`)
+              .join(', ')
+          : dyn('................');
 
       const rowsHtml = purchasedItems
         .map((item, pIdx) => {
@@ -466,29 +586,33 @@ export function renderProcurementPreviewHtml(
               : [];
           const hasSubs = activeSubs.length > 1;
           const desc = hasSubs
-            ? `<div>${f(cleanSingleSpace(item.name))}</div>` +
+            ? `<div>${dyn(f(cleanSingleSpace(item.name)))}</div>` +
               activeSubs
-                .map((s, sIdx) => `<div>${f(cleanSingleSpace(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`))}</div>`)
+                .map((s, sIdx) => `<div>${f(`${displayNo}.${sIdx + 1}`)} ${dyn(f(cleanSingleSpace(s.receiptName || s.label)))}</div>`)
                 .join('')
-            : `<div>${f(cleanSingleSpace(item.name))}</div>${item.receiptName ? `<div>${f(cleanSingleSpace(item.receiptName))}</div>` : ''}`;
+            : `<div>${dyn(f(cleanSingleSpace(item.name)))}</div>${item.receiptName ? `<div>${dyn(f(cleanSingleSpace(item.receiptName)))}</div>` : ''}`;
           const qty = hasSubs
-            ? `<div>&nbsp;</div>` + activeSubs.map((s) => `<div>${f(formatNumberClean(Number(s.actualQty ?? s.requestedQty) || 0))}</div>`).join('')
-            : f(formatNumberClean(Number(item.actualQty ?? item.requestedQty) || 0));
+            ? `<div>&nbsp;</div>` +
+              activeSubs.map((s) => `<div>${dyn(f(formatNumberClean(Number(s.actualQty ?? s.requestedQty) || 0)))}</div>`).join('')
+            : dyn(f(formatNumberClean(Number(item.actualQty ?? item.requestedQty) || 0)));
           const unit = hasSubs
-            ? `<div>&nbsp;</div>` + activeSubs.map((s) => `<div>${f(s.actualUnit || s.requestedUnit || item.requestedUnit)}</div>`).join('')
-            : f(item.actualUnit || item.requestedUnit);
+            ? `<div>&nbsp;</div>` + activeSubs.map((s) => `<div>${dyn(f(s.actualUnit || s.requestedUnit || item.requestedUnit))}</div>`).join('')
+            : dyn(f(item.actualUnit || item.requestedUnit));
           const price = hasSubs
-            ? `<div>&nbsp;</div>` + activeSubs.map((s) => `<div>${f(formatMoney(Number(s.unitPrice) || 0))}</div>`).join('')
-            : f(formatMoney(Number(item.unitPrice) || 0));
+            ? `<div>&nbsp;</div>` + activeSubs.map((s) => `<div>${dyn(f(formatMoney(Number(s.unitPrice) || 0)))}</div>`).join('')
+            : dyn(f(formatMoney(Number(item.unitPrice) || 0)));
           const total = hasSubs
             ? `<div>&nbsp;</div>` +
               activeSubs
                 .map((s) => {
-                  const lt = s.lineTotal && s.lineTotal > 0 ? s.lineTotal : (Number(s.actualQty ?? s.requestedQty) || 0) * (Number(s.unitPrice) || 0);
-                  return `<div>${f(formatMoney(lt))}</div>`;
+                  const lt =
+                    s.lineTotal && s.lineTotal > 0
+                      ? s.lineTotal
+                      : (Number(s.actualQty ?? s.requestedQty) || 0) * (Number(s.unitPrice) || 0);
+                  return `<div>${dyn(f(formatMoney(lt)))}</div>`;
                 })
                 .join('')
-            : f(formatMoney(computeRoundItemTotals(item).total));
+            : dyn(f(formatMoney(computeRoundItemTotals(item).total)));
           const vendor = hasSubs ? activeSubs[0]?.vendorName || item.vendorName || '' : item.vendorName || '';
 
           return `
@@ -499,7 +623,7 @@ export function renderProcurementPreviewHtml(
               <td class="center">${unit}</td>
               <td class="right">${price}</td>
               <td class="right">${total}</td>
-              <td style="font-size:13pt">${f(vendor)}</td>
+              <td style="font-size:13pt">${dyn(f(vendor))}</td>
             </tr>
           `;
         })
@@ -513,11 +637,11 @@ export function renderProcurementPreviewHtml(
             departmentLine: signers.departmentLine,
             docNo: round.step3DocNo || signers.docPrefix,
             docDateText: step3DateBlankDay,
-            subject: `รายงานสรุปผลการซื้อวัสดุ จำนวน ${purchasedCount} รายการ โดยวิธีเฉพาะเจาะจง`,
+            subjectHtml: `รายงานสรุปผลการซื้อวัสดุ จำนวน ${purchasedCountHtml} รายการ โดยวิธีเฉพาะเจาะจง`,
             useThaiDigits: useThai,
           })}
           <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ')}</p>
-          <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ ตามบันทึกที่ ${round.approvalDocNo || `${signers.docPrefix}........`} ลงวันที่ ${formatThaiFullDate(round.approvalDocDate, useThai)} โดยวิธีเฉพาะเจาะจง ตาม${signers.w804ShortRefText} นั้น`, useThai)))}</p>
+          <p class="indent thai-dist">ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${catHtml} จำนวน ${allCountHtml} รายการ ตามบันทึกที่ ${appNoHtml} ลงวันที่ ${appDateHtml} โดยวิธีเฉพาะเจาะจง ตาม${escapeHtml(cleanSingleSpace(formatDigits(signers.w804ShortRefText, useThai)))} นั้น</p>
           <p class="indent thai-dist">ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้</p>
           <div class="sub-indent bold">${f('1. ชื่อผู้ประกอบการ')}</div>
           ${vendorListHtml || '<div class="sub-indent2">1.1 ............................</div>'}
@@ -539,20 +663,20 @@ export function renderProcurementPreviewHtml(
               <tr>
                 <td></td>
                 <td colspan="4" class="center">
-                  <div class="bold">รวมเป็นเงิน (${escapeHtml(numberToThaiBahtText(totalActual))})</div>
+                  <div class="bold">รวมเป็นเงิน (${totalActualWordsHtml})</div>
                   <div style="font-size:12.5pt">ได้รวมภาษีมูลค่าเพิ่มและค่าใช้จ่ายทั้งปวงไว้ด้วยแล้ว</div>
                 </td>
-                <td class="right bold">${f(formatMoney(totalActual))}</td>
+                <td class="right bold">${totalActualHtml}</td>
                 <td></td>
               </tr>
             </tbody>
           </table>
-          <p class="indent thai-dist" style="margin-top:10px">${escapeHtml(cleanSingleSpace(formatDigits(`การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${round.loanContractNo || '........................'} ลงวันที่ ${formatThaiFullDate(round.loanContractDate, useThai)} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${vendors.map((v) => `${v.invoiceNo || '..................'} (${v.vendorName})`).join(', ') || '................'} ลงวันที่ ${formatThaiFullDate(round.purchaseDate, useThai)} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai)}`, useThai)))}</p>
+          <p class="indent thai-dist" style="margin-top:10px">การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNoHtml} ลงวันที่ ${contractDateHtml} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${invoiceListHtml} ลงวันที่ ${purchaseDateHtml} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateHtml}</p>
           <p class="indent">จึงเรียนมาเพื่อโปรดทราบ</p>
           <div class="sig-right">
-            <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
-            <div class="sig-nowrap">${escapeHtml(borrower.positionInCenter)}</div>
-            <div class="sig-nowrap">${escapeHtml(borrower.centerName)}</div>
+            <div class="sig-nowrap">(${borrowerNameHtml})</div>
+            <div class="sig-nowrap">${borrowerPosHtml}</div>
+            <div class="sig-nowrap">${borrowerCenterHtml}</div>
           </div>
           <div class="sig-grid">
             <div class="sig-box">
@@ -596,6 +720,11 @@ export function renderProcurementPreviewHtml(
     }
 
     if (docType === 'STEP3_ALL' || docType === 'STEP3_SETTLEMENT') {
+      const cashClauseHtml =
+        cashReturn > 0
+          ? ` และคืนเงินสดตามใบเสร็จเล่มที่ ${dyn(f(round.cashReturnReceiptBook || '........'))} เลขที่ ${dyn(f(round.cashReturnReceiptNo || '........'))} จำนวน ${dyn(f(formatMoney(cashReturn)))} บาท (${dyn(escapeHtml(numberToThaiBahtText(cashReturn)))})`
+          : '';
+
       pages.push(`
         <div class="page">
           ${renderMemoHeaderHtml({
@@ -604,17 +733,17 @@ export function renderProcurementPreviewHtml(
             departmentLine: signers.departmentLine,
             docNo: round.step3DocNo || signers.docPrefix,
             docDateText: step3DateBlankDay,
-            subject: `ขออนุมัติเบิกเงินเพื่อส่งใช้คืนเงินยืม ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท (แบบ กง.006 (พิเศษ)) เลขที่ ${round.loanContractNo || '................'}`,
+            subjectHtml: `ขออนุมัติเบิกเงินเพื่อส่งใช้คืนเงินยืม ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${budgetLimitHtml} บาท (${f('แบบ กง.006 (พิเศษ)')}) เลขที่ ${contractNoHtml}`,
             useThaiDigits: useThai,
           })}
           <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ')}</p>
-          <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${normalizedItems.length} รายการ จำนวน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท เลขที่ ${round.loanContractNo || '........................'} ลงวันที่ ${formatThaiFullDate(round.loanContractDate, useThai)} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น`, useThai)))}</p>
-          <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`บัดนี้ ได้มีการจัดซื้อวัสดุ จำนวน ${purchasedCount} รายการ แล้ว จึงขอส่งใช้คืนเงินยืม จำนวน ${formatMoney(totalActual)} บาท (${numberToThaiBahtText(totalActual)}) ตามใบสำคัญรับเงินดังแนบ${cashReturn > 0 ? ` และคืนเงินสดตามใบเสร็จเล่มที่ ${round.cashReturnReceiptBook || '........'} เลขที่ ${round.cashReturnReceiptNo || '........'} จำนวน ${formatMoney(cashReturn)} บาท (${numberToThaiBahtText(cashReturn)})` : ''}`, useThai)))}</p>
+          <p class="indent thai-dist">ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${allCountHtml} รายการ จำนวน ${loanAmountHtml} บาท (${loanWordsHtml}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${budgetLimitHtml} บาท เลขที่ ${contractNoHtml} ลงวันที่ ${contractDateHtml} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น</p>
+          <p class="indent thai-dist">บัดนี้ ได้มีการจัดซื้อวัสดุ จำนวน ${purchasedCountHtml} รายการ แล้ว จึงขอส่งใช้คืนเงินยืม จำนวน ${totalActualHtml} บาท (${totalActualWordsHtml}) ตามใบสำคัญรับเงินดังแนบ${cashClauseHtml}</p>
           <p class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</p>
           <div class="sig-right">
-            <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
-            <div class="sig-nowrap">${escapeHtml(borrower.positionInCenter)}</div>
-            <div class="sig-nowrap">${escapeHtml(borrower.centerName)}</div>
+            <div class="sig-nowrap">(${borrowerNameHtml})</div>
+            <div class="sig-nowrap">${borrowerPosHtml}</div>
+            <div class="sig-nowrap">${borrowerCenterHtml}</div>
           </div>
           <div class="sig-grid">
             <div class="sig-box">
@@ -639,44 +768,58 @@ export function renderProcurementPreviewHtml(
     }
 
     if (docType === 'STEP3_ALL' || docType === 'STEP3_RECEIPT') {
-      const rDate = round.step3DocDate ? new Date(round.step3DocDate) : new Date();
-      const validRDate = !Number.isNaN(rDate.getTime()) ? rDate : new Date();
-      const rMonth = escapeHtml(THAI_MONTHS[validRDate.getMonth()]);
-      const rYear = f(validRDate.getFullYear() + 543);
+      const bAddrNo = cleanSingleSpace(borrower.addressNo || '');
+      const bSubdist = cleanSingleSpace(borrower.subdistrict || '');
+      const bDist = cleanSingleSpace(borrower.district || '');
+      const bProv = cleanSingleSpace(borrower.addressProvince || '');
 
       pages.push(`
         <div class="page">
-          <div class="center bold" style="font-size:21pt;margin-bottom:16px">ใบสำคัญรับเงิน</div>
-          <div class="right" style="margin-bottom:16px">วันที่ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; เดือน ${rMonth} พ.ศ. ${rYear}</div>
-          <p class="indent">${escapeHtml(cleanSingleSpace(`ข้าพเจ้า ${borrower.fullName} อยู่บ้านเลขที่ ${formatDigits(borrower.addressNo || '..............', useThai)}`))}</p>
-          <p>${escapeHtml(cleanSingleSpace(`ตำบล/แขวง ${borrower.subdistrict || '................'} อำเภอ/เขต ${borrower.district || '................'} จังหวัด ${borrower.addressProvince || '................'}`))}</p>
-          <p>ได้รับเงินจาก คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ดังรายการต่อไปนี้</p>
-          <table class="official">
+          <div class="center bold" style="font-size:18pt;margin-bottom:18px">ใบสำคัญรับเงิน</div>
+          <div class="rcp-line" style="padding-left:47%">
+            วันที่<span class="rcp-u" style="min-width:54px">&nbsp;</span>เดือน<span class="rcp-u" style="min-width:118px">&nbsp;</span>พ.ศ.<span class="rcp-u" style="min-width:50px">&nbsp;</span>
+          </div>
+          <div class="rcp-line" style="text-indent:2cm">
+            ข้าพเจ้า<span class="rcp-u" style="min-width:265px">${borrowerNameHtml}</span>อยู่บ้านเลขที่<span class="rcp-u" style="min-width:110px">${bAddrNo ? dyn(f(bAddrNo)) : '&nbsp;'}</span>
+          </div>
+          <div class="rcp-line">
+            ตำบล/แขวง<span class="rcp-u" style="min-width:142px">${bSubdist ? dyn(escapeHtml(bSubdist)) : '&nbsp;'}</span>อำเภอ/เขต<span class="rcp-u" style="min-width:142px">${bDist ? dyn(escapeHtml(bDist)) : '&nbsp;'}</span>จังหวัด<span class="rcp-u" style="min-width:128px">${bProv ? dyn(escapeHtml(bProv)) : '&nbsp;'}</span>
+          </div>
+          <div class="rcp-line" style="margin-bottom:10px">
+            ได้รับเงินจาก<span class="rcp-u" style="min-width:345px">คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์</span>ดังรายการต่อไปนี้
+          </div>
+
+          <table class="rcp-tbl">
             <thead>
               <tr>
-                <th style="width:75%">รายการ</th>
-                <th style="width:25%">จำนวนเงิน (บาท)</th>
+                <th style="width:78.8%;height:42px">รายการ</th>
+                <th style="width:21.2%;line-height:1.2">จำนวนเงิน<br/>(บาท)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td style="height:150px">
-                  <div>${escapeHtml(round.materialCategory)}</div>
-                  <div style="margin-top:8px">สัญญายืมเงินเลขที่ ${contractNo}</div>
+                <td style="height:210px;line-height:1.55">
+                  <div>${catHtml}</div>
+                  <div>&nbsp;</div>
+                  <div>สัญญายืมเงินเลขที่ ${contractNoHtml}</div>
                 </td>
-                <td class="right">${f(formatMoney(totalActual))}</td>
+                <td class="right">${totalActualHtml}</td>
               </tr>
               <tr>
-                <td class="right bold">รวมเป็นเงิน</td>
-                <td class="right bold">${f(formatMoney(totalActual))}</td>
+                <td class="center" style="height:36px;vertical-align:middle">รวมเป็นเงิน</td>
+                <td class="right" style="vertical-align:middle">${totalActualHtml}</td>
               </tr>
             </tbody>
           </table>
-          <p style="margin-top:16px"><span class="bold">จำนวนเงิน (ตัวอักษร)</span> (${escapeHtml(numberToThaiBahtText(totalActual))})</p>
-          <div class="sig-right" style="margin-top:40px">
-            <div style="margin-bottom:28px">(ลงชื่อ) &nbsp;&nbsp; ส่งใช้คืนเงินยืม &nbsp;&nbsp; ผู้รับเงิน</div>
-            <div>(ลงชื่อ) .................................................. ผู้จ่ายเงิน</div>
-            <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
+
+          <div class="rcp-line" style="margin-top:18px">
+            จำนวนเงิน (ตัวอักษร) &nbsp;<span class="rcp-u-left" style="min-width:440px">${totalActualWordsHtml}</span>
+          </div>
+
+          <div style="margin-left:47%;margin-top:46px;line-height:1.7">
+            <div>(ลงชื่อ) <span class="rcp-u" style="min-width:165px">ส่งใช้คืนเงินยืม</span> ผู้รับเงิน</div>
+            <div style="margin-top:52px">(ลงชื่อ) <span class="rcp-u" style="min-width:165px">&nbsp;</span> ผู้จ่ายเงิน</div>
+            <div style="padding-left:44px;width:215px;text-align:center" class="sig-nowrap">(${borrowerNameHtml})</div>
           </div>
         </div>
       `);
@@ -690,6 +833,6 @@ export function renderProcurementPreviewHtml(
   <title>${escapeHtml(round.roundCode)} - ตัวอย่างเอกสาร</title>
   <style>${A4_BASE_CSS}</style>
 </head>
-<body>${pages.join('')}</body>
+<body class="${highlightDynamic ? 'proof-mode' : ''}">${pages.join('')}</body>
 </html>`;
 }

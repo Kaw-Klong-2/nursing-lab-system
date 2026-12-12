@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
-import { X, Printer, Download, FileText, Loader2 } from 'lucide-react';
+import { X, Printer, Download, FileText, Loader2, Eye } from 'lucide-react';
 import { ProcurementRoundDTO } from '@/lib/procurement-types';
 import {
   ProcurementPreviewType,
@@ -88,6 +88,7 @@ export default function ProcurementPreviewModal({
   downloadBlockedMessage,
 }: ProcurementPreviewModalProps) {
   const [docType, setDocType] = useState<ProcurementPreviewType>(initialDocType);
+  const [highlightDynamic, setHighlightDynamic] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [warnMsg, setWarnMsg] = useState('');
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -101,8 +102,8 @@ export default function ProcurementPreviewModal({
 
   const html = useMemo(() => {
     if (!isOpen) return '';
-    return renderProcurementPreviewHtml(round, docType, '/images/ku-seal.png');
-  }, [isOpen, round, docType]);
+    return renderProcurementPreviewHtml(round, docType, '/images/ku-seal.png', { highlightDynamic });
+  }, [isOpen, round, docType, highlightDynamic]);
 
   if (!isOpen) return null;
 
@@ -147,7 +148,25 @@ export default function ProcurementPreviewModal({
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setHighlightDynamic((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                highlightDynamic
+                  ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300'
+                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+              title="ไฮไลต์ข้อความที่เติมลงในแบบฟอร์มเป็นสีม่วงเฉพาะในหน้าพรีวิว (ตอนพิมพ์และดาวน์โหลด Word เป็นสีดำล้วนเสมอ)"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  highlightDynamic ? 'bg-purple-600' : 'bg-slate-400'
+                }`}
+              />
+              <Eye className="w-3.5 h-3.5" />
+              <span>{highlightDynamic ? 'โหมดตรวจทาน (สีม่วง)' : 'แสดงสีดำล้วน'}</span>
+            </button>
             <button
               type="button"
               onClick={handlePrint}

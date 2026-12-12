@@ -22,6 +22,7 @@ import {
   Activity,
   CheckCircle2,
   Bot,
+  FileSpreadsheet,
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 
@@ -132,7 +133,30 @@ export default function AdminConsolePage() {
     },
   ];
 
-  const adminGovernance = [
+  const adminGovernance: Array<{
+    title: string;
+    subtitle: string;
+    href: string;
+    icon: any;
+    emoji: string;
+    badge: string;
+    badgeColor: string;
+    adminOnly: boolean;
+    hideFromNonAdmin?: boolean;
+    color: string;
+  }> = [
+    {
+      title: 'จัดซื้อวัสดุ & คลัง TOR (ว 804 / กง.006)',
+      subtitle: 'ฐานข้อมูลคุณลักษณะวัสดุ (TOR) สร้างเอกสารขออนุมัติ ยืมเงิน กง.006 และสรุปผลซื้อครบ 3 ขั้นตอน',
+      href: '/admin/procurement',
+      icon: FileSpreadsheet,
+      emoji: '📑',
+      badge: 'เฉพาะแอดมิน',
+      badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
+      adminOnly: true,
+      hideFromNonAdmin: true,
+      color: 'teal',
+    },
     {
       title: 'จัดการผู้ใช้ & สิทธิ์การเข้าถึง',
       subtitle: 'อนุมัติสมาชิกใหม่, กำหนดบทบาท Role, รีเซ็ตรหัสผ่าน, ตรวจสอบผู้ใช้ออนไลน์',
@@ -347,7 +371,9 @@ export default function AdminConsolePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {adminGovernance.map((task) => {
+          {adminGovernance
+            .filter((task) => !task.hideFromNonAdmin || isAdmin)
+            .map((task) => {
             const isAccessible = !task.adminOnly || isAdmin;
 
             return isAccessible ? (

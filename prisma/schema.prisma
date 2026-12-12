@@ -57,6 +57,7 @@ model User {
   activityLogs        ActivityLog[]
   systemFeedbacks     SystemFeedback[]
   courseEnrollments   CourseEnrollment[]
+  procurementRounds   ProcurementRound[]
 
   @@index([role, status])
   @@index([studentId])
@@ -175,6 +176,8 @@ model Item {
   practiceKitItems  PracticeKitItem[]
   sourceRepacks     RepackRecord[]     @relation("SourceItemRepacks")
   targetRepacks     RepackRecord[]     @relation("TargetItemRepacks")
+  procurementTorMaterials ProcurementMaterialTor[]
+  procurementRoundItems   ProcurementRoundItem[]
 
   @@index([type, status])
   @@index([categoryId])
@@ -980,4 +983,173 @@ model AiCopilotConfig {
   defaultModelMode    String   @default("fast") // "fast" | "deep"
   updatedById         String?
   updatedAt           DateTime @updatedAt
+}
+
+// ============================================================================
+// Admin-Only Material Procurement & TOR Management System (ว 804 / กง.006)
+// ============================================================================
+
+model ProcurementVendor {
+  id           String                   @id @default(cuid())
+  name         String                   @unique
+  taxId        String?
+  address      String?
+  phone        String?
+  note         String?
+  isActive     Boolean                  @default(true)
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  torMaterials ProcurementMaterialTor[]
+
+  @@index([isActive])
+}
+
+model ProcurementMaterialTor {
+  id              String                 @id @default(cuid())
+  code            String?                @unique
+  name            String
+  categoryLabel   String                 @default("วัสดุการแพทย์และเวชภัณฑ์")
+  specification   String                 @db.Text
+  defaultUnit     String                 @default("ชิ้น")
+  defaultQty      Float                  @default(1)
+  subItems        Json?
+  linkedItemId    String?
+  linkedItem      Item?                  @relation(fields: [linkedItemId], references: [id], onDelete: SetNull)
+  lastReceiptName String?
+  lastUnitPrice   Float?
+  lastActualUnit  String?
+  lastVendorId    String?
+  lastVendor      ProcurementVendor?     @relation(fields: [lastVendorId], references: [id], onDelete: SetNull)
+  lastPurchasedAt DateTime?
+  usageCount      Int                    @default(0)
+  isActive        Boolean                @default(true)
+  note            String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  roundItems      ProcurementRoundItem[]
+
+  @@index([categoryLabel])
+  @@index([linkedItemId])
+  @@index([isActive, usageCount])
+}
+
+model ProcurementSignerProfile {
+  id               String   @id @default(cuid())
+  roleType         String   // "BORROWER" | "SIGNER_CONFIG"
+  fullName         String
+  positionInCenter String?
+  officialPosition String?
+  affiliation      String?  @default("คณะพยาบาลศาสตร์")
+  province         String?  @default("กรุงเทพมหานคร")
+  phone            String?
+  email            String?
+  addressNo        String?
+  subdistrict      String?
+  district         String?
+  addressProvince  String?
+  isDefault        Boolean  @default(false)
+  configJson       Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([roleType, isDefault])
+}
+
+model ProcurementRound {
+  id                    String                 @id @default(cuid())
+  roundCode             String                 @unique
+  title                 String
+  materialCategory      String                 @default("วัสดุการแพทย์และเวชภัณฑ์")
+  budgetSource          String                 @default("เงินรายได้ งบดำเนินงาน ค่าวัสดุทางการแพทย์และเวชภัณฑ์")
+  fiscalYear            String                 @default("2569")
+  academicTermText      String                 @default("ภาคปลาย ปีการศึกษา 2569")
+  reasonText            String                 @db.Text
+  budgetLimit           Float                  @default(50000)
+  estimatedTotal        Float                  @default(0)
+  actualTotal           Float                  @default(0)
+  status                String                 @default("STEP1_DRAFT") // "STEP1_DRAFT" | "STEP1_APPROVED" | "STEP2_LOAN_SUBMITTED" | "STEP3_SETTLED" | "COMPLETED"
+  currentStep           Int                    @default(1) // 1 | 2 | 3
+
+  // Step 1: Principle Approval + TOR
+  step1DocNo            String?
+  step1DocDate          DateTime?
+  step1Urgency          String                 @default("ด่วนที่สุด")
+  approvalDocNo         String?
+  approvalDocDate       DateTime?
+
+  // Step 2: Advance Loan Memo + กง.006 Contract
+  step2DocNo            String?
+  step2DocDate          DateTime?
+  step2Urgency          String                 @default("ด่วนที่สุด")
+  loanAmount            Float?
+  loanContractNo        String?
+  loanContractDate      DateTime?
+  loanDueDate           DateTime?
+
+  // Step 3: Purchase Summary + Loan Settlement + Receipt Voucher
+  step3DocNo            String?
+  step3DocDate          DateTime?
+  step3Urgency          String                 @default("ด่วนที่สุด")
+  purchaseDate          DateTime?
+  deliveryDate          DateTime?
+  vendorInvoices        Json?
+  cashReturnReceiptBook String?
+  cashReturnReceiptNo   String?
+  cashReturnAmount      Float?
+
+  // Snapshots & formatting options
+  borrowerProfileId     String?
+  borrowerSnapshot      Json?
+  signersSnapshot       Json?
+  useThaiDigitsStep12   Boolean                @default(true)
+  useThaiDigitsStep3    Boolean                @default(false)
+
+  createdById           String?
+  createdBy             User?                  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  items                 ProcurementRoundItem[]
+
+  @@index([status, createdAt])
+  @@index([fiscalYear])
+}
+
+model ProcurementRoundItem {
+  id            String                  @id @default(cuid())
+  roundId       String
+  round         ProcurementRound        @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  torMaterialId String?
+  torMaterial   ProcurementMaterialTor? @relation(fields: [torMaterialId], references: [id], onDelete: SetNull)
+  linkedItemId  String?
+  linkedItem    Item?                   @relation(fields: [linkedItemId], references: [id], onDelete: SetNull)
+  sortOrder     Int                     @default(1)
+
+  // Step 1 TOR & Request
+  name          String
+  specification String                  @db.Text
+  requestedQty  Float                   @default(1)
+  requestedUnit String                  @default("ชิ้น")
+  summaryNote   String?
+  subItems      Json?
+
+  // Step 3 Actual Purchase
+  isPurchased   Boolean                 @default(true)
+  receiptName   String?
+  actualQty     Float?
+  actualUnit    String?
+  unitPrice     Float                   @default(0)
+  lineTotal     Float                   @default(0)
+  vendorName    String?
+
+  // Batch Stock-In Tracking
+  stockedIn     Boolean                 @default(false)
+  stockLotId    String?
+  stockedInAt   DateTime?
+
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  @@index([roundId, sortOrder])
+  @@index([torMaterialId])
+  @@index([linkedItemId])
 }

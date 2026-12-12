@@ -105,6 +105,7 @@ export default function SubAppBreadcrumbBar() {
     if (pathname === '/practice/book') return 'จองรอบฝึกปฏิบัติการ';
     if (pathname === '/borrow/request') return 'ยื่นคำขอยืมครุภัณฑ์ & เบิกวัสดุ';
     if (pathname === '/maintenance/report') return 'เปิดใบแจ้งซ่อมครุภัณฑ์';
+    if (pathname === '/admin/procurement') return 'จัดซื้อวัสดุ & คลัง TOR';
     if (activeItem) return activeItem.label;
     if (pathname === '/') return 'หน้าหลัก';
     if (pathname.startsWith('/asset/')) return 'รายละเอียดข้อมูลครุภัณฑ์';

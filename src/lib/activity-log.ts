@@ -19,7 +19,13 @@ export type ActivityAction =
   | 'BOOKING_CANCEL'
   | 'EXPORT'
   | 'LOGIN'
-  | 'LOGOUT';
+  | 'LOGOUT'
+  | 'TOR_CREATE'
+  | 'TOR_UPDATE'
+  | 'TOR_DELETE'
+  | 'PROCUREMENT_ROUND_CREATE'
+  | 'PROCUREMENT_ROUND_UPDATE'
+  | 'PROCUREMENT_ROUND_DELETE';
 
 export type ActivityEntityType =
   | 'BORROW'
@@ -30,7 +36,9 @@ export type ActivityEntityType =
   | 'STOCK'
   | 'COURSE'
   | 'USER'
-  | 'SYSTEM';
+  | 'SYSTEM'
+  | 'PROCUREMENT_TOR'
+  | 'PROCUREMENT_ROUND';
 
 export interface LogActivityParams {
   userId?: string | null;

@@ -227,6 +227,13 @@ export const SUB_APPS: Record<SubAppId, SubAppConfig> = {
         roles: ['ADMIN', 'OFFICER', 'APPROVER', 'TEACHER', 'EXECUTIVE'],
         isImportant: true,
       },
+      {
+        label: 'จัดซื้อวัสดุ & คลัง TOR (Admin)',
+        href: '/admin/procurement',
+        icon: FileSpreadsheet,
+        roles: ['ADMIN'],
+        isImportant: true,
+      },
     ],
   },
 
@@ -399,6 +406,13 @@ export const SUB_APPS: Record<SubAppId, SubAppConfig> = {
         isImportant: true,
       },
       {
+        label: 'จัดซื้อวัสดุ & คลัง TOR (Admin)',
+        href: '/admin/procurement',
+        icon: FileSpreadsheet,
+        roles: ['ADMIN'],
+        isImportant: true,
+      },
+      {
         label: 'ประวัติการทำรายการ (Audit Logs)',
         href: '/audit-logs',
         icon: History,
@@ -470,7 +484,12 @@ export function getSubAppsForUser(
       ) {
         return effectiveAdmin || effectiveOfficer;
       }
-      if (item.href === '/users' || item.href === '/settings/notifications' || item.href === '/admin/feedback') {
+      if (
+        item.href === '/users' ||
+        item.href === '/settings/notifications' ||
+        item.href === '/admin/feedback' ||
+        item.href === '/admin/procurement'
+      ) {
         return effectiveAdmin;
       }
       if (item.href === '/executive') {

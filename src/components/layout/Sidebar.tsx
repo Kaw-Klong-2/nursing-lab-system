@@ -10,6 +10,7 @@ import {
   X,
   LogOut,
   ChevronRight,
+  BookOpen,
 } from 'lucide-react';
 import ProfileModal from '@/components/profile/ProfileModal';
 import ThemeToggle from '@/components/common/ThemeToggle';
@@ -370,8 +371,34 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
         </div>
       </div>
 
-      {/* Footer Area: User Profile & Logout */}
+      {/* Footer Area: Student Manual Link, User Profile & Logout */}
       <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+        <Link
+          href="/help"
+          onClick={() => {
+            if (isMobile && onMobileClose) onMobileClose();
+          }}
+          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition border ${
+            pathname === '/help'
+              ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white border-teal-500 shadow-sm shadow-teal-600/20'
+              : 'bg-cyan-50/80 hover:bg-cyan-100/90 dark:bg-cyan-950/40 dark:hover:bg-cyan-950/70 text-cyan-900 dark:text-cyan-200 border-cyan-200/80 dark:border-cyan-800/60'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen
+              className={`w-4 h-4 shrink-0 ${
+                pathname === '/help' ? 'text-white' : 'text-cyan-600 dark:text-cyan-400'
+              }`}
+            />
+            <span className="truncate">คู่มือการใช้งานสำหรับนิสิต</span>
+          </div>
+          <ChevronRight
+            className={`w-3.5 h-3.5 shrink-0 ${
+              pathname === '/help' ? 'text-white/90' : 'text-cyan-500 dark:text-cyan-400'
+            }`}
+          />
+        </Link>
+
         <button
           type="button"
           onClick={() => setIsProfileOpen(true)}

@@ -17,6 +17,44 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-12] ย้ายปุ่มเข้าถึงคู่มือนิสิตจากหน้า `/login` และ `Navbar` ไปไว้ใน `Sidebar` ด้านล่าง
+- **หมวดหมู่**: Navigation & Student Manual UX
+- **สิ่งที่ดำเนินการ**:
+  - นำการ์ดคู่มือนิสิตออกจากหน้าเข้าสู่ระบบ (`src/app/login/page.tsx`) และนำปุ่ม "คู่มือใช้งาน" ออกจากแถบบน (`src/components/layout/Navbar.tsx`) โดยยังคงปุ่มและการ์ดคู่มือในหน้าหลักนิสิต (`StudentDashboard.tsx`) และยังคงเปิดลิงก์ `/help` โดยตรงได้
+  - เพิ่มเมนูลิงก์ถาวร **"คู่มือการใช้งานสำหรับนิสิต"** (`/help`) ด้านล่างของ `src/components/layout/Sidebar.tsx` (เหนือกล่องโปรไฟล์ผู้ใช้/ออกจากระบบ) แสดงให้ทุกบทบาททั้งเดสก์ท็อปและ Drawer บนมือถือ
+  - แคปภาพหน้า `/login` (`focus_01_login.png`), หน้าหลัก Desktop พร้อมแถบ Sidebar (`focus_02_dashboard.png`) และหน้าหลักมือถือ (`focus_03_mobile_nav.png`) ใหม่ทั้งหมดให้ตรงกับตำแหน่งปุ่มคู่มือใหม่ใน Sidebar, อัปเดตข้อความอ้างอิงปุ่มคู่มือเป็น Sidebar ในคู่มือทุกชุด และสร้าง PDF ฉบับสมบูรณ์ 14 หน้า, Word `.docx`, และฉบับย่อ 5 หน้าใหม่ทั้งหมด
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/login/page.tsx`, `src/components/layout/Navbar.tsx`, `src/components/layout/Sidebar.tsx`, `scripts/capture-student-manual-v214.mjs`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/images/student_v214_focus/focus_01_login.png`, `public/manuals/*`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, `node scripts/librarian-audit.mjs`, `node scripts/graphify.mjs update .`)
+
+### [2026-12-10] เพิ่มช่องเลือกหัวข้อแล็บ/กลุ่มย่อย & หมู่เรียน (Sec) ในตะกร้าแถบข้างขวา (`BorrowCheckoutDrawer`) + อัปเดตภาพและเนื้อหาคู่มือนิสิตครบ 3 ช่องทาง
+- **หมวดหมู่**: Borrow Visual Catalog Cart Drawer & Student Manual (`v2.14.1`)
+- **สิ่งที่ดำเนินการ**:
+  1. **ตะกร้าแถบข้างขวา (`src/components/borrow/BorrowCheckoutDrawer.tsx` & `src/app/borrow/request/page.tsx`)**: เพิ่มคอมโพเนนต์ `CourseSubGroupSelector` (`compact`) ลงใน Stage 2 (`CHECKOUT_FORM`) ของตะกร้าแถบข้างขวา พร้อมส่งค่า `courseSubGroupId` และ `sectionLabel` เข้า `/api/requests/unified` เพื่อให้โหมดแคตตาล็อกภาพและโหมดฟอร์มตารางทำงานได้เหมือนกัน 100% (รีเซ็ตค่าอัตโนมัติเมื่อเปลี่ยนรายวิชา และดึงชื่ออาจารย์กลุ่มย่อยอัตโนมัติหากตั้งค่าไว้)
+  2. **แคปภาพแถบข้างขวาจริง & อัปเดตคู่มือนิสิต**: อัปเดต `scripts/capture-student-manual-v214.mjs` (Shot 5) และ `scripts/crop-student-manual-v214.py` แคปภาพตะกร้าแถบข้างขวาจริง (`focus_05_borrow_form.png`), ปรับคำเรียก "ภารกิจ" เป็น **"หัวข้อ"** ครบทุกช่องทาง (86 จุด), อัปเดตคำบรรยาย `รูปที่ 2.2` และสร้างแผนภาพสรุป 1 หน้า, PDF ฉบับสมบูรณ์ 14 หน้า, Word `.docx` และฉบับย่อพกพา 5 หน้าใหม่ทั้งหมด
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/borrow/BorrowCheckoutDrawer.tsx`, `src/app/borrow/request/page.tsx`, `src/lib/student-manual-data.ts`, `scripts/capture-student-manual-v214.mjs`, `scripts/crop-student-manual-v214.py`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/images/student_v214_focus/focus_05_borrow_form.png`, `public/manuals/*`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, `node scripts/librarian-audit.mjs`, `node scripts/graphify.mjs update .`)
+
+### [2026-12-10] ปรับโฉมคู่มือนิสิตทั้ง 3 ช่องทางเป็นแบบ Task-First อ่านง่าย เน้น 5 ภารกิจที่ใช้บ่อย + แก้การตัดคำภาษาไทย
+- **หมวดหมู่**: Student Documentation, UX & Thai Typography (`v2.14.0`)
+- **สิ่งที่ดำเนินการ**:
+  1. **ครอบขยายภาพหน้าจอเจาะจุดสำคัญ (`focus_*.png`)**: สร้าง `scripts/crop-student-manual-v214.py` ครอบภาพหน้าจอจริง 13 ภาพตัดขอบข้างที่ไม่จำเป็นและลบป๊อปอัปติดตั้งแอป เพื่อให้ปุ่มและข้อความใหญ่ชัดเจนบนทั้งมือถือและกระดาษ A4 (`manual/images/student_v214_focus/` และ `public/manuals/images/`)
+  2. **แผนภาพสรุป 1 หน้า (`flowchart_summary_1page_v214.{svg,png}`)**: สร้าง `scripts/generate-student-summary-flow-v214.mjs` ยุบผังงานเทคนิคหลายหน้าเป็นแผนภาพสรุป 5 ภารกิจหลักในหน้าเดียว อ่านจบใน 10 วินาที ปลอด URL และศัพท์เทคนิค
+  3. **ปรับโฉมหน้า `/help` แบบ Task-First**: ปรับ `src/lib/student-manual-data.ts` และ `src/app/help/page.tsx` นำด้วยการ์ด 5 ภารกิจที่ใช้บ่อย (เข้าสู่ระบบ/หน้าหลัก, ยืม-เบิกรวมคำขอเดียว, ติดตามสถานะ/แก้ไข/รับ-คืน, จองห้องฝึก/E-Ticket, ชุดฝึกสำเร็จรูป) เลือกอ่านทีละเรื่องพร้อมปุ่มก่อนหน้า/ถัดไป, ปุ่มแผนภาพสรุป 1 หน้า/เพิ่มเติม/10 FAQ, ค้นหาเรียลไทม์, Lightbox ซูมภาพ และปรับ Responsive ให้พอดีจอมือถือ 390px (`0px overflow`)
+  4. **ปรับปรุง PDF ฉบับสมบูรณ์ 14 หน้า, Word `.docx` และฉบับย่อพกพา 5 หน้า + แก้การตัดคำภาษาไทย**: ปรับ `scripts/build-student-manual-v214.mjs` และ `scripts/generate-student-manual-docx-v214.py` ใช้ชิดซ้าย (`text-align: left`) + เครื่องมือตัดคำภาษาไทย `Intl.Segmenter('th')` คู่กับรายชื่อคำประสมป้องกันการฉีกกลางคำและวงเล็บตกบรรทัด ตัด URL/ศัพท์เทคนิคออกทั้งหมด ปรับคำเรียกเป็น **"วัสดุสิ้นเปลือง"**, ปรับกำหนดส่งคืนเป็น **"ภายในวันและเวลาที่กำหนดส่งคืน"**, และปรับกรณีลืมรหัสผ่านเป็น **"ติดต่อผู้ดูแลระบบ"** ตรงกันทุกช่องทาง (รวมภาพป้ายหน้าเข้าสู่ระบบและ FAQ) พร้อมตรวจภาพครบทุกหน้า (14 + 5 หน้า) ให้ไม่มีข้อความทับขอบล่าง
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/lib/student-manual-data.ts`, `src/app/help/page.tsx`, `scripts/crop-student-manual-v214.py`, `scripts/generate-student-summary-flow-v214.mjs`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/images/student_v214_focus/*`, `manual/flowcharts/student_v214/flowchart_summary_1page_v214.{svg,png}`, `manual/STUDENT_USER_MANUAL.{md,html}`, `manual/STUDENT_QUICK_START.html`, `manual/คู่มือการใช้งานระบบสำหรับนิสิตพยาบาล_ฉบับสมบูรณ์_v2.14.{pdf,docx}`, `manual/คู่มือฉบับย่อสำหรับนิสิต_QuickStart_v2.14.pdf`, `public/manuals/*`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, ตรวจภาพ PDF ครบ 19 หน้า, ตรวจ `/help` Desktop 1440px + Mobile 390px `scrollWidth=390`, `node scripts/librarian-audit.mjs`, และ `node scripts/graphify.mjs update .`)
+
+### [2026-12-09] ปิดช่องโหว่ Supabase `rls_disabled_in_public` ครบทั้ง 40 ตาราง + ป้องกัน 2 ชั้น (Defense-in-Depth) และผูกอัตโนมัติใน `prisma:push`
+- **หมวดหมู่**: Database Security / Supabase RLS & Privilege Hardening
+- **สิ่งที่ดำเนินการ**:
+  - แก้ไขแจ้งเตือนวิกฤต `rls_disabled_in_public` บนโปรเจกต์ Supabase `galzjfuixuunkfamzczo` ผ่าน migration `harden_rls_and_revoke_public_api_grants`:
+    - เปิด Row Level Security (RLS) แบบ Default-Deny (0 Policy สำหรับ Prisma Server-side) ให้ครบ 5 ตารางใหม่ที่ยังไม่ได้เปิด ได้แก่ `CourseEnrollment`, `SystemFeedback`, `SystemFeedbackConfig`, `AiCopilotConfig`, `CourseSubGroup` (รวมครบทั้ง 40/40 ตารางใน `public`)
+    - เพิกถอนสิทธิ์ `ALL` บนทุกตาราง ลำดับ และฟังก์ชันใน `public` จาก role `anon` และ `authenticated` พร้อมตั้งค่า `ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public` เพื่อไม่ให้ตารางใหม่ที่สร้างผ่าน Prisma แจกสิทธิ์ให้ `anon`/`authenticated` อัตโนมัติอีก
+  - ตรวจสอบ PostgREST/Edge logs ย้อนหลังช่วงวันที่ 6–9 ธ.ค. 2026 (0 request) และตรวจข้อมูลทั้ง 5 ตาราง (ไม่พบการดัดแปลงหรือเข้าถึงผิดปกติ)
+  - อัปเกรด `scripts/enable-rls.mjs` ให้เปิด RLS + เพิกถอนสิทธิ์ `anon`/`authenticated` + ตั้งค่า default privileges + ตรวจ sanity check ผ่าน Prisma และผูกเข้ากับ `npm run prisma:push` พร้อมเพิ่ม `npm run db:secure` ใน `package.json`
+- **ไฟล์สำคัญที่แก้ไข**: `scripts/enable-rls.mjs`, `package.json`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/enable-rls.mjs`, Supabase Security Advisor `rls_disabled_in_public = 0`, `node scripts/librarian-audit.mjs`, `node scripts/graphify.mjs update .`)
+
 ### [2026-12-09] เพิ่มปุ่ม "ย้อนกลับ" แบบ In-App History บนแถบ Breadcrumb ด้านบน (`v2.14.1`)
 - **หมวดหมู่**: Navigation & UX (`v2.14.1`)
 - **สิ่งที่ดำเนินการ**:

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="980" viewBox="0 0 1080 980">
+  <defs>
+    <style>
+      text { font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', 'Segoe UI', sans-serif; }
+    </style>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="114%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect width="1080" height="980" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Top Header -->
+  <rect x="0" y="0" width="1080" height="86" rx="18" fill="#0f766e"/>
+  <rect x="0" y="64" width="1080" height="22" fill="#0f766e"/>
+  <text x="540" y="38" text-anchor="middle" font-size="25" font-weight="800" fill="#ffffff">แผนภาพสรุป 5 หัวข้อหลักสำหรับนิสิตในหน้าเดียว (KUNurse+Lab)</text>
+  <text x="540" y="68" text-anchor="middle" font-size="16" font-weight="600" fill="#ccfbf1">เข้าใจภาพรวมขั้นตอนการใช้งานทั้งหมดตั้งแต่เข้าสู่ระบบจนถึงส่งคืนอุปกรณ์</text>
+
+  <!-- Step 1: Login Capsule -->
+  <rect x="210" y="108" width="660" height="68" rx="34" fill="#ffffff" stroke="#0f766e" stroke-width="2.6" filter="url(#shadow)"/>
+  <rect x="226" y="122" width="84" height="40" rx="20" fill="#0f766e"/>
+  <text x="268" y="147.5" text-anchor="middle" font-size="16.5" font-weight="800" fill="#ffffff">หัวข้อที่ 1</text>
+  <text x="585" y="138" text-anchor="middle" font-size="19.5" font-weight="800" fill="#0f172a">เข้าสู่ระบบด้วยบัญชี Google (@ku.th) หรือรหัสนิสิต 10 หลัก</text>
+  <text x="585" y="162" text-anchor="middle" font-size="15.5" font-weight="600" fill="#475569">หากลืมรหัสผ่านกรุณาติดต่อผู้ดูแลระบบ • เปิดแจ้งเตือนเพื่อไม่พลาดวันส่งคืน</text>
+
+  <!-- Orthogonal Split Lines -->
+  <line x1="540" y1="176" x2="540" y2="206" stroke="#475569" stroke-width="2.6"/>
+  <line x1="280" y1="206" x2="800" y2="206" stroke="#475569" stroke-width="2.6"/>
+  <polyline points="280,206 280,232" fill="none" stroke="#475569" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)"/>
+  <polyline points="800,206 800,232" fill="none" stroke="#475569" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+  <!-- Left Column: Borrow Flow (Missions 2 & 3) -->
+  <g>
+    <rect x="40" y="236" width="480" height="208" rx="14" fill="#ffffff" stroke="#0f766e" stroke-width="2.4" filter="url(#shadow)"/>
+    <rect x="40" y="236" width="480" height="42" rx="14" fill="#0f766e"/>
+    <rect x="40" y="262" width="480" height="16" fill="#0f766e"/>
+    <rect x="54" y="245" width="78" height="24" rx="12" fill="rgba(255,255,255,0.25)"/>
+    <text x="93" y="261.5" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">หัวข้อที่ 2</text>
+    <text x="144" y="262.5" text-anchor="start" font-size="18.5" font-weight="800" fill="#ffffff">ยืมครุภัณฑ์และเบิกวัสดุ (ใบเดียวจบ)</text>
+    <text x="60" y="308" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• กดปุ่ม "ขอยืมครุภัณฑ์" หรือ "ขอเบิกวัสดุรายวิชา"</text>
+<text x="60" y="333" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• เลือกอุปกรณ์จากแคตตาล็อกภาพแล้วหยิบใส่ตะกร้า</text>
+<text x="60" y="358" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• เลือกรายวิชา (ดึงชื่ออาจารย์อัตโนมัติ) + กลุ่มย่อย / หมู่เรียน (Sec)</text>
+<text x="60" y="383" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• เลือกเป้าหมายให้ตรงจริง: หุ่นจำลอง (Sim-Lab) หรือ คนจริง</text>
+<text x="60" y="408" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• ระบุวัน-เวลารับของและกำหนดส่งคืน แล้วกดส่งคำขอ</text>
+  </g>
+
+  <polyline points="280,444 280,478" fill="none" stroke="#475569" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+  <g>
+    <rect x="40" y="482" width="480" height="188" rx="14" fill="#ffffff" stroke="#0284c7" stroke-width="2.4" filter="url(#shadow)"/>
+    <rect x="40" y="482" width="480" height="42" rx="14" fill="#0284c7"/>
+    <rect x="40" y="508" width="480" height="16" fill="#0284c7"/>
+    <rect x="54" y="491" width="78" height="24" rx="12" fill="rgba(255,255,255,0.25)"/>
+    <text x="93" y="507.5" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">หัวข้อที่ 3</text>
+    <text x="144" y="508.5" text-anchor="start" font-size="18.5" font-weight="800" fill="#ffffff">ติดตามสถานะ แก้ไข และรับ-คืนด้วย QR Code</text>
+    <text x="60" y="554" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• สถานะ "รออนุมัติ": กดแก้ไขรายการ หรือเพิ่มพ่วงยืม-เบิกได้ทันที</text>
+<text x="60" y="579" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• สถานะ "อนุมัติแล้ว": เปิดใบยืม/ใบเบิก (QR Code) ไปรับของหน้าเคาน์เตอร์</text>
+<text x="60" y="604" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• สถานะ "รับอุปกรณ์แล้ว": ดูแถบสีนับถอยหลังวันคืนบนหน้าแรก</text>
+<text x="60" y="629" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• ทำความสะอาดจัดเก็บให้ครบ แล้วส่งคืนภายในวันและเวลาที่กำหนด</text>
+  </g>
+
+  <!-- Right Column: Practice Flow (Missions 4 & 5) -->
+  <g>
+    <rect x="560" y="236" width="480" height="208" rx="14" fill="#ffffff" stroke="#e11d48" stroke-width="2.4" filter="url(#shadow)"/>
+    <rect x="560" y="236" width="480" height="42" rx="14" fill="#e11d48"/>
+    <rect x="560" y="262" width="480" height="16" fill="#e11d48"/>
+    <rect x="574" y="245" width="78" height="24" rx="12" fill="rgba(255,255,255,0.25)"/>
+    <text x="613" y="261.5" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">หัวข้อที่ 4</text>
+    <text x="664" y="262.5" text-anchor="start" font-size="18.5" font-weight="800" fill="#ffffff">จองห้องฝึกด้วยตนเอง &amp; สแกน QR Check-in</text>
+    <text x="580" y="308" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• กดปุ่ม "ขอเข้าฝึกปฏิบัติ" เพื่อดูรอบเวลาที่ยังมีที่นั่งว่าง (สีเขียว)</text>
+<text x="580" y="333" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• กดเลือกรอบเวลาแล้วกรอกหัวข้อทักษะ รายวิชา และกลุ่มย่อย / Sec</text>
+<text x="580" y="358" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• ค้นหาและเพิ่มรายชื่อเพื่อนร่วมกลุ่มฝึก (ถ้ามาฝึกด้วยกัน)</text>
+<text x="580" y="383" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• เปิดบัตรเข้าห้อง (E-Ticket) ที่มี QR Code ในแท็บรายการคำขอ</text>
+<text x="580" y="408" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• สแกน QR Check-in ก่อนเข้าฝึก และ Check-out เพื่อสะสมชั่วโมง</text>
+  </g>
+
+  <polyline points="800,444 800,478" fill="none" stroke="#475569" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+  <g>
+    <rect x="560" y="482" width="480" height="188" rx="14" fill="#ffffff" stroke="#4f46e5" stroke-width="2.4" filter="url(#shadow)"/>
+    <rect x="560" y="482" width="480" height="42" rx="14" fill="#4f46e5"/>
+    <rect x="560" y="508" width="480" height="16" fill="#4f46e5"/>
+    <rect x="574" y="491" width="78" height="24" rx="12" fill="rgba(255,255,255,0.25)"/>
+    <text x="613" y="507.5" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">หัวข้อที่ 5</text>
+    <text x="664" y="508.5" text-anchor="start" font-size="18.5" font-weight="800" fill="#ffffff">ทางลัด: เบิกชุดฝึกสำเร็จรูป (Practice Kits)</text>
+    <text x="580" y="554" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• เหมาะสำหรับหัตถการที่มีอุปกรณ์และวัสดุสิ้นเปลืองหลายชิ้นร่วมกัน</text>
+<text x="580" y="579" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• เข้าเมนู "ชุดฝึกปฏิบัติการสำเร็จรูป" แล้วค้นหาตามชื่อหัตถการ</text>
+<text x="580" y="604" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• ตรวจสอบรายการอุปกรณ์ครบชุดและจำนวนชุดที่พร้อมจัด</text>
+<text x="580" y="629" text-anchor="start" font-size="16" font-weight="600" fill="#334155">• กดปุ่ม "ขอยืม/เบิกชุดนี้" ระบบจัดเตรียมรายการให้ครบในคลิกเดียว</text>
+  </g>
+
+  <!-- Orthogonal Merge to Bottom Bar -->
+  <line x1="280" y1="670" x2="280" y2="704" stroke="#475569" stroke-width="2.6"/>
+  <line x1="800" y1="670" x2="800" y2="704" stroke="#475569" stroke-width="2.6"/>
+  <line x1="280" y1="704" x2="800" y2="704" stroke="#475569" stroke-width="2.6"/>
+  <polyline points="540,704 540,730" fill="none" stroke="#475569" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)"/>
+
+  <!-- Bottom Safety & Extra Strip -->
+  <rect x="40" y="734" width="1000" height="106" rx="14" fill="#fff1f2" stroke="#dc2626" stroke-width="2.2" filter="url(#shadow)"/>
+  <text x="540" y="766" text-anchor="middle" font-size="19.5" font-weight="800" fill="#b91c1c">ข้อควรระวังสำคัญด้านความปลอดภัยผู้ป่วย (Patient Safety) และการใช้งานเพิ่มเติม</text>
+  <text x="540" y="794" text-anchor="middle" font-size="16.5" font-weight="700" fill="#7f1d1d">• ห้ามนำวัสดุสิ้นเปลืองป้าย "สำหรับฝึกกับหุ่นจำลองเท่านั้น (For Simulation Only)" ไปใช้กับผู้ป่วยจริงโดยเด็ดขาด</text>
+  <text x="540" y="820" text-anchor="middle" font-size="16" font-weight="600" fill="#334155">• พบอุปกรณ์ชำรุดระหว่างฝึก: กดปุ่มกล้องสแกน QR Code บนตัวเครื่อง แล้วกดแจ้งซ่อมพร้อมแนบรูปถ่ายส่งถึงเจ้าหน้าที่ได้ทันที</text>
+
+  <!-- Finish Capsule -->
+  <polyline points="540,840 540,868" fill="none" stroke="#475569" stroke-width="2.6" stroke-linejoin="miter" marker-end="url(#arr)"/>
+  <rect x="290" y="872" width="500" height="52" rx="26" fill="#0f766e" filter="url(#shadow)"/>
+  <text x="540" y="904" text-anchor="middle" font-size="18.5" font-weight="800" fill="#ffffff">เสร็จสิ้น: ระบบบันทึกประวัติและชั่วโมงฝึกปฏิบัติครบถ้วนอัตโนมัติ</text>
+
+  <text x="540" y="962" text-anchor="middle" font-size="14" font-weight="600" fill="#64748b">
+    คู่มือการใช้งานสำหรับนิสิตพยาบาล • KUNurse+Lab รุ่น v2.14.0 คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์
+  </text>
+</svg>

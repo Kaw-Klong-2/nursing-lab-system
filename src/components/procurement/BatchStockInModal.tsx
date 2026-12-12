@@ -16,6 +16,7 @@ import {
   ProcurementRoundItemDTO,
 } from '@/lib/procurement-types';
 import { InventoryItemOption } from './TorMaterialModal';
+import ThaiDatePicker from '@/components/common/ThaiDatePicker';
 
 interface CategoryOption {
   id: string;
@@ -246,13 +247,16 @@ export default function BatchStockInModal({
         {/* Global Received Date & Status */}
         <div className="px-6 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
-            <span className="font-bold text-slate-700 dark:text-slate-300">วันที่รับเข้าคลัง:</span>
-            <input
-              type="date"
-              value={receivedDate}
-              onChange={(e) => setReceivedDate(e.target.value)}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white"
-            />
+            <span className="font-bold text-slate-700 dark:text-slate-300 shrink-0">วันที่รับเข้าคลัง:</span>
+            <div className="w-44">
+              <ThaiDatePicker
+                value={receivedDate}
+                onChange={(val) => setReceivedDate(val)}
+                placeholder="เลือกวันที่รับเข้า..."
+                compact
+                allowClear={false}
+              />
+            </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <Wand2 className="w-3.5 h-3.5 text-teal-600" />
@@ -418,11 +422,11 @@ export default function BatchStockInModal({
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 mb-0.5">วันหมดอายุ (ถ้ามี)</label>
-                      <input
-                        type="date"
+                      <ThaiDatePicker
                         value={row.expiryDate}
-                        onChange={(e) => updateRow(idx, { expiryDate: e.target.value })}
-                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                        onChange={(val) => updateRow(idx, { expiryDate: val })}
+                        placeholder="เลือกวันหมดอายุ..."
+                        compact
                       />
                     </div>
                     <div>

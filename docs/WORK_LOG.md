@@ -17,6 +17,14 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-12] เพิ่มปฏิทินไทย (พ.ศ.) แบบคลิกเด้งได้ทุกจุด (`ThaiDatePicker`) แทนช่อง `<input type="date">` ในระบบจัดซื้อวัสดุ
+- **หมวดหมู่**: Admin-Only Procurement UX & Date Picker
+- **สิ่งที่ดำเนินการ**:
+  - สร้างคอมโพเนนต์ `src/components/common/ThaiDatePicker.tsx` เป็นปฏิทินภาษาไทย (พ.ศ.) แบบ `fixed` viewport popover ที่คลิกตรงไหนของช่องวันที่ก็เปิดปฏิทินทันที ไม่โดนตัดขอบใน Modal และใช้งานได้เสถียรในทุกเบราว์เซอร์รวมถึง Webview พร้อมปุ่มลัด "วันนี้" / "ล้างค่า" และแสดงวันที่เป็นภาษาไทย (เช่น `12 ธ.ค. 2569`)
+  - เปลี่ยนช่องกรอกวันที่ทั้งหมดใน `ProcurementRoundWorkspace.tsx` (วันที่บันทึกที่ได้รับอนุมัติ, วันครบกำหนดสัญญา, วันที่สัญญายืมเงิน, วันที่ซื้อจริง, วันที่ส่งมอบ/ตรวจรับ) และ `BatchStockInModal.tsx` (วันที่รับเข้าคลัง, วันหมดอายุ) มาใช้ `ThaiDatePicker` แทน native `<input type="date">`
+- **ไฟล์สำคัญที่สร้าง/แก้ไข**: `src/components/common/ThaiDatePicker.tsx`, `src/components/procurement/ProcurementRoundWorkspace.tsx`, `src/components/procurement/BatchStockInModal.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit` 0 error ในไฟล์ที่สร้าง/แก้ไข, `npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
 ### [2026-12-12] อัปเกรดสัญญาการยืมเงิน (แบบ กง.006) ให้ใช้ไฟล์แม่แบบต้นฉบับการเงิน 100% + พรีวิว A4 ตรงแบบฟอร์มทุกจุด
 - **หมวดหมู่**: Admin-Only Procurement — Official Finance Form Template (`แบบ กง.006`)
 - **สิ่งที่ดำเนินการ**:

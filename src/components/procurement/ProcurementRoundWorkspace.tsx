@@ -47,6 +47,7 @@ import ProcurementPreviewModal, { downloadProcurementDocx } from './ProcurementP
 import TorPickerModal, { TorPickedResult } from './TorPickerModal';
 import BatchStockInModal from './BatchStockInModal';
 import { InventoryItemOption } from './TorMaterialModal';
+import ThaiDatePicker from '@/components/common/ThaiDatePicker';
 
 interface CategoryOption {
   id: string;
@@ -66,11 +67,6 @@ interface ProcurementRoundWorkspaceProps {
   onRoundUpdated: (updated: ProcurementRoundDTO) => void;
   onRefreshAll: () => Promise<void>;
   onOpenNewTorModal: (callback: (created: ProcurementMaterialTorDTO) => void) => void;
-}
-
-function toInputDate(iso?: string | null): string {
-  if (!iso) return '';
-  return String(iso).slice(0, 10);
 }
 
 function parseMonthYearBE(iso?: string | null): { monthIndex: number; yearBE: number } {
@@ -1434,11 +1430,11 @@ export default function ProcurementRoundWorkspace({
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   วันที่บันทึกที่ได้รับอนุมัติ (ลว.)
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.approvalDocDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, approvalDocDate: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                <ThaiDatePicker
+                  value={draft.approvalDocDate}
+                  onChange={(val) => setDraft((p) => ({ ...p, approvalDocDate: val }))}
+                  placeholder="กดเลือกวันที่อนุมัติ..."
+                  className="border-amber-300 dark:border-amber-700 text-slate-900 dark:text-white py-2.5"
                 />
               </div>
               <button
@@ -1512,13 +1508,12 @@ export default function ProcurementRoundWorkspace({
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันครบกำหนดสัญญา (เว้นว่างให้คลังกรอกได้)
+                  วันครบกำหนดสัญญา (บันทึกติดตามในระบบ)
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.loanDueDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, loanDueDate: e.target.value }))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                <ThaiDatePicker
+                  value={draft.loanDueDate}
+                  onChange={(val) => setDraft((p) => ({ ...p, loanDueDate: val }))}
+                  placeholder="กดเลือกวันครบกำหนด (เว้นได้)"
                 />
               </div>
             </div>
@@ -1625,11 +1620,11 @@ export default function ProcurementRoundWorkspace({
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   วันที่สัญญายืมเงิน
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.loanContractDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, loanContractDate: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                <ThaiDatePicker
+                  value={draft.loanContractDate}
+                  onChange={(val) => setDraft((p) => ({ ...p, loanContractDate: val }))}
+                  placeholder="กดเลือกวันที่สัญญา..."
+                  className="border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white py-2.5"
                 />
               </div>
               <button
@@ -1729,22 +1724,20 @@ export default function ProcurementRoundWorkspace({
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   วันที่ซื้อจริง (ในใบกำกับภาษี)
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.purchaseDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, purchaseDate: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                <ThaiDatePicker
+                  value={draft.purchaseDate}
+                  onChange={(val) => setDraft((p) => ({ ...p, purchaseDate: val }))}
+                  placeholder="กดเลือกวันที่ซื้อ..."
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   วันที่ส่งมอบ/ตรวจรับพัสดุ
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.deliveryDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, deliveryDate: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                <ThaiDatePicker
+                  value={draft.deliveryDate}
+                  onChange={(val) => setDraft((p) => ({ ...p, deliveryDate: val }))}
+                  placeholder="กดเลือกวันที่ส่งมอบ..."
                 />
               </div>
               <div>

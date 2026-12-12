@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Script from 'next/script';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { SYSTEM_INFO } from '@/lib/system-info';
 import {
   Stethoscope,
   Lock,
@@ -611,12 +612,22 @@ export default function LoginPage() {
             </div>
 
             {/* Footer Credit & Copyright */}
-            <div className="pt-1 text-center select-none space-y-1">
+            <div
+              data-platform-footer="1"
+              className="pt-1 text-center select-none space-y-1"
+            >
               <p className="text-[11px] text-slate-400 font-mono tracking-wide">
-                &copy; 2026 Developed by <span className="font-semibold text-slate-500">KIy&#123;d6]K</span>
+                &copy; {SYSTEM_INFO.copyrightYear}{' '}
+                <span
+                  data-platform-owner="1"
+                  className="font-semibold text-slate-500"
+                >
+                  {SYSTEM_INFO.copyrightOwner}
+                </span>
+                . All rights reserved.
               </p>
               <p className="text-[10px] text-slate-400">
-                KUNurse+Lab &bull; คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์
+                {SYSTEM_INFO.brandName} &bull; v{SYSTEM_INFO.version}
               </p>
             </div>
           </div>

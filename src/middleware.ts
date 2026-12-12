@@ -4,6 +4,12 @@ import {
   VIEWER_READ_ONLY_API_MESSAGE,
   verifySessionToken,
 } from '@/lib/session';
+import {
+  INTEGRITY_ERROR_CODE,
+  PLATFORM_SIGNATURE_HEADER,
+  getPlatformWatermarkSignature,
+  verifyPlatformIntegrity,
+} from '@/lib/platform-integrity';
 
 export const config = {
   matcher: ['/api/:path*'],
@@ -42,6 +48,24 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  const integrity = verifyPlatformIntegrity();
+  if (!integrity.ok) {
+    return NextResponse.json(
+      {
+        error: 'System integrity verification failed.',
+        code: INTEGRITY_ERROR_CODE,
+        ref: integrity.code,
+      },
+      { status: 503 }
+    );
+  }
+
+  const watermarkSig = getPlatformWatermarkSignature();
+  const withPlatformSignature = (res: NextResponse) => {
+    res.headers.set(PLATFORM_SIGNATURE_HEADER, watermarkSig);
+    return res;
+  };
+
   const rawCookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
 
   // Special public QR issue reporter routes:
@@ -55,31 +79,35 @@ export async function middleware(req: NextRequest) {
     if (method === 'POST' && rawCookieToken) {
       const session = await verifySessionToken(rawCookieToken);
       if (session?.role === 'VIEWER') {
-        return NextResponse.json(
-          { error: VIEWER_READ_ONLY_API_MESSAGE, code: 'VIEWER_READ_ONLY' },
-          { status: 403 }
+        return withPlatformSignature(
+          NextResponse.json(
+            { error: VIEWER_READ_ONLY_API_MESSAGE, code: 'VIEWER_READ_ONLY' },
+            { status: 403 }
+          )
         );
       }
     }
-    return NextResponse.next();
+    return withPlatformSignature(NextResponse.next());
   }
 
   // Exact public endpoints (auth, health, version, external cron/sync, signed quick-action)
   if (PUBLIC_EXACT_API_PATHS.has(pathname)) {
-    return NextResponse.next();
+    return withPlatformSignature(NextResponse.next());
   }
 
   // Public GET lookup prefixes (QR asset/consumable/storage public info)
   if (method === 'GET' && PUBLIC_GET_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    return NextResponse.next();
+    return withPlatformSignature(NextResponse.next());
   }
 
   // Require valid signed session cookie for all other /api/* requests
   const session = await verifySessionToken(rawCookieToken);
   if (!session) {
-    return NextResponse.json(
-      { error: 'กรุณาเข้าสู่ระบบก่อนใช้งาน', code: 'UNAUTHORIZED' },
-      { status: 401 }
+    return withPlatformSignature(
+      NextResponse.json(
+        { error: 'กรุณาเข้าสู่ระบบก่อนใช้งาน', code: 'UNAUTHORIZED' },
+        { status: 401 }
+      )
     );
   }
 
@@ -89,9 +117,11 @@ export async function middleware(req: NextRequest) {
     MUTATING_METHODS.has(method) &&
     pathname !== '/api/auth/heartbeat'
   ) {
-    return NextResponse.json(
-      { error: VIEWER_READ_ONLY_API_MESSAGE, code: 'VIEWER_READ_ONLY' },
-      { status: 403 }
+    return withPlatformSignature(
+      NextResponse.json(
+        { error: VIEWER_READ_ONLY_API_MESSAGE, code: 'VIEWER_READ_ONLY' },
+        { status: 403 }
+      )
     );
   }
 
@@ -102,9 +132,11 @@ export async function middleware(req: NextRequest) {
   requestHeaders.set('x-session-user-id', session.uid);
   requestHeaders.set('x-session-user-role', session.role);
 
-  return NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
+  return withPlatformSignature(
+    NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    })
+  );
 }

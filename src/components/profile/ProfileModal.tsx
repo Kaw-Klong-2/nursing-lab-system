@@ -1092,13 +1092,13 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 {/* Developer Credit Signature Box */}
                 <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <div>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block">System Architecture & Engineering:</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block">System Architecture &amp; Engineering:</span>
                     <span className="font-mono font-bold text-teal-700 dark:text-teal-300 text-xs tracking-wide">
-                      Developed by KIy&#123;d6]K
+                      {SYSTEM_INFO.developerCredit}
                     </span>
                   </div>
                   <div className="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                    &copy; {SYSTEM_INFO.copyrightYear} All Rights Reserved
+                    &copy; {SYSTEM_INFO.copyrightYear} {SYSTEM_INFO.copyrightOwner}. All Rights Reserved
                   </div>
                 </div>
               </div>
@@ -1129,7 +1129,7 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                   <span>สัญญาอนุญาตซอฟต์แวร์ (Proprietary License)</span>
                 </div>
                 <p className="leading-relaxed text-[10px] text-slate-500 dark:text-slate-400">
-                  สงวนลิขสิทธิ์ &copy; {SYSTEM_INFO.copyrightYear} {SYSTEM_INFO.developerCredit} พัฒนาเพื่อการเรียนการสอนและการบริหารจัดการห้องปฏิบัติการสถานการณ์จำลองทางการพยาบาล คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ห้ามคัดลอก ดัดแปลง แจกจ่าย หรือทำซ้ำโดยไม่ได้รับอนุญาต
+                  {SYSTEM_INFO.licenseNoticeTh}
                 </p>
               </div>
 

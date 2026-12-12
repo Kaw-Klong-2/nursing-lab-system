@@ -1,29 +1,41 @@
 PROPRIETARY AND CONFIDENTIAL SOFTWARE LICENSE AGREEMENT
 
 Copyright (c) 2026 KIy{d6]K. All rights reserved.
-Developed for and in partnership with Faculty of Nursing, Kasetsart University.
 
 NOTICE:
-This software, source code, database architecture, design assets, and associated documentation 
-("Software") are the confidential and proprietary property of the Author (KIy{d6]K) and the 
-Faculty of Nursing, Kasetsart University ("Licensee").
+This software, including its source code, object code, database architecture,
+user interface designs, documentation, and all related assets ("Software"),
+is the sole and exclusive confidential and proprietary property of KIy{d6]K
+("Owner").
 
-1. GRANT OF LICENSE:
-Permission is granted solely to Faculty of Nursing, Kasetsart University for official academic, 
-educational, laboratory management, and clinical simulation training purposes within the 
-institution.
+1. SOLE OWNERSHIP & INTELLECTUAL PROPERTY:
+All right, title, ownership, copyright, and intellectual property rights in
+and to the Software—worldwide and in perpetuity—belong solely and exclusively
+to KIy{d6]K. No joint ownership, transfer of title, or implied license is
+granted by the deployment, access, or use of the Software by any organization
+or individual.
 
-2. RESTRICTIONS:
-Without prior express written permission from the Author:
-- You may NOT distribute, sublicense, sell, lease, rent, or transfer the Software or any portion thereof to any third party.
-- You may NOT decompile, reverse engineer, disassemble, decrypt, extract source code, or attempt to derive the underlying algorithms of the Software.
-- You may NOT remove, alter, obscure, or modify any copyright notice, trademark, watermark, or author attribution embedded in the Software or displayed on its user interfaces.
+2. LICENSE & AUTHORIZED USE:
+No person, institution, or third party may use, access, copy, modify,
+distribute, or deploy the Software except under an express written
+authorization or license granted directly by KIy{d6]K. Any authorized use is
+strictly non-exclusive, non-transferable, and revocable at the Owner's
+discretion.
 
-3. INTELLECTUAL PROPERTY:
-All title, ownership rights, and intellectual property rights in and to the Software shall remain 
-with the Author and the Faculty of Nursing, Kasetsart University.
+3. RESTRICTIONS:
+Without prior express written permission from KIy{d6]K, you may NOT:
+- Copy, reproduce, distribute, sublicense, sell, lease, rent, publish, or
+  transfer the Software or any portion thereof to any third party.
+- Modify, adapt, translate, or create derivative works based on the Software.
+- Decompile, reverse engineer, disassemble, decrypt, extract source code, or
+  attempt to derive the underlying algorithms or database schema of the Software.
+- Remove, alter, obscure, or modify any copyright notice, license notice,
+  watermark, or owner attribution embedded in the Software or displayed on its
+  user interfaces.
 
 4. WARRANTY DISCLAIMER:
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING 
-BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND 
-NON-INFRINGEMENT.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL
+KIy{d6]K BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM
+THE USE OF THE SOFTWARE.

@@ -8,6 +8,8 @@ import { ThemeProvider } from '@/lib/theme-context';
 import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import SubAppBreadcrumbBar from './SubAppBreadcrumbBar';
+import PlatformCopyrightFooter from './PlatformCopyrightFooter';
+import PlatformIntegrityGuard from './PlatformIntegrityGuard';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import QrScannerModal from '@/components/qrcode/QrScannerModal';
 import SessionActivityWatcher from '@/components/auth/SessionActivityWatcher';
@@ -31,11 +33,18 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const isLoginPage = pathname === '/login';
+  const isHelpPage = pathname === '/help' || pathname?.startsWith('/help/');
   const isPublicAssetPage = pathname?.startsWith('/asset/');
   const isPublicConsumablePage = pathname?.startsWith('/consumable/');
   const isPublicStoragePage = pathname?.startsWith('/storage/');
   const isResetPasswordPage = pathname?.startsWith('/reset-password');
-  const isPublicRoute = isLoginPage || isPublicAssetPage || isPublicConsumablePage || isPublicStoragePage || isResetPasswordPage;
+  const isPublicRoute =
+    isLoginPage ||
+    isPublicAssetPage ||
+    isPublicConsumablePage ||
+    isPublicStoragePage ||
+    isResetPasswordPage ||
+    isHelpPage;
 
   React.useEffect(() => {
     // initializeAuth() in AuthContext keeps isLoading=true while portal-handoff executes.
@@ -69,8 +78,13 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, currentUser, isPublicRoute, pathname, router, portalHandoffNotice]);
 
-  if (isPublicRoute) {
-    return <main className="min-h-screen">{children}</main>;
+  if (isPublicRoute && !(isHelpPage && currentUser)) {
+    return (
+      <>
+        <main className="min-h-screen">{children}</main>
+        <PlatformIntegrityGuard requireDomFooter={isLoginPage} />
+      </>
+    );
   }
 
   if (isLoading) {
@@ -112,6 +126,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           <ViewerModeGuard />
           <main className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-8 pb-24 md:pb-8">
             <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">{children}</div>
+            <PlatformCopyrightFooter />
           </main>
         </div>
       </div>
@@ -194,6 +209,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
       {/* Global Post-Action Random Star Rating Prompt */}
       <PostActionFeedbackModal />
+
+      {/* Runtime & DOM Integrity Guard */}
+      <PlatformIntegrityGuard requireDomFooter />
     </div>
   );
 }

@@ -372,12 +372,12 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
 
       {/* Footer Area: User Profile & Logout */}
       <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
-        <button
-          type="button"
-          onClick={() => setIsProfileOpen(true)}
-          className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer text-left group"
-        >
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="w-full flex items-center justify-between gap-1.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <button
+            type="button"
+            onClick={() => setIsProfileOpen(true)}
+            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
+          >
             <div className="w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-600/30 text-teal-700 dark:text-teal-400 flex items-center justify-center font-bold text-xs border border-teal-200 dark:border-teal-500/30 shrink-0">
               {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
             </div>
@@ -389,11 +389,11 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
                 {currentUser?.email || currentUser?.studentId || 'บัญชีผู้ใช้'}
               </span>
             </div>
-          </div>
+          </button>
           <div className="flex items-center gap-1.5 shrink-0">
             <ThemeToggle />
           </div>
-        </button>
+        </div>
 
         <button
           type="button"

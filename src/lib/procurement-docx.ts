@@ -84,8 +84,19 @@ function fitSignerSize(text: string, maxCharsAt16pt = 48): number {
 }
 
 /**
- * วันที่หัวบันทึกข้อความ: เว้นช่องเลขวันที่ไว้ ใส่เฉพาะ เดือน และ พ.ศ.
- * เช่น "          สิงหาคม  ๒๕๖๙"
+ * ยุบการเว้นวรรคซ้ำ (2 เคาะขึ้นไป) ให้เหลือเคาะเดียว (1 space) ในเนื้อหาและตาราง TOR
+ * โดยรักษารูปแบบการขึ้นบรรทัดใหม่ (\n) ไว้ครบถ้วน
+ */
+export function cleanSingleSpace(text: string): string {
+  return String(text || '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .join('\n');
+}
+
+/**
+ * วันที่หัวบันทึกข้อความ: เว้นช่องเลขวันที่ไว้ ใส่เฉพาะ เดือน และ พ.ศ. (เว้น 1 เคาะระหว่างเดือนกับ พ.ศ.)
+ * เช่น "          ธันวาคม ๒๕๖๙"
  */
 export function formatThaiBlankDayMonthYear(
   iso?: string | Date | null,
@@ -95,7 +106,7 @@ export function formatThaiBlankDayMonthYear(
   const valid = !Number.isNaN(d.getTime()) ? d : new Date();
   const month = THAI_MONTHS[valid.getMonth()];
   const year = formatDigits(valid.getFullYear() + 543, useThaiDigits);
-  return `\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${month}\u00A0\u00A0${year}`;
+  return `\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${month} ${year}`;
 }
 
 /**
@@ -156,9 +167,26 @@ export function getRoundSigners(round: ProcurementRoundDTO): ProcurementSignersC
 }
 
 export function getRoundBorrower(round: ProcurementRoundDTO): ProcurementBorrowerSnapshot {
+  const snap = round.borrowerSnapshot;
+  if (!snap || !snap.fullName?.trim()) {
+    return {
+      fullName: '........................................',
+      positionInCenter: '........................................',
+      centerName: DEFAULT_BORROWER_PROFILE.centerName,
+      officialPosition: '........................................',
+      affiliation: 'คณะพยาบาลศาสตร์',
+      province: 'กรุงเทพมหานคร',
+      phone: '....................',
+      email: '............................',
+      addressNo: '..............',
+      subdistrict: '..................',
+      district: '..................',
+      addressProvince: '..................',
+    };
+  }
   return {
     ...DEFAULT_BORROWER_PROFILE,
-    ...(round.borrowerSnapshot || {}),
+    ...snap,
   };
 }
 
@@ -497,7 +525,7 @@ function buildTorSummaryParagraphs(round: ProcurementRoundDTO, useThaiDigits: bo
       new Paragraph({
         spacing: { before: 30, after: 30, line: LINE_SPACING },
         indent: { left: 420, hanging: 420 },
-        children: [run(`${no}.  ${f(item.name)} ${qtySummary}`, { size: 32 })],
+        children: [run(cleanSingleSpace(`${no}. ${f(item.name)} ${qtySummary}`), { size: 32 })],
       })
     );
   });
@@ -538,11 +566,12 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
     if (hasSubs) {
       item.subItems!.forEach((sub, sIdx) => {
         const subPrefix = f(`${num}.${sIdx + 1}`);
-        const subText = sub.specDetail
-          ? `${subPrefix} ${f(sub.label)}  ${f(sub.specDetail)}`
-          : `${subPrefix} ${f(sub.label)}`;
+        const subText = cleanSingleSpace(
+          sub.specDetail ? `${subPrefix} ${f(sub.label)} ${f(sub.specDetail)}` : `${subPrefix} ${f(sub.label)}`
+        );
         specParagraphs.push(
           new Paragraph({
+            alignment: AlignmentType.THAI_DISTRIBUTE,
             spacing: { before: 20, after: 20, line: LINE_SPACING },
             children: [run(subText, { size: 32 })],
           })
@@ -550,16 +579,19 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
       });
     }
     if (item.specification?.trim()) {
-      item.specification.split('\n').forEach((line) => {
-        if (line.trim()) {
-          specParagraphs.push(
-            new Paragraph({
-              spacing: { before: 20, after: 20, line: LINE_SPACING },
-              children: [run(f(line.trim()), { size: 32 })],
-            })
-          );
-        }
-      });
+      cleanSingleSpace(item.specification)
+        .split('\n')
+        .forEach((line) => {
+          if (line.trim()) {
+            specParagraphs.push(
+              new Paragraph({
+                alignment: AlignmentType.THAI_DISTRIBUTE,
+                spacing: { before: 20, after: 20, line: LINE_SPACING },
+                children: [run(f(line.trim()), { size: 32 })],
+              })
+            );
+          }
+        });
     }
     if (specParagraphs.length === 0) {
       specParagraphs.push(new Paragraph({ children: [run('-', { size: 32 })] }));
@@ -623,7 +655,7 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
           children: [
             new Paragraph({
               spacing: { line: LINE_SPACING },
-              children: [run(f(item.name), { size: 32 })],
+              children: [run(cleanSingleSpace(f(item.name)), { size: 32 })],
             }),
           ],
         }),
@@ -711,41 +743,51 @@ export async function generateStep1PrincipleAndTorDocxBlob(
       children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
     }),
     new Paragraph({
+      alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { firstLine: 720 },
       spacing: { before: 40, after: 80, line: LINE_SPACING },
       children: [
         run(
-          f(
-            `${round.reasonText} จึงจำเป็นต้องจัดซื้อ${round.materialCategory}สำหรับใช้ในการเรียนการสอน จำนวน ${round.items.length} รายการ วงเงินงบประมาณ ${formatNumberClean(round.budgetLimit)} บาท (${budgetBahtText}) รายละเอียดดังต่อไปนี้`
+          cleanSingleSpace(
+            f(
+              `${round.reasonText} จึงจำเป็นต้องจัดซื้อ${round.materialCategory}สำหรับใช้ในการเรียนการสอน จำนวน ${round.items.length} รายการ วงเงินงบประมาณ ${formatNumberClean(round.budgetLimit)} บาท (${budgetBahtText}) รายละเอียดดังต่อไปนี้`
+            )
           ),
           { size: 32 }
         ),
       ],
     }),
     new Paragraph({
+      alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { left: 720 },
       spacing: { before: 20, after: 20, line: LINE_SPACING },
-      children: [run(f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)'), { size: 32 })],
+      children: [run(cleanSingleSpace(f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)')), { size: 32 })],
     }),
     new Paragraph({
+      alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { left: 720 },
       spacing: { before: 20, after: 20, line: LINE_SPACING },
       children: [
         run(
-          f(
-            `2. วงเงินงบประมาณหรือวงเงินที่ประมาณว่าจะซื้อ ${formatNumberClean(round.budgetLimit)} บาท (${budgetBahtText}) เบิกจ่ายจาก${round.budgetSource} ประจำปีงบประมาณ พ.ศ. ${round.fiscalYear}`
+          cleanSingleSpace(
+            f(
+              `2. วงเงินงบประมาณหรือวงเงินที่ประมาณว่าจะซื้อ ${formatNumberClean(round.budgetLimit)} บาท (${budgetBahtText}) เบิกจ่ายจาก${round.budgetSource} ประจำปีงบประมาณ พ.ศ. ${round.fiscalYear}`
+            )
           ),
           { size: 32 }
         ),
       ],
     }),
     new Paragraph({
+      alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { left: 720 },
       spacing: { before: 20, after: 80, line: LINE_SPACING },
       children: [
         run(
-          f(
-            `3. ราคากลางของพัสดุที่จะซื้อจำนวน ${formatNumberClean(round.budgetLimit)} บาท (${budgetBahtText}) (โดยถือว่าวงเงินข้อ 2 เป็นราคากลาง)`
+          cleanSingleSpace(
+            f(
+              `3. ราคากลางของพัสดุที่จะซื้อจำนวน ${formatNumberClean(round.budgetLimit)} บาท (${budgetBahtText}) (โดยถือว่าวงเงินข้อ 2 เป็นราคากลาง)`
+            )
           ),
           { size: 32 }
         ),
@@ -754,7 +796,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     new Paragraph({
       indent: { firstLine: 720 },
       spacing: { before: 30, after: 20, line: LINE_SPACING },
-      children: [run(f(`ทั้งนี้ ขอให้ ${borrower.fullName} ${borrower.positionInCenter}`), { size: 32 })],
+      children: [run(cleanSingleSpace(f(`ทั้งนี้ ขอให้ ${borrower.fullName} ${borrower.positionInCenter}`)), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
@@ -772,24 +814,30 @@ export async function generateStep1PrincipleAndTorDocxBlob(
       children: [run(f('3) เป็นผู้ตรวจรับพัสดุ'), { size: 32 })],
     }),
     new Paragraph({
+      alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { firstLine: 720 },
       spacing: { before: 30, after: 80, line: LINE_SPACING },
       children: [
         run(
-          f(
-            `เพื่อให้การบริหารงานพัสดุมีความคล่องตัวและรวดเร็ว เหมาะสมกับวงเงินการจัดซื้อจัดจ้างที่มีมูลค่าเล็กน้อย จึงเห็นควรดำเนินการตาม ${signers.w804RefText}`
+          cleanSingleSpace(
+            f(
+              `เพื่อให้การบริหารงานพัสดุมีความคล่องตัวและรวดเร็ว เหมาะสมกับวงเงินการจัดซื้อจัดจ้างที่มีมูลค่าเล็กน้อย จึงเห็นควรดำเนินการตาม ${signers.w804RefText}`
+            )
           ),
           { size: 32 }
         ),
       ],
     }),
     new Paragraph({
+      alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { firstLine: 720 },
       spacing: { before: 30, after: 100, line: LINE_SPACING },
       children: [
         run(
-          f(
-            `จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติหลักการ ให้จัดซื้อ${round.materialCategory}ตามรายการแนบท้าย ภายในวงเงิน ${budgetText} บาท (${budgetBahtText}) และมอบหมายงานคลังและพัสดุ ดำเนินการจัดซื้อตามระเบียบกฎหมายที่เกี่ยวข้องต่อไป`
+          cleanSingleSpace(
+            f(
+              `จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติหลักการ ให้จัดซื้อ${round.materialCategory}ตามรายการแนบท้าย ภายในวงเงิน ${budgetText} บาท (${budgetBahtText}) และมอบหมายงานคลังและพัสดุ ดำเนินการจัดซื้อตามระเบียบกฎหมายที่เกี่ยวข้องต่อไป`
+            )
           ),
           { size: 32 }
         ),
@@ -879,24 +927,30 @@ export async function generateStep2LoanMemoDocxBlob(
             children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ'), { size: 32 })],
           }),
           new Paragraph({
+            alignment: AlignmentType.THAI_DISTRIBUTE,
             indent: { firstLine: 720 },
             spacing: { before: 40, after: 100, line: LINE_SPACING },
             children: [
               run(
-                f(
-                  `ตามบันทึกที่ ${approvalNo} ลว. ${approvalDate} คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ได้อนุมัติให้ดำเนินการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ โดยมอบหมายให้${borrower.fullName} ${borrower.positionInCenter} ${borrower.centerName} เป็นผู้มีหน้าที่ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพขายพัสดุโดยตรง พร้อมทั้งตรวจรับพัสดุในครั้งนี้ และจัดทำรายงานสรุปผลการจัดซื้อภายใน 3 วันทำการ นับถัดจากวันที่ได้ดำเนินการจัดซื้อ และรวบรวมเอกสารหลักฐานการรับเงิน นั้น`
+                cleanSingleSpace(
+                  f(
+                    `ตามบันทึกที่ ${approvalNo} ลว. ${approvalDate} คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ได้อนุมัติให้ดำเนินการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ โดยมอบหมายให้${borrower.fullName} ${borrower.positionInCenter} ${borrower.centerName} เป็นผู้มีหน้าที่ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพขายพัสดุโดยตรง พร้อมทั้งตรวจรับพัสดุในครั้งนี้ และจัดทำรายงานสรุปผลการจัดซื้อภายใน 3 วันทำการ นับถัดจากวันที่ได้ดำเนินการจัดซื้อ และรวบรวมเอกสารหลักฐานการรับเงิน นั้น`
+                  )
                 ),
                 { size: 32 }
               ),
             ],
           }),
           new Paragraph({
+            alignment: AlignmentType.THAI_DISTRIBUTE,
             indent: { firstLine: 720 },
             spacing: { before: 40, after: 120, line: LINE_SPACING },
             children: [
               run(
-                f(
-                  `เพื่อให้การปฏิบัติตามภารกิจต่างๆ ที่มหาวิทยาลัย หรือคณะพยาบาลศาสตร์มอบหมาย บรรลุตามวัตถุประสงค์ ข้าพเจ้าใคร่ขอยืมเงินรายได้ งบดำเนินงาน เพื่อเป็นค่าใช้จ่ายค่า${round.materialCategory} จำนวน ${round.items.length} รายการ เป็นจำนวนเงิน ${loanMoney} บาท (${loanText}) โดยได้แนบสัญญายืมเงินมาพร้อมนี้แล้ว`
+                cleanSingleSpace(
+                  f(
+                    `เพื่อให้การปฏิบัติตามภารกิจต่างๆ ที่มหาวิทยาลัย หรือคณะพยาบาลศาสตร์มอบหมาย บรรลุตามวัตถุประสงค์ ข้าพเจ้าใคร่ขอยืมเงินรายได้ งบดำเนินงาน เพื่อเป็นค่าใช้จ่ายค่า${round.materialCategory} จำนวน ${round.items.length} รายการ เป็นจำนวนเงิน ${loanMoney} บาท (${loanText}) โดยได้แนบสัญญายืมเงินมาพร้อมนี้แล้ว`
+                  )
                 ),
                 { size: 32 }
               ),
@@ -968,7 +1022,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               new Paragraph({
                 spacing: { before: 40, line: LINE_SPACING },
                 children: [
-                  run(`ยื่นต่อ  ${borrower.affiliation || 'คณะพยาบาลศาสตร์'}`, { size: 32 }),
+                  run(cleanSingleSpace(`ยื่นต่อ ${borrower.affiliation || 'คณะพยาบาลศาสตร์'}`), { size: 32 }),
                 ],
               }),
             ],
@@ -999,8 +1053,10 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
                 spacing: { before: 20, after: 40, line: LINE_SPACING },
                 children: [
                   run(
-                    f(
-                      `ข้าพเจ้า ${borrower.fullName} ตำแหน่ง ${borrower.officialPosition} สังกัด ${borrower.affiliation} จังหวัด ${borrower.province}`
+                    cleanSingleSpace(
+                      f(
+                        `ข้าพเจ้า ${borrower.fullName} ตำแหน่ง ${borrower.officialPosition} สังกัด ${borrower.affiliation} จังหวัด ${borrower.province}`
+                      )
                     ),
                     { size: 32 }
                   ),
@@ -1010,17 +1066,22 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
                 spacing: { before: 20, after: 40, line: LINE_SPACING },
                 children: [
                   run(
-                    `เบอร์โทรศัพท์ (ที่ติดต่อได้) ${borrower.phone || '....................'}   E-mail ${borrower.email || '............................'}`,
+                    cleanSingleSpace(
+                      `เบอร์โทรศัพท์ (ที่ติดต่อได้) ${borrower.phone || '....................'} E-mail ${borrower.email || '............................'}`
+                    ),
                     { size: 32 }
                   ),
                 ],
               }),
               new Paragraph({
+                alignment: AlignmentType.THAI_DISTRIBUTE,
                 spacing: { before: 20, after: 40, line: LINE_SPACING },
                 children: [
                   run(
-                    f(
-                      `มีความประสงค์ขอยืมเงินจาก ${signers.defaultLoanSourceTemplate} ${round.fiscalYear} เพื่อเป็นค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ ดังรายละเอียดต่อไปนี้`
+                    cleanSingleSpace(
+                      f(
+                        `มีความประสงค์ขอยืมเงินจาก ${signers.defaultLoanSourceTemplate} ${round.fiscalYear} เพื่อเป็นค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ ดังรายละเอียดต่อไปนี้`
+                      )
                     ),
                     { size: 32 }
                   ),
@@ -1046,7 +1107,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               new Paragraph({
                 spacing: { before: 120, line: LINE_SPACING },
                 children: [
-                  run(`(ตัวอักษร)  ${loanText}`, { bold: true, size: 32 }),
+                  run(`(ตัวอักษร) ${loanText}`, { bold: true, size: 32 }),
                   run('           รวมเงิน (บาท)', { bold: true, size: 32 }),
                 ],
               }),
@@ -1075,11 +1136,14 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
             margins: { top: 100, bottom: 100, left: 120, right: 120 },
             children: [
               new Paragraph({
+                alignment: AlignmentType.THAI_DISTRIBUTE,
                 indent: { firstLine: 500 },
                 spacing: { before: 20, after: 140, line: LINE_SPACING },
                 children: [
                   run(
-                    'ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่............................. ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที',
+                    cleanSingleSpace(
+                      'ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่............................. ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที'
+                    ),
                     { size: 30 }
                   ),
                 ],
@@ -1106,7 +1170,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
             margins: { top: 100, bottom: 100, left: 120, right: 120 },
             children: [
               new Paragraph({
-                children: [run('เสนอ  คณบดีคณะพยาบาลศาสตร์', { bold: true, size: 32 })],
+                children: [run('เสนอ คณบดีคณะพยาบาลศาสตร์', { bold: true, size: 32 })],
               }),
               new Paragraph({
                 indent: { firstLine: 500 },
@@ -1296,7 +1360,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
           new Paragraph({
             spacing: { before: 140, after: 20, line: LINE_SPACING },
             children: [
-              run('หมายเหตุ  ', { bold: true, size: 28 }),
+              run('หมายเหตุ ', { bold: true, size: 28 }),
               run(f('(1) ยื่นต่อ ผู้อำนวยการกองคลัง หัวหน้างานคลัง หัวหน้าแผนกคลัง หรือตำแหน่งอื่นใดที่ปฏิบัติงานเช่นเดียวกันแล้วแต่กรณี'), { size: 28 }),
             ],
           }),
@@ -1381,23 +1445,29 @@ export async function generateStep3SettlementBundleDocxBlob(
         children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
       }),
       new Paragraph({
+        alignment: AlignmentType.THAI_DISTRIBUTE,
         indent: { firstLine: 720 },
         spacing: { before: 30, after: 80, line: LINE_SPACING },
         children: [
           run(
-            f(
-              `ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${round.materialCategory} จำนวน ${normalizedAll.length} รายการ ตามบันทึกที่ ${approvalNo} ลงวันที่ ${approvalDate} โดยวิธีเฉพาะเจาะจง ตาม${signers.w804ShortRefText} นั้น`
+            cleanSingleSpace(
+              f(
+                `ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${round.materialCategory} จำนวน ${normalizedAll.length} รายการ ตามบันทึกที่ ${approvalNo} ลงวันที่ ${approvalDate} โดยวิธีเฉพาะเจาะจง ตาม${signers.w804ShortRefText} นั้น`
+              )
             ),
             { size: 32 }
           ),
         ],
       }),
       new Paragraph({
+        alignment: AlignmentType.THAI_DISTRIBUTE,
         indent: { firstLine: 720 },
         spacing: { before: 20, after: 80, line: LINE_SPACING },
         children: [
           run(
-            'ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้',
+            cleanSingleSpace(
+              'ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้'
+            ),
             { size: 32 }
           ),
         ],
@@ -1467,14 +1537,14 @@ export async function generateStep3SettlementBundleDocxBlob(
       const hasSubs = activeSubs.length > 1;
 
       const nameParas: Paragraph[] = [
-        new Paragraph({ spacing: { line: LINE_SPACING }, children: [run(f(item.name), { size: 30 })] }),
+        new Paragraph({ spacing: { line: LINE_SPACING }, children: [run(cleanSingleSpace(f(item.name)), { size: 30 })] }),
       ];
       if (hasSubs) {
         activeSubs.forEach((s, sIdx) => {
           nameParas.push(
             new Paragraph({
               spacing: { before: 15, line: LINE_SPACING },
-              children: [run(f(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`), { size: 30 })],
+              children: [run(cleanSingleSpace(f(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`)), { size: 30 })],
             })
           );
         });
@@ -1482,7 +1552,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         nameParas.push(
           new Paragraph({
             spacing: { before: 10, line: LINE_SPACING },
-            children: [run(f(item.receiptName.trim()), { size: 30 })],
+            children: [run(cleanSingleSpace(f(item.receiptName.trim())), { size: 30 })],
           })
         );
       }
@@ -1691,12 +1761,15 @@ export async function generateStep3SettlementBundleDocxBlob(
         rows: [pHeader, ...pRows, totalRow],
       }),
       new Paragraph({
+        alignment: AlignmentType.THAI_DISTRIBUTE,
         indent: { firstLine: 720 },
         spacing: { before: 140, after: 100, line: LINE_SPACING },
         children: [
           run(
-            f(
-              `การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNo} ลงวันที่ ${contractDate} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${invoiceText || '........................'} ลงวันที่ ${purchaseDateStr} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateStr}`
+            cleanSingleSpace(
+              f(
+                `การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNo} ลงวันที่ ${contractDate} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${invoiceText || '........................'} ลงวันที่ ${purchaseDateStr} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateStr}`
+              )
             ),
             { size: 32 }
           ),
@@ -1769,24 +1842,30 @@ export async function generateStep3SettlementBundleDocxBlob(
         children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
       }),
       new Paragraph({
+        alignment: AlignmentType.THAI_DISTRIBUTE,
         indent: { firstLine: 720 },
         spacing: { before: 40, after: 100, line: LINE_SPACING },
         children: [
           run(
-            f(
-              `ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${normalizedAll.length} รายการ จำนวน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท เลขที่ ${contractNo} ลงวันที่ ${contractDate} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น`
+            cleanSingleSpace(
+              f(
+                `ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${normalizedAll.length} รายการ จำนวน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท เลขที่ ${contractNo} ลงวันที่ ${contractDate} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น`
+              )
             ),
             { size: 32 }
           ),
         ],
       }),
       new Paragraph({
+        alignment: AlignmentType.THAI_DISTRIBUTE,
         indent: { firstLine: 720 },
         spacing: { before: 40, after: 120, line: LINE_SPACING },
         children: [
           run(
-            f(
-              `บัดนี้ ได้มีการจัดซื้อวัสดุ จำนวน ${purchasedCount} รายการ แล้ว จึงขอส่งใช้คืนเงินยืม จำนวน ${formatMoney(totalActual)} บาท (${numberToThaiBahtText(totalActual)}) ตามใบสำคัญรับเงินดังแนบ${cashReturnClause}`
+            cleanSingleSpace(
+              f(
+                `บัดนี้ ได้มีการจัดซื้อวัสดุ จำนวน ${purchasedCount} รายการ แล้ว จึงขอส่งใช้คืนเงินยืม จำนวน ${formatMoney(totalActual)} บาท (${numberToThaiBahtText(totalActual)}) ตามใบสำคัญรับเงินดังแนบ${cashReturnClause}`
+              )
             ),
             { size: 32 }
           ),
@@ -1933,15 +2012,15 @@ export async function generateStep3SettlementBundleDocxBlob(
       new Paragraph({
         alignment: AlignmentType.RIGHT,
         spacing: { before: 40, after: 160, line: LINE_SPACING },
-        children: [run(`วันที่   \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0   เดือน   ${rMonth}   พ.ศ.   ${rYear}`, { size: 32 })],
+        children: [run(`วันที่ \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 เดือน ${rMonth} พ.ศ. ${rYear}`, { size: 32 })],
       }),
       new Paragraph({
         indent: { firstLine: 720 },
         spacing: { before: 40, after: 60, line: LINE_SPACING },
         children: [
           run(
-            f(
-              `ข้าพเจ้า  ${borrower.fullName}   อยู่บ้านเลขที่  ${borrower.addressNo || '..............'}`
+            cleanSingleSpace(
+              f(`ข้าพเจ้า ${borrower.fullName} อยู่บ้านเลขที่ ${borrower.addressNo || '..............'}`)
             ),
             { size: 32 }
           ),
@@ -1951,8 +2030,10 @@ export async function generateStep3SettlementBundleDocxBlob(
         spacing: { before: 20, after: 60, line: LINE_SPACING },
         children: [
           run(
-            f(
-              `ตำบล/แขวง  ${borrower.subdistrict || '..................'}   อำเภอ/เขต  ${borrower.district || '..................'}   จังหวัด  ${borrower.addressProvince || '..................'}`
+            cleanSingleSpace(
+              f(
+                `ตำบล/แขวง ${borrower.subdistrict || '..................'} อำเภอ/เขต ${borrower.district || '..................'} จังหวัด ${borrower.addressProvince || '..................'}`
+              )
             ),
             { size: 32 }
           ),
@@ -1960,13 +2041,13 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         spacing: { before: 20, after: 180, line: LINE_SPACING },
-        children: [run('ได้รับเงินจาก  คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์  ดังรายการต่อไปนี้', { size: 32 })],
+        children: [run('ได้รับเงินจาก คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ดังรายการต่อไปนี้', { size: 32 })],
       }),
       receiptTable,
       new Paragraph({
         spacing: { before: 180, after: 220, line: LINE_SPACING },
         children: [
-          run('จำนวนเงิน (ตัวอักษร)  ', { bold: true, size: 32 }),
+          run('จำนวนเงิน (ตัวอักษร) ', { bold: true, size: 32 }),
           run(`(${numberToThaiBahtText(totalActual)})`, { size: 32 }),
         ],
       }),

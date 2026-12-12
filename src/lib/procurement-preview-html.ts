@@ -1,6 +1,7 @@
 import { formatDigits, THAI_MONTHS } from '@/lib/ac-memo-docx';
 import { escapeHtml } from '@/lib/html-escape';
 import {
+  cleanSingleSpace,
   formatThaiBlankDayMonthYear,
   formatThaiFullDate,
   getEffectiveVendorInvoices,
@@ -59,7 +60,8 @@ const A4_BASE_CSS = `
   .memo-meta { margin-bottom: 10px; }
   .memo-meta-row { display: grid; grid-template-columns: 50% 50%; gap: 8px; }
   .bold { font-weight: 700; }
-  p { margin: 5px 0; text-align: justify; }
+  p { margin: 5px 0; text-align: left; }
+  .thai-dist { text-align: justify; text-justify: inter-character; }
   .indent { text-indent: 1.8cm; }
   .sub-indent { padding-left: 1.8cm; margin: 2px 0; }
   .sub-indent2 { padding-left: 2.6cm; margin: 2px 0; }
@@ -116,12 +118,12 @@ function renderMemoHeaderHtml(opts: {
       <div class="memo-urgency">${escapeHtml(cleanUrgency)}</div>
     </div>
     <div class="memo-meta">
-      <div><span class="bold">ส่วนงาน</span> &nbsp;${f(opts.departmentLine)}</div>
+      <div><span class="bold">ส่วนงาน</span>&nbsp;&nbsp;${f(opts.departmentLine)}</div>
       <div class="memo-meta-row">
-        <div><span class="bold">ที่</span> &nbsp;${f(opts.docNo)}</div>
-        <div><span class="bold">วันที่</span> &nbsp;${f(opts.docDateText)}</div>
+        <div><span class="bold">ที่</span>&nbsp;&nbsp;${f(opts.docNo)}</div>
+        <div><span class="bold">วันที่</span>&nbsp;&nbsp;${f(opts.docDateText)}</div>
       </div>
-      <div><span class="bold">เรื่อง</span> &nbsp;${f(opts.subject)}</div>
+      <div><span class="bold">เรื่อง</span>&nbsp;&nbsp;${f(opts.subject)}</div>
     </div>
   `;
 }
@@ -144,8 +146,6 @@ export function renderProcurementPreviewHtml(
   if (docType === 'STEP1_PRINCIPLE_TOR') {
     const useThai = round.useThaiDigitsStep12;
     const f = (s: string | number) => escapeHtml(formatDigits(s, useThai));
-    const budgetStr = f(formatNumberClean(round.budgetLimit));
-    const budgetText = escapeHtml(numberToThaiBahtText(round.budgetLimit));
 
     pages.push(`
       <div class="page">
@@ -159,16 +159,16 @@ export function renderProcurementPreviewHtml(
           useThaiDigits: useThai,
         })}
         <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ ฯ')}</p>
-        <p class="indent">${f(round.reasonText)} จึงจำเป็นต้องจัดซื้อ${escapeHtml(round.materialCategory)}สำหรับใช้ในการเรียนการสอน จำนวน ${f(normalizedItems.length)} รายการ วงเงินงบประมาณ ${budgetStr} บาท (${budgetText}) รายละเอียดดังต่อไปนี้</p>
-        <div class="sub-indent">${f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)')}</div>
-        <div class="sub-indent">${f(`2. วงเงินงบประมาณหรือวงเงินที่ประมาณว่าจะซื้อ ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) เบิกจ่ายจาก${round.budgetSource} ประจำปีงบประมาณ พ.ศ. ${round.fiscalYear}`)}</div>
-        <div class="sub-indent">${f(`3. ราคากลางของพัสดุที่จะซื้อจำนวน ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) (โดยถือว่าวงเงินข้อ 2 เป็นราคากลาง)`)}</div>
-        <p class="indent" style="margin-top:8px">ทั้งนี้ ขอให้ ${escapeHtml(borrower.fullName)} ${escapeHtml(borrower.positionInCenter)}</p>
+        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`${round.reasonText} จึงจำเป็นต้องจัดซื้อ${round.materialCategory}สำหรับใช้ในการเรียนการสอน จำนวน ${normalizedItems.length} รายการ วงเงินงบประมาณ ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) รายละเอียดดังต่อไปนี้`, useThai)))}</p>
+        <div class="sub-indent thai-dist">${f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)')}</div>
+        <div class="sub-indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`2. วงเงินงบประมาณหรือวงเงินที่ประมาณว่าจะซื้อ ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) เบิกจ่ายจาก${round.budgetSource} ประจำปีงบประมาณ พ.ศ. ${round.fiscalYear}`, useThai)))}</div>
+        <div class="sub-indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`3. ราคากลางของพัสดุที่จะซื้อจำนวน ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) (โดยถือว่าวงเงินข้อ 2 เป็นราคากลาง)`, useThai)))}</div>
+        <p class="indent" style="margin-top:8px">${escapeHtml(cleanSingleSpace(`ทั้งนี้ ขอให้ ${borrower.fullName} ${borrower.positionInCenter}`))}</p>
         <div class="sub-indent2">${f('1) เป็นผู้รับผิดชอบเพื่อให้เป็นผู้ดำเนินการจัดซื้อ')}</div>
         <div class="sub-indent2">${f('2) เป็นผู้ยืมเงินสำหรับการจัดซื้อ')}</div>
         <div class="sub-indent2">${f('3) เป็นผู้ตรวจรับพัสดุ')}</div>
-        <p class="indent" style="margin-top:8px">เพื่อให้การบริหารงานพัสดุมีความคล่องตัวและรวดเร็ว เหมาะสมกับวงเงินการจัดซื้อจัดจ้างที่มีมูลค่าเล็กน้อย จึงเห็นควรดำเนินการตาม ${f(signers.w804RefText)}</p>
-        <p class="indent">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติหลักการ ให้จัดซื้อ${escapeHtml(round.materialCategory)}ตามรายการแนบท้าย ภายในวงเงิน ${budgetStr} บาท (${budgetText}) และมอบหมายงานคลังและพัสดุ ดำเนินการจัดซื้อตามระเบียบกฎหมายที่เกี่ยวข้องต่อไป</p>
+        <p class="indent thai-dist" style="margin-top:8px">${escapeHtml(cleanSingleSpace(formatDigits(`เพื่อให้การบริหารงานพัสดุมีความคล่องตัวและรวดเร็ว เหมาะสมกับวงเงินการจัดซื้อจัดจ้างที่มีมูลค่าเล็กน้อย จึงเห็นควรดำเนินการตาม ${signers.w804RefText}`, useThai)))}</p>
+        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติหลักการ ให้จัดซื้อ${round.materialCategory}ตามรายการแนบท้าย ภายในวงเงิน ${formatNumberClean(round.budgetLimit)} บาท (${numberToThaiBahtText(round.budgetLimit)}) และมอบหมายงานคลังและพัสดุ ดำเนินการจัดซื้อตามระเบียบกฎหมายที่เกี่ยวข้องต่อไป`, useThai)))}</p>
         <div class="sig-right">
           <div class="sig-nowrap">(${escapeHtml(signers.chairName)})</div>
           <div class="sig-nowrap">${escapeHtml(signers.chairTitleLine1)}</div>
@@ -199,9 +199,9 @@ export function renderProcurementPreviewHtml(
       .map((item, idx) => {
         const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
         const qtyStr = hasSubs
-          ? `(${item.subItems!.map((s) => `${f(s.label)} จำนวน ${fmtQty(s.requestedQty, useThai)} ${f(s.requestedUnit)}`).join(', ')})`
+          ? `(${item.subItems!.map((s) => `${f(cleanSingleSpace(s.label))} จำนวน ${fmtQty(s.requestedQty, useThai)} ${f(s.requestedUnit)}`).join(', ')})`
           : `จำนวน ${fmtQty(item.requestedQty, useThai)} ${f(item.requestedUnit)}`;
-        return `<div style="margin-bottom:3px">${f(idx + 1)}. ${f(item.name)} ${qtyStr}</div>`;
+        return `<div style="margin-bottom:3px">${f(idx + 1)}. ${f(cleanSingleSpace(item.name))} ${qtyStr}</div>`;
       })
       .join('');
 
@@ -218,7 +218,7 @@ export function renderProcurementPreviewHtml(
         const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
         const subLines = hasSubs
           ? item.subItems!
-              .map((s, sIdx) => `<div><strong>${f(`${idx + 1}.${sIdx + 1}`)}</strong> ${f(s.label)}${s.specDetail ? ` ${f(s.specDetail)}` : ''}</div>`)
+              .map((s, sIdx) => `<div><strong>${f(`${idx + 1}.${sIdx + 1}`)}</strong> ${f(cleanSingleSpace(s.label))}${s.specDetail ? ` ${f(cleanSingleSpace(s.specDetail))}` : ''}</div>`)
               .join('')
           : '';
         const qtyCell = hasSubs
@@ -230,8 +230,8 @@ export function renderProcurementPreviewHtml(
         return `
           <tr>
             <td class="center" style="width:7%">${f(idx + 1)}</td>
-            <td style="width:24%">${f(item.name)}</td>
-            <td style="width:51%">${subLines}${f(item.specification).replace(/\n/g, '<br/>')}</td>
+            <td style="width:24%">${escapeHtml(cleanSingleSpace(formatDigits(item.name, useThai)))}</td>
+            <td class="thai-dist" style="width:51%">${subLines}${escapeHtml(cleanSingleSpace(formatDigits(item.specification, useThai))).replace(/\n/g, '<br/>')}</td>
             <td class="center" style="width:9%">${qtyCell}</td>
             <td class="center" style="width:9%">${unitCell}</td>
           </tr>
@@ -263,8 +263,6 @@ export function renderProcurementPreviewHtml(
     const useThai = round.useThaiDigitsStep12;
     const f = (s: string | number) => escapeHtml(formatDigits(s, useThai));
     const loanAmount = round.loanAmount ?? round.budgetLimit;
-    const approvalNo = f(round.approvalDocNo || `${signers.docPrefix}........`);
-    const approvalDate = escapeHtml(formatThaiFullDate(round.approvalDocDate, useThai));
 
     pages.push(`
       <div class="page">
@@ -278,8 +276,8 @@ export function renderProcurementPreviewHtml(
           useThaiDigits: useThai,
         })}
         <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ')}</p>
-        <p class="indent">ตามบันทึกที่ ${approvalNo} ลว. ${approvalDate} คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ได้อนุมัติให้ดำเนินการจัดซื้อ${escapeHtml(round.materialCategory)} จำนวน ${f(normalizedItems.length)} รายการ โดยมอบหมายให้${escapeHtml(borrower.fullName)} ${escapeHtml(borrower.positionInCenter)} ${escapeHtml(borrower.centerName)} เป็นผู้มีหน้าที่ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพขายพัสดุโดยตรง พร้อมทั้งตรวจรับพัสดุในครั้งนี้ และจัดทำรายงานสรุปผลการจัดซื้อภายใน ${f(3)} วันทำการ นับถัดจากวันที่ได้ดำเนินการจัดซื้อ และรวบรวมเอกสารหลักฐานการรับเงิน นั้น</p>
-        <p class="indent">เพื่อให้การปฏิบัติตามภารกิจต่างๆ ที่มหาวิทยาลัย หรือคณะพยาบาลศาสตร์มอบหมาย บรรลุตามวัตถุประสงค์ ข้าพเจ้าใคร่ขอยืมเงินรายได้ งบดำเนินงาน เพื่อเป็นค่าใช้จ่ายค่า${escapeHtml(round.materialCategory)} จำนวน ${f(normalizedItems.length)} รายการ เป็นจำนวนเงิน ${f(formatMoney(loanAmount))} บาท (${escapeHtml(numberToThaiBahtText(loanAmount))}) โดยได้แนบสัญญายืมเงินมาพร้อมนี้แล้ว</p>
+        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`ตามบันทึกที่ ${round.approvalDocNo || `${signers.docPrefix}........`} ลว. ${formatThaiFullDate(round.approvalDocDate, useThai)} คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ได้อนุมัติให้ดำเนินการจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ โดยมอบหมายให้${borrower.fullName} ${borrower.positionInCenter} ${borrower.centerName} เป็นผู้มีหน้าที่ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพขายพัสดุโดยตรง พร้อมทั้งตรวจรับพัสดุในครั้งนี้ และจัดทำรายงานสรุปผลการจัดซื้อภายใน 3 วันทำการ นับถัดจากวันที่ได้ดำเนินการจัดซื้อ และรวบรวมเอกสารหลักฐานการรับเงิน นั้น`, useThai)))}</p>
+        <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`เพื่อให้การปฏิบัติตามภารกิจต่างๆ ที่มหาวิทยาลัย หรือคณะพยาบาลศาสตร์มอบหมาย บรรลุตามวัตถุประสงค์ ข้าพเจ้าใคร่ขอยืมเงินรายได้ งบดำเนินงาน เพื่อเป็นค่าใช้จ่ายค่า${round.materialCategory} จำนวน ${normalizedItems.length} รายการ เป็นจำนวนเงิน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) โดยได้แนบสัญญายืมเงินมาพร้อมนี้แล้ว`, useThai)))}</p>
         <p class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</p>
         <div class="sig-right">
           <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
@@ -323,7 +321,7 @@ export function renderProcurementPreviewHtml(
           <tr>
             <td style="width:72%">
               <div class="center bold" style="font-size:18pt">สัญญาการยืมเงิน</div>
-              <div>ยื่นต่อ &nbsp;${escapeHtml(borrower.affiliation || 'คณะพยาบาลศาสตร์')}</div>
+              <div>${escapeHtml(cleanSingleSpace(`ยื่นต่อ ${borrower.affiliation || 'คณะพยาบาลศาสตร์'}`))}</div>
             </td>
             <td style="width:28%">
               <div>เลขที่ ${round.loanContractNo ? f(round.loanContractNo) : '....................'}</div>
@@ -332,9 +330,9 @@ export function renderProcurementPreviewHtml(
           </tr>
           <tr>
             <td colspan="2">
-              <div>ข้าพเจ้า ${escapeHtml(borrower.fullName)} ตำแหน่ง ${escapeHtml(borrower.officialPosition)} สังกัด ${escapeHtml(borrower.affiliation)} จังหวัด ${escapeHtml(borrower.province)}</div>
-              <div>เบอร์โทรศัพท์ (ที่ติดต่อได้) ${escapeHtml(borrower.phone || '....................')} &nbsp;&nbsp; E-mail ${escapeHtml(borrower.email || '....................')}</div>
-              <div>มีความประสงค์ขอยืมเงินจาก ${f(`${signers.defaultLoanSourceTemplate} ${round.fiscalYear}`)} เพื่อเป็นค่าใช้จ่ายในการจัดซื้อ${escapeHtml(round.materialCategory)} จำนวน ${f(normalizedItems.length)} รายการ ดังรายละเอียดต่อไปนี้</div>
+              <div>${escapeHtml(cleanSingleSpace(`ข้าพเจ้า ${borrower.fullName} ตำแหน่ง ${borrower.officialPosition} สังกัด ${borrower.affiliation} จังหวัด ${borrower.province}`))}</div>
+              <div>${escapeHtml(cleanSingleSpace(`เบอร์โทรศัพท์ (ที่ติดต่อได้) ${borrower.phone || '....................'} E-mail ${borrower.email || '....................'}`))}</div>
+              <div class="thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`มีความประสงค์ขอยืมเงินจาก ${signers.defaultLoanSourceTemplate} ${round.fiscalYear} เพื่อเป็นค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ ดังรายละเอียดต่อไปนี้`, useThai)))}</div>
             </td>
           </tr>
           <tr>
@@ -346,7 +344,7 @@ export function renderProcurementPreviewHtml(
           </tr>
           <tr>
             <td colspan="2">
-              <div class="indent" style="font-size:14pt">ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่...................... ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที</div>
+              <div class="indent thai-dist" style="font-size:14pt">ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่...................... ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที</div>
               <div class="center" style="margin-top:20px">ลงชื่อ .................................................... ผู้ยืม &nbsp;&nbsp; วันที่ ............................................</div>
               <div class="center sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
             </td>
@@ -426,12 +424,7 @@ export function renderProcurementPreviewHtml(
         ? round.cashReturnAmount
         : Math.max(0, Math.round((loanAmount - totalActual) * 100) / 100);
     const vendors = getEffectiveVendorInvoices(round);
-    const approvalNo = f(round.approvalDocNo || `${signers.docPrefix}........`);
-    const approvalDate = escapeHtml(formatThaiFullDate(round.approvalDocDate, useThai));
     const contractNo = f(round.loanContractNo || '........................');
-    const contractDate = escapeHtml(formatThaiFullDate(round.loanContractDate, useThai));
-    const purchaseDateStr = escapeHtml(formatThaiFullDate(round.purchaseDate, useThai));
-    const deliveryDateStr = escapeHtml(formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai));
     const step3DateBlankDay = formatThaiBlankDayMonthYear(round.step3DocDate, useThai);
 
     if (docType === 'STEP3_ALL' || docType === 'STEP3_SUMMARY') {
@@ -448,11 +441,11 @@ export function renderProcurementPreviewHtml(
               : [];
           const hasSubs = activeSubs.length > 1;
           const desc = hasSubs
-            ? `<div>${f(item.name)}</div>` +
+            ? `<div>${f(cleanSingleSpace(item.name))}</div>` +
               activeSubs
-                .map((s, sIdx) => `<div>${f(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`)}</div>`)
+                .map((s, sIdx) => `<div>${f(cleanSingleSpace(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`))}</div>`)
                 .join('')
-            : `<div>${f(item.name)}</div>${item.receiptName ? `<div>${f(item.receiptName)}</div>` : ''}`;
+            : `<div>${f(cleanSingleSpace(item.name))}</div>${item.receiptName ? `<div>${f(cleanSingleSpace(item.receiptName))}</div>` : ''}`;
           const qty = hasSubs
             ? `<div>&nbsp;</div>` + activeSubs.map((s) => `<div>${f(formatNumberClean(Number(s.actualQty ?? s.requestedQty) || 0))}</div>`).join('')
             : f(formatNumberClean(Number(item.actualQty ?? item.requestedQty) || 0));
@@ -487,10 +480,6 @@ export function renderProcurementPreviewHtml(
         })
         .join('');
 
-      const invoiceText = vendors
-        .map((v) => `${f(v.invoiceNo || '..................')} (${escapeHtml(v.vendorName)})`)
-        .join(', ');
-
       pages.push(`
         <div class="page">
           ${renderMemoHeaderHtml({
@@ -503,8 +492,8 @@ export function renderProcurementPreviewHtml(
             useThaiDigits: useThai,
           })}
           <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ')}</p>
-          <p class="indent">ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${escapeHtml(round.materialCategory)} จำนวน ${f(normalizedItems.length)} รายการ ตามบันทึกที่ ${approvalNo} ลงวันที่ ${approvalDate} โดยวิธีเฉพาะเจาะจง ตาม${f(signers.w804ShortRefText)} นั้น</p>
-          <p class="indent">ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้</p>
+          <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ ตามบันทึกที่ ${round.approvalDocNo || `${signers.docPrefix}........`} ลงวันที่ ${formatThaiFullDate(round.approvalDocDate, useThai)} โดยวิธีเฉพาะเจาะจง ตาม${signers.w804ShortRefText} นั้น`, useThai)))}</p>
+          <p class="indent thai-dist">ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้</p>
           <div class="sub-indent bold">${f('1. ชื่อผู้ประกอบการ')}</div>
           ${vendorListHtml || '<div class="sub-indent2">1.1 ............................</div>'}
           <div class="sub-indent bold" style="margin-top:6px">${f('2. รายการ จำนวน และจำนวนเงินที่ได้จัดซื้อ')}</div>
@@ -533,7 +522,7 @@ export function renderProcurementPreviewHtml(
               </tr>
             </tbody>
           </table>
-          <p class="indent" style="margin-top:10px">การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNo} ลงวันที่ ${contractDate} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${invoiceText || '................'} ลงวันที่ ${purchaseDateStr} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateStr}</p>
+          <p class="indent thai-dist" style="margin-top:10px">${escapeHtml(cleanSingleSpace(formatDigits(`การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${round.loanContractNo || '........................'} ลงวันที่ ${formatThaiFullDate(round.loanContractDate, useThai)} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${vendors.map((v) => `${v.invoiceNo || '..................'} (${v.vendorName})`).join(', ') || '................'} ลงวันที่ ${formatThaiFullDate(round.purchaseDate, useThai)} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai)}`, useThai)))}</p>
           <p class="indent">จึงเรียนมาเพื่อโปรดทราบ</p>
           <div class="sig-right">
             <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
@@ -582,10 +571,6 @@ export function renderProcurementPreviewHtml(
     }
 
     if (docType === 'STEP3_ALL' || docType === 'STEP3_SETTLEMENT') {
-      const cashClause =
-        cashReturn > 0
-          ? ` และคืนเงินสดตามใบเสร็จเล่มที่ ${f(round.cashReturnReceiptBook || '........')} เลขที่ ${f(round.cashReturnReceiptNo || '........')} จำนวน ${f(formatMoney(cashReturn))} บาท (${escapeHtml(numberToThaiBahtText(cashReturn))})`
-          : '';
       pages.push(`
         <div class="page">
           ${renderMemoHeaderHtml({
@@ -598,8 +583,8 @@ export function renderProcurementPreviewHtml(
             useThaiDigits: useThai,
           })}
           <p>${f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ')}</p>
-          <p class="indent">ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${f(normalizedItems.length)} รายการ จำนวน ${f(formatMoney(loanAmount))} บาท (${escapeHtml(numberToThaiBahtText(loanAmount))}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${f(formatNumberClean(round.budgetLimit))} บาท เลขที่ ${contractNo} ลงวันที่ ${contractDate} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น</p>
-          <p class="indent">บัดนี้ ได้มีการจัดซื้อวัสดุ จำนวน ${f(purchasedCount)} รายการ แล้ว จึงขอส่งใช้คืนเงินยืม จำนวน ${f(formatMoney(totalActual))} บาท (${escapeHtml(numberToThaiBahtText(totalActual))}) ตามใบสำคัญรับเงินดังแนบ${cashClause}</p>
+          <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${normalizedItems.length} รายการ จำนวน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท เลขที่ ${round.loanContractNo || '........................'} ลงวันที่ ${formatThaiFullDate(round.loanContractDate, useThai)} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น`, useThai)))}</p>
+          <p class="indent thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`บัดนี้ ได้มีการจัดซื้อวัสดุ จำนวน ${purchasedCount} รายการ แล้ว จึงขอส่งใช้คืนเงินยืม จำนวน ${formatMoney(totalActual)} บาท (${numberToThaiBahtText(totalActual)}) ตามใบสำคัญรับเงินดังแนบ${cashReturn > 0 ? ` และคืนเงินสดตามใบเสร็จเล่มที่ ${round.cashReturnReceiptBook || '........'} เลขที่ ${round.cashReturnReceiptNo || '........'} จำนวน ${formatMoney(cashReturn)} บาท (${numberToThaiBahtText(cashReturn)})` : ''}`, useThai)))}</p>
           <p class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</p>
           <div class="sig-right">
             <div class="sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
@@ -637,10 +622,10 @@ export function renderProcurementPreviewHtml(
       pages.push(`
         <div class="page">
           <div class="center bold" style="font-size:21pt;margin-bottom:16px">ใบสำคัญรับเงิน</div>
-          <div class="right" style="margin-bottom:16px">วันที่ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; เดือน &nbsp;${rMonth}&nbsp; พ.ศ. &nbsp;${rYear}</div>
-          <p class="indent">ข้าพเจ้า &nbsp;${escapeHtml(borrower.fullName)} &nbsp;&nbsp; อยู่บ้านเลขที่ &nbsp;${f(borrower.addressNo || '..............')}</p>
-          <p>ตำบล/แขวง &nbsp;${escapeHtml(borrower.subdistrict || '................')} &nbsp;&nbsp; อำเภอ/เขต &nbsp;${escapeHtml(borrower.district || '................')} &nbsp;&nbsp; จังหวัด &nbsp;${escapeHtml(borrower.addressProvince || '................')}</p>
-          <p>ได้รับเงินจาก &nbsp;คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ &nbsp;ดังรายการต่อไปนี้</p>
+          <div class="right" style="margin-bottom:16px">วันที่ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; เดือน ${rMonth} พ.ศ. ${rYear}</div>
+          <p class="indent">${escapeHtml(cleanSingleSpace(`ข้าพเจ้า ${borrower.fullName} อยู่บ้านเลขที่ ${formatDigits(borrower.addressNo || '..............', useThai)}`))}</p>
+          <p>${escapeHtml(cleanSingleSpace(`ตำบล/แขวง ${borrower.subdistrict || '................'} อำเภอ/เขต ${borrower.district || '................'} จังหวัด ${borrower.addressProvince || '................'}`))}</p>
+          <p>ได้รับเงินจาก คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์ ดังรายการต่อไปนี้</p>
           <table class="official">
             <thead>
               <tr>
@@ -662,7 +647,7 @@ export function renderProcurementPreviewHtml(
               </tr>
             </tbody>
           </table>
-          <p style="margin-top:16px"><span class="bold">จำนวนเงิน (ตัวอักษร)</span> &nbsp;(${escapeHtml(numberToThaiBahtText(totalActual))})</p>
+          <p style="margin-top:16px"><span class="bold">จำนวนเงิน (ตัวอักษร)</span> (${escapeHtml(numberToThaiBahtText(totalActual))})</p>
           <div class="sig-right" style="margin-top:40px">
             <div style="margin-bottom:28px">(ลงชื่อ) &nbsp;&nbsp; ส่งใช้คืนเงินยืม &nbsp;&nbsp; ผู้รับเงิน</div>
             <div>(ลงชื่อ) .................................................. ผู้จ่ายเงิน</div>

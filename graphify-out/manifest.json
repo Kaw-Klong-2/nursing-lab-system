@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797080392.5526624,
-    "seen": 1797080872.129542,
-    "ast_hash": "cad86e8947a9401e1815c4c99bd30877",
+    "mtime": 1797091146.8765433,
+    "seen": 1797091220.4631565,
+    "ast_hash": "f3a582584469842f407a0f016ef46046",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3870,9 +3870,9 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/procurement/rounds/[id]/route.ts": {
-    "mtime": 1797070922.566439,
-    "seen": 1797080872.098398,
-    "ast_hash": "fc9bb54d49c6da484ee6ca8f60596a89",
+    "mtime": 1797090949.3387983,
+    "seen": 1797091220.4607093,
+    "ast_hash": "84b1845771d6c438522c8c95ee0d74f0",
     "semantic_hash": ""
   },
   "src/app/api/admin/procurement/rounds/[id]/stock-in/route.ts": {
@@ -3882,9 +3882,9 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/procurement/rounds/route.ts": {
-    "mtime": 1797070889.47004,
-    "seen": 1797080872.0984232,
-    "ast_hash": "c3366ad1e37b71f4556bdf98fbf3b94a",
+    "mtime": 1797090930.2204897,
+    "seen": 1797091220.4607236,
+    "ast_hash": "e29047efc92e1701087d2809194c0d71",
     "semantic_hash": ""
   },
   "src/app/api/admin/procurement/tor/[id]/route.ts": {
@@ -3918,15 +3918,15 @@
     "semantic_hash": ""
   },
   "src/components/procurement/ProcurementPreviewModal.tsx": {
-    "mtime": 1797068998.7558234,
-    "seen": 1797069588.170954,
-    "ast_hash": "bf3108e5dffb396f3ebc9908b3bcf011",
+    "mtime": 1797090949.8344219,
+    "seen": 1797091220.461869,
+    "ast_hash": "af99169515b65cbafddfc5661cb6d4f2",
     "semantic_hash": ""
   },
   "src/components/procurement/ProcurementRoundWorkspace.tsx": {
-    "mtime": 1797071469.5485275,
-    "seen": 1797080872.1156166,
-    "ast_hash": "72c57ca891ef8f3b3c7f05b2b5ec4591",
+    "mtime": 1797090930.874319,
+    "seen": 1797091220.4618733,
+    "ast_hash": "d363b6ba662efe684b2c38cb1782faf7",
     "semantic_hash": ""
   },
   "src/components/procurement/TorMaterialModal.tsx": {
@@ -3942,15 +3942,15 @@
     "semantic_hash": ""
   },
   "src/lib/procurement-docx.ts": {
-    "mtime": 1797071178.5765285,
-    "seen": 1797080872.1165104,
-    "ast_hash": "44e6558c195eaa4756976f566e15daac",
+    "mtime": 1797091119.2173822,
+    "seen": 1797091220.4621394,
+    "ast_hash": "6d7cdea2dc8517e17b9a8d48f8e93348",
     "semantic_hash": ""
   },
   "src/lib/procurement-preview-html.ts": {
-    "mtime": 1797071179.2799957,
-    "seen": 1797080872.1165226,
-    "ast_hash": "22938fbe4ffec67661a85892bf217ad4",
+    "mtime": 1797091119.5829093,
+    "seen": 1797091220.462143,
+    "ast_hash": "c88724a5ec75044e568d1e5a708935d0",
     "semantic_hash": ""
   },
   "src/lib/procurement-seed-data.ts": {

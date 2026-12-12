@@ -19,6 +19,8 @@ interface ProcurementPreviewModalProps {
   onClose: () => void;
   round: ProcurementRoundDTO;
   initialDocType: ProcurementPreviewType;
+  canDownloadWord?: boolean;
+  downloadBlockedMessage?: string;
 }
 
 const DOC_OPTIONS: Array<{ type: ProcurementPreviewType; label: string; filenameSuffix: string }> = [
@@ -82,13 +84,19 @@ export default function ProcurementPreviewModal({
   onClose,
   round,
   initialDocType,
+  canDownloadWord = true,
+  downloadBlockedMessage,
 }: ProcurementPreviewModalProps) {
   const [docType, setDocType] = useState<ProcurementPreviewType>(initialDocType);
   const [downloading, setDownloading] = useState(false);
+  const [warnMsg, setWarnMsg] = useState('');
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   React.useEffect(() => {
-    if (isOpen) setDocType(initialDocType);
+    if (isOpen) {
+      setDocType(initialDocType);
+      setWarnMsg('');
+    }
   }, [isOpen, initialDocType]);
 
   const html = useMemo(() => {
@@ -104,6 +112,11 @@ export default function ProcurementPreviewModal({
   };
 
   const handleDownload = async () => {
+    if (!canDownloadWord) {
+      setWarnMsg(downloadBlockedMessage || 'กรุณากรอกข้อมูลที่จำเป็นให้ครบก่อนดาวน์โหลดเอกสาร Word ครับ');
+      return;
+    }
+    setWarnMsg('');
     setDownloading(true);
     try {
       await downloadProcurementDocx(round, docType);
@@ -161,6 +174,12 @@ export default function ProcurementPreviewModal({
             </button>
           </div>
         </div>
+
+        {warnMsg && (
+          <div className="px-6 py-2.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-200">
+            {warnMsg}
+          </div>
+        )}
 
         <div className="flex-1 bg-slate-200 dark:bg-slate-950 overflow-hidden">
           <iframe

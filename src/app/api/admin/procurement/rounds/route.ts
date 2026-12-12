@@ -68,14 +68,11 @@ export async function POST(req: Request) {
     const signersConfig = await getActiveSignersConfig();
     const borrowerProfile = body.borrowerProfileId
       ? await prisma.procurementSignerProfile.findUnique({ where: { id: String(body.borrowerProfileId) } })
-      : await prisma.procurementSignerProfile.findFirst({
-          where: { roleType: 'BORROWER' },
-          orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
-        });
+      : null;
 
     const borrowerSnapshot = borrowerProfile
       ? buildBorrowerSnapshotFromProfile(borrowerProfile)
-      : DEFAULT_BORROWER_PROFILE;
+      : null;
 
     const title = String(
       body.title || `จัดซื้อ${materialCategory} (${academicTermText})`
@@ -201,7 +198,9 @@ export async function POST(req: Request) {
         step3DocDate: new Date(),
         step3Urgency: '',
         borrowerProfileId: borrowerProfile?.id || null,
-        borrowerSnapshot: borrowerSnapshot as unknown as Prisma.InputJsonValue,
+        borrowerSnapshot: borrowerSnapshot
+          ? (borrowerSnapshot as unknown as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
         signersSnapshot: signersConfig as unknown as Prisma.InputJsonValue,
         useThaiDigitsStep12: true,
         useThaiDigitsStep3: false,

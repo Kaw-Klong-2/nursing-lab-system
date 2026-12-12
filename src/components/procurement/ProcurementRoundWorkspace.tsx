@@ -165,10 +165,26 @@ export default function ProcurementRoundWorkspace({
     setTimeout(() => setToast(null), 4000);
   };
 
-  const borrower: ProcurementBorrowerSnapshot = {
-    ...DEFAULT_BORROWER_PROFILE,
-    ...(draft.borrowerSnapshot || {}),
-  };
+  const hasSelectedBorrower = Boolean(draft.borrowerSnapshot?.fullName?.trim());
+  const borrower: ProcurementBorrowerSnapshot = hasSelectedBorrower
+    ? {
+        ...DEFAULT_BORROWER_PROFILE,
+        ...(draft.borrowerSnapshot || {}),
+      }
+    : {
+        fullName: '',
+        positionInCenter: '',
+        centerName: DEFAULT_BORROWER_PROFILE.centerName,
+        officialPosition: '',
+        affiliation: 'คณะพยาบาลศาสตร์',
+        province: 'กรุงเทพมหานคร',
+        phone: '',
+        email: '',
+        addressNo: '',
+        subdistrict: '',
+        district: '',
+        addressProvince: '',
+      };
 
   const currentFiscalYear = getCurrentThaiFiscalYear();
 
@@ -210,8 +226,9 @@ export default function ProcurementRoundWorkspace({
   const isStep2Unlocked = Boolean(draft.approvalDocNo?.trim()) || draft.currentStep >= 2;
   const isStep3Unlocked = Boolean(draft.loanContractNo?.trim()) || draft.currentStep >= 3;
 
-  // Build unified selector value for borrower dropdown
+  // Build unified selector value for borrower dropdown ("" = โปรดเลือกบุคลากร)
   const currentBorrowerSelectValue = useMemo(() => {
+    if (!hasSelectedBorrower) return '';
     if (draft.borrowerProfileId && borrowers.some((b) => b.id === draft.borrowerProfileId)) {
       return `profile:${draft.borrowerProfileId}`;
     }
@@ -220,9 +237,18 @@ export default function ProcurementRoundWorkspace({
     );
     if (matchStaff) return `user:${matchStaff.userId}`;
     return 'custom';
-  }, [draft.borrowerProfileId, borrowers, personnel, borrower.fullName, borrower.email]);
+  }, [hasSelectedBorrower, draft.borrowerProfileId, borrowers, personnel, borrower.fullName, borrower.email]);
 
   const handleSelectBorrowerUnified = (val: string) => {
+    if (!val) {
+      setDraft((prev) => ({
+        ...prev,
+        borrowerProfileId: null,
+        borrowerSnapshot: null,
+      }));
+      setShowBorrowerDetailsEditor(false);
+      return;
+    }
     if (val.startsWith('profile:')) {
       const pid = val.slice('profile:'.length);
       const found = borrowers.find((b) => b.id === pid);
@@ -456,6 +482,10 @@ export default function ProcurementRoundWorkspace({
   };
 
   const handleQuickDownload = async (docType: ProcurementPreviewType) => {
+    if (!hasSelectedBorrower) {
+      showToast('error', 'กรุณาเลือก "ผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ" ก่อนดาวน์โหลดเอกสาร Word ครับ');
+      return;
+    }
     if (docType === 'STEP1_PRINCIPLE_TOR' && missingQtyCount > 0) {
       showToast('error', `ยังมี ${missingQtyCount} รายการที่ยังไม่ได้กรอกจำนวนที่จะซื้อ กรุณากรอกจำนวนให้ครบก่อนดาวน์โหลดครับ`);
       return;
@@ -474,6 +504,10 @@ export default function ProcurementRoundWorkspace({
   };
 
   const handleAdvanceToStep2 = async () => {
+    if (!hasSelectedBorrower) {
+      showToast('error', 'กรุณาเลือก "ผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ" ก่อนไปขั้นที่ 2 ครับ');
+      return;
+    }
     if (missingQtyCount > 0) {
       showToast('error', `กรุณากรอกจำนวนวัสดุให้ครบทุกข้อก่อนไปขั้นที่ 2 (ยังขาด ${missingQtyCount} รายการ)`);
       return;
@@ -767,22 +801,29 @@ export default function ProcurementRoundWorkspace({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    ผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ
+                    ผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ <span className="text-rose-500">*</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowBorrowerDetailsEditor((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-                  >
-                    <UserCog className="w-3 h-3" />
-                    <span>{showBorrowerDetailsEditor ? 'ซ่อนรายละเอียด' : 'แก้ตำแหน่ง/ที่อยู่'}</span>
-                  </button>
+                  {hasSelectedBorrower && (
+                    <button
+                      type="button"
+                      onClick={() => setShowBorrowerDetailsEditor((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                    >
+                      <UserCog className="w-3 h-3" />
+                      <span>{showBorrowerDetailsEditor ? 'ซ่อนรายละเอียด' : 'แก้ตำแหน่ง/ที่อยู่'}</span>
+                    </button>
+                  )}
                 </div>
                 <select
                   value={currentBorrowerSelectValue}
                   onChange={(e) => handleSelectBorrowerUnified(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs font-bold outline-none focus:ring-2 focus:ring-teal-500 ${
+                    !hasSelectedBorrower
+                      ? 'border-amber-400 bg-amber-50/60 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white'
+                  }`}
                 >
+                  <option value="">-- โปรดเลือกบุคลากร --</option>
                   {borrowers.length > 0 && (
                     <optgroup label="รายชื่อที่บันทึกข้อมูล กง.006 ไว้แล้ว">
                       {borrowers.map((b) => (
@@ -2115,6 +2156,8 @@ export default function ProcurementRoundWorkspace({
         onClose={() => setPreviewState((p) => ({ ...p, open: false }))}
         round={draft}
         initialDocType={previewState.docType}
+        canDownloadWord={hasSelectedBorrower}
+        downloadBlockedMessage="กรุณาเลือกผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ ก่อนดาวน์โหลดเอกสาร Word ครับ"
       />
 
       <BatchStockInModal

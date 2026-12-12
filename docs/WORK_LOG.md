@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-12] ปรับค่าเริ่มต้นตัวเลือกผู้รับผิดชอบเป็น "โปรดเลือก" + ยุบช่องว่างซ้ำเหลือ 1 เคาะ + จัดแนวกระจายแบบไทย (Thai Distributed) ในเอกสารจัดซื้อ
+- **หมวดหมู่**: Admin-Only Procurement UX & Official Word (`.docx`) / A4 Preview Typography
+- **สิ่งที่ดำเนินการ**:
+  1. **ค่าเริ่มต้นตัวเลือกผู้รับผิดชอบ (`-- โปรดเลือกบุคลากร --`)**: ปรับ `rounds/route.ts`, `rounds/[id]/route.ts`, `ProcurementRoundWorkspace.tsx` และ `ProcurementPreviewModal.tsx` ให้รอบจัดซื้อใหม่ไม่ตั้งค่าชื่อบุคลากรไว้ล่วงหน้า โดยแสดง `-- โปรดเลือกบุคลากร --` พร้อมกรอบเตือนสีอำพัน ยังสามารถบันทึกฉบับร่างและดูพรีวิว A4 (แสดงเส้นประ `........................................`) ได้ แต่บล็อกการดาวน์โหลดไฟล์ Word (`.docx`) และการไปขั้นตอนที่ 2 จนกว่าจะเลือกบุคลากร
+  2. **จัดระเบียบการเว้นวรรคเหลือ 1 เคาะ (`cleanSingleSpace`)**: เพิ่มฟังก์ชัน `cleanSingleSpace()` ใน `procurement-docx.ts` และนำไปใช้ครอบคลุมเนื้อความเอกสารทุกฉบับ รายการสรุป ตารางคุณลักษณะเฉพาะ (TOR) สัญญาแบบ กง.006 รายงานสรุปผลการซื้อ และใบสำคัญรับเงิน เพื่อยุบช่องว่าง 2 เคาะขึ้นไปให้เหลือ 1 เคาะทั้งหมด **โดยคงเว้น 2 เคาะไว้เฉพาะหลังคำหัวบันทึกข้อความตามแบบราชการ** (`ส่วนงาน  `, `ที่  `, `วันที่  `, `เรื่อง  `, `1. เรียน  `) และเว้นช่องเลขวันที่ไว้ตามเดิม
+  3. **จัดแนวกระจายแบบไทย (`Thai Distributed`)**: ตั้งค่า `AlignmentType.THAI_DISTRIBUTE` ในไฟล์ Word (`.docx`) และ CSS `.thai-dist` (`text-align: justify; text-justify: inter-character`) ในพรีวิว A4 สำหรับย่อหน้าเนื้อหาหลัก ข้อย่อย `1. / 2. / 3.` คอลัมน์คุณลักษณะเฉพาะในตาราง TOR และข้อความคำรับรองในแบบ กง.006 โดยคงบรรทัดสั้น หัวบันทึก และบล็อกผู้ลงนามไว้ชิดซ้าย/กึ่งกลางตามมาตรฐานราชการ
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/api/admin/procurement/rounds/route.ts`, `src/app/api/admin/procurement/rounds/[id]/route.ts`, `src/components/procurement/ProcurementRoundWorkspace.tsx`, `src/components/procurement/ProcurementPreviewModal.tsx`, `src/lib/procurement-docx.ts`, `src/lib/procurement-preview-html.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit` 0 error ในไฟล์ระบบจัดซื้อและ TOR, `npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
 ### [2026-12-12] ปรับปรุง UX การเลือกบุคลากร/วัสดุ TOR และจัดระเบียบเอกสารราชการระบบจัดซื้อวัสดุเฉพาะแอดมิน
 - **หมวดหมู่**: Admin-Only Procurement UX Refinement & Official Document Formatting
 - **สิ่งที่ดำเนินการ**:

@@ -382,7 +382,11 @@ export async function PATCH(
 
           ...(body.borrowerProfileId !== undefined ? { borrowerProfileId: body.borrowerProfileId || null } : {}),
           ...(body.borrowerSnapshot !== undefined
-            ? { borrowerSnapshot: body.borrowerSnapshot as Prisma.InputJsonValue }
+            ? {
+                borrowerSnapshot: body.borrowerSnapshot
+                  ? (body.borrowerSnapshot as Prisma.InputJsonValue)
+                  : Prisma.JsonNull,
+              }
             : {}),
           ...(body.signersSnapshot !== undefined
             ? { signersSnapshot: body.signersSnapshot as Prisma.InputJsonValue }

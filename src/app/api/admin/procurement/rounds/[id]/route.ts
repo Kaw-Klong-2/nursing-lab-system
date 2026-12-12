@@ -5,6 +5,7 @@ import { requireActiveActor } from '@/lib/viewer-guard';
 import { generateNextTorCode } from '@/lib/procurement-server';
 import {
   computeRoundItemTotals,
+  mergeParentAndSingleSubName,
   ProcurementRoundItemDTO,
   ProcurementSubItem,
 } from '@/lib/procurement-types';
@@ -190,49 +191,81 @@ export async function PATCH(
           torMaterialId = newTor.id;
         }
 
-        // Normalize subItems calculations
+        // Normalize subItems calculations — if only 1 sub-item is present, promote/flatten into standalone main item!
+        let resolvedName = String(raw.name || '').trim();
+        let resolvedSpec = String(raw.specification || '').trim();
+        let resolvedLinkedItemId = raw.linkedItemId || null;
+        let resolvedReqQty = Math.max(0, Number(raw.requestedQty) || 0);
+        let resolvedReqUnit = String(raw.requestedUnit || 'ชิ้น').trim();
+        let resolvedActQty =
+          raw.actualQty !== undefined && raw.actualQty !== null
+            ? Math.max(0, Number(raw.actualQty) || 0)
+            : resolvedReqQty;
+        let resolvedActUnit = raw.actualUnit ? String(raw.actualUnit).trim() : resolvedReqUnit;
+        let resolvedUnitPrice = Number(raw.unitPrice) || 0;
+        let resolvedReceiptName = raw.receiptName ? String(raw.receiptName).trim() : null;
+        let resolvedVendorName = raw.vendorName ? String(raw.vendorName).trim() : null;
+
         let cleanSubItems: ProcurementSubItem[] | null = null;
-        if (Array.isArray(raw.subItems) && raw.subItems.length > 0) {
+        if (Array.isArray(raw.subItems) && raw.subItems.length === 1) {
+          const single = raw.subItems[0];
+          resolvedName = mergeParentAndSingleSubName(resolvedName, single.label || '');
+          if (single.specDetail?.trim() && !resolvedSpec.includes(single.specDetail.trim())) {
+            resolvedSpec = resolvedSpec ? `${single.specDetail.trim()}\n${resolvedSpec}` : single.specDetail.trim();
+          }
+          resolvedReqQty = Math.max(0, Number(single.requestedQty) || 0);
+          resolvedReqUnit = String(single.requestedUnit || resolvedReqUnit || 'ชิ้น').trim();
+          resolvedActQty =
+            single.actualQty !== undefined && single.actualQty !== null
+              ? Math.max(0, Number(single.actualQty) || 0)
+              : resolvedReqQty;
+          resolvedActUnit = String(single.actualUnit || resolvedReqUnit).trim();
+          if (single.unitPrice && Number(single.unitPrice) > 0) resolvedUnitPrice = Number(single.unitPrice);
+          if (single.receiptName?.trim()) resolvedReceiptName = single.receiptName.trim();
+          if (single.vendorName?.trim()) resolvedVendorName = single.vendorName.trim();
+          if (single.linkedItemId) resolvedLinkedItemId = single.linkedItemId;
+          cleanSubItems = null;
+        } else if (Array.isArray(raw.subItems) && raw.subItems.length > 1) {
           cleanSubItems = raw.subItems.map((sub, sIdx) => {
-            const reqQty = Number(sub.requestedQty) || 0;
-            const actQty = sub.actualQty !== undefined && sub.actualQty !== null ? Number(sub.actualQty) : reqQty;
+            const reqQty = Math.max(0, Number(sub.requestedQty) || 0);
+            const actQty =
+              sub.actualQty !== undefined && sub.actualQty !== null
+                ? Math.max(0, Number(sub.actualQty) || 0)
+                : reqQty;
             const uPrice = Number(sub.unitPrice) || 0;
             const lTotal = sub.isPurchased === false ? 0 : Math.round(actQty * uPrice * 100) / 100;
             return {
               ...sub,
-              subNo: sub.subNo || `${i + 1}.${sIdx + 1}`,
+              subNo: `${i + 1}.${sIdx + 1}`,
               requestedQty: reqQty,
-              requestedUnit: sub.requestedUnit || raw.requestedUnit || 'ชิ้น',
+              requestedUnit: sub.requestedUnit || resolvedReqUnit || 'ชิ้น',
               isPurchased: sub.isPurchased !== false,
               actualQty: actQty,
-              actualUnit: sub.actualUnit || sub.requestedUnit || raw.requestedUnit || 'ชิ้น',
+              actualUnit: sub.actualUnit || sub.requestedUnit || resolvedReqUnit || 'ชิ้น',
               unitPrice: uPrice,
               lineTotal: lTotal,
             };
           });
         }
 
-        const reqQty = Number(raw.requestedQty) || 1;
-        const actQty = raw.actualQty !== undefined && raw.actualQty !== null ? Number(raw.actualQty) : reqQty;
-        const uPrice = Number(raw.unitPrice) || 0;
         const tempItem: ProcurementRoundItemDTO = {
           id: raw.id,
           torMaterialId,
-          linkedItemId: raw.linkedItemId || null,
+          linkedItemId: resolvedLinkedItemId,
           sortOrder: i + 1,
-          name: String(raw.name || '').trim(),
-          specification: String(raw.specification || '').trim(),
-          requestedQty: reqQty,
-          requestedUnit: String(raw.requestedUnit || 'ชิ้น').trim(),
+          name: resolvedName,
+          specification: resolvedSpec,
+          requestedQty: resolvedReqQty,
+          requestedUnit: resolvedReqUnit,
           summaryNote: raw.summaryNote ? String(raw.summaryNote).trim() : null,
           subItems: cleanSubItems,
           isPurchased: raw.isPurchased !== false,
-          receiptName: raw.receiptName ? String(raw.receiptName).trim() : null,
-          actualQty: actQty,
-          actualUnit: raw.actualUnit ? String(raw.actualUnit).trim() : String(raw.requestedUnit || 'ชิ้น').trim(),
-          unitPrice: uPrice,
+          receiptName: resolvedReceiptName,
+          actualQty: resolvedActQty,
+          actualUnit: resolvedActUnit,
+          unitPrice: resolvedUnitPrice,
           lineTotal: 0,
-          vendorName: raw.vendorName ? String(raw.vendorName).trim() : null,
+          vendorName: resolvedVendorName,
           stockedIn: Boolean(raw.stockedIn),
           stockLotId: raw.stockLotId || null,
           stockedInAt: raw.stockedInAt || null,
@@ -244,7 +277,7 @@ export async function PATCH(
         computedEstimatedTotal +=
           cleanSubItems && cleanSubItems.length > 0
             ? cleanSubItems.reduce((s, x) => s + (Number(x.requestedQty) || 0) * (Number(x.unitPrice) || 0), 0)
-            : Math.round(reqQty * uPrice * 100) / 100;
+            : Math.round(resolvedReqQty * resolvedUnitPrice * 100) / 100;
 
         normalizedItems.push(tempItem);
       }

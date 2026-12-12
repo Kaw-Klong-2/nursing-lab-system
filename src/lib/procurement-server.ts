@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import {
   DEFAULT_BORROWER_PROFILE,
   DEFAULT_SIGNERS_CONFIG,
+  getCurrentThaiFiscalYear,
   ProcurementBorrowerSnapshot,
   ProcurementSignersConfig,
 } from '@/lib/procurement-types';
@@ -141,7 +142,7 @@ export async function generateNextTorCode(): Promise<string> {
 }
 
 export async function generateNextRoundCode(fiscalYear: string): Promise<string> {
-  const cleanYear = (fiscalYear || String(new Date().getFullYear() + 543)).replace(/\D/g, '').slice(-4) || '2569';
+  const cleanYear = (fiscalYear || getCurrentThaiFiscalYear()).replace(/\D/g, '').slice(-4) || getCurrentThaiFiscalYear();
   const prefix = `PO-${cleanYear}-`;
   const existing = await prisma.procurementRound.findMany({
     where: { roundCode: { startsWith: prefix } },

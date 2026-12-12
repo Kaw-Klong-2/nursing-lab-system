@@ -8,7 +8,10 @@ import {
   generateNextRoundCode,
   getActiveSignersConfig,
 } from '@/lib/procurement-server';
-import { DEFAULT_BORROWER_PROFILE } from '@/lib/procurement-types';
+import {
+  DEFAULT_BORROWER_PROFILE,
+  getCurrentThaiFiscalYear,
+} from '@/lib/procurement-types';
 import { logActivity } from '@/lib/activity-log';
 
 export const dynamic = 'force-dynamic';
@@ -54,10 +57,11 @@ export async function POST(req: Request) {
     await ensureProcurementSeeded();
     const body = await req.json();
 
-    const currentThaiYear = String(new Date().getFullYear() + 543);
-    const fiscalYear = String(body.fiscalYear || currentThaiYear).trim();
+    const currentFiscalYear = getCurrentThaiFiscalYear();
+    const currentAcademicYear = String(new Date().getFullYear() + 543);
+    const fiscalYear = String(body.fiscalYear || currentFiscalYear).trim();
     const materialCategory = String(body.materialCategory || 'วัสดุการแพทย์และเวชภัณฑ์').trim();
-    const academicTermText = String(body.academicTermText || `ภาคปลาย ปีการศึกษา ${fiscalYear}`).trim();
+    const academicTermText = String(body.academicTermText || `ภาคปลาย ปีการศึกษา ${currentAcademicYear}`).trim();
     const budgetLimit = Number(body.budgetLimit) > 0 ? Number(body.budgetLimit) : 50000;
     const roundCode = await generateNextRoundCode(fiscalYear);
 
@@ -103,25 +107,33 @@ export async function POST(req: Request) {
       if (sourceRound) {
         initialItemsData = sourceRound.items.map((it, idx) => {
           const estUnitPrice = it.torMaterial?.lastUnitPrice ?? it.unitPrice ?? 0;
-          const estLine = Math.round((it.requestedQty || 1) * estUnitPrice * 100) / 100;
-          estimatedTotal += estLine;
           return {
             torMaterial: it.torMaterialId ? { connect: { id: it.torMaterialId } } : undefined,
             linkedItem: it.linkedItemId ? { connect: { id: it.linkedItemId } } : undefined,
             sortOrder: idx + 1,
             name: it.name,
             specification: it.specification,
-            requestedQty: it.requestedQty,
+            requestedQty: 0, // ให้กรอกจำนวนใหม่เองในแต่ละรอบ
             requestedUnit: it.requestedUnit,
             summaryNote: it.summaryNote,
-            subItems: it.subItems ? (it.subItems as Prisma.InputJsonValue) : Prisma.JsonNull,
+            subItems: Array.isArray(it.subItems)
+              ? ((it.subItems as any[]).map((s: any) => ({
+                  ...s,
+                  requestedQty: 0,
+                  actualQty: 0,
+                  lineTotal: 0,
+                  vendorName: undefined,
+                  receiptName: undefined,
+                  stockedIn: false,
+                })) as unknown as Prisma.InputJsonValue)
+              : Prisma.JsonNull,
             isPurchased: true,
-            receiptName: it.torMaterial?.lastReceiptName ?? it.receiptName ?? null,
-            actualQty: it.requestedQty,
-            actualUnit: it.torMaterial?.lastActualUnit ?? it.requestedUnit,
+            receiptName: null,
+            actualQty: 0,
+            actualUnit: it.requestedUnit,
             unitPrice: estUnitPrice,
-            lineTotal: estLine,
-            vendorName: it.torMaterial?.lastVendor?.name ?? it.vendorName ?? null,
+            lineTotal: 0,
+            vendorName: null, // ไม่ใส่ชื่อร้านเดิมมาล่วงหน้า เผื่อซื้อร้านอื่น
             stockedIn: false,
           };
         });
@@ -129,29 +141,36 @@ export async function POST(req: Request) {
     } else if (Array.isArray(body.torMaterialIds) && body.torMaterialIds.length > 0) {
       const tors = await prisma.procurementMaterialTor.findMany({
         where: { id: { in: body.torMaterialIds.map(String) } },
-        include: { lastVendor: true },
         orderBy: { code: 'asc' },
       });
       initialItemsData = tors.map((tor, idx) => {
         const estPrice = tor.lastUnitPrice || 0;
-        const estLine = Math.round((tor.defaultQty || 1) * estPrice * 100) / 100;
-        estimatedTotal += estLine;
         return {
           torMaterial: { connect: { id: tor.id } },
           linkedItem: tor.linkedItemId ? { connect: { id: tor.linkedItemId } } : undefined,
           sortOrder: idx + 1,
           name: tor.name,
           specification: tor.specification,
-          requestedQty: tor.defaultQty || 1,
+          requestedQty: 0, // ให้กรอกจำนวนใหม่เอง
           requestedUnit: tor.defaultUnit || 'ชิ้น',
-          subItems: tor.subItems ? (tor.subItems as Prisma.InputJsonValue) : Prisma.JsonNull,
+          subItems: Array.isArray(tor.subItems)
+            ? ((tor.subItems as any[]).map((s: any) => ({
+                ...s,
+                requestedQty: 0,
+                actualQty: 0,
+                lineTotal: 0,
+                vendorName: undefined,
+                receiptName: undefined,
+                stockedIn: false,
+              })) as unknown as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
           isPurchased: true,
-          receiptName: tor.lastReceiptName || null,
-          actualQty: tor.defaultQty || 1,
-          actualUnit: tor.lastActualUnit || tor.defaultUnit || 'ชิ้น',
+          receiptName: null,
+          actualQty: 0,
+          actualUnit: tor.defaultUnit || 'ชิ้น',
           unitPrice: estPrice,
-          lineTotal: estLine,
-          vendorName: tor.lastVendor?.name || null,
+          lineTotal: 0,
+          vendorName: null, // ไม่ใส่ชื่อร้านจำหน่ายล่วงหน้า เก็บเป็นข้อมูลอ้างอิงในคลัง TOR เท่านั้น
           stockedIn: false,
         };
       });
@@ -174,11 +193,13 @@ export async function POST(req: Request) {
         currentStep: 1,
         step1DocNo: `${signersConfig.docPrefix}`,
         step1DocDate: new Date(),
-        step1Urgency: 'ด่วนที่สุด',
+        step1Urgency: '',
         step2DocNo: `${signersConfig.docPrefix}`,
-        step2Urgency: 'ด่วนที่สุด',
+        step2DocDate: new Date(),
+        step2Urgency: '',
         step3DocNo: `${signersConfig.docPrefix}`,
-        step3Urgency: 'ด่วนที่สุด',
+        step3DocDate: new Date(),
+        step3Urgency: '',
         borrowerProfileId: borrowerProfile?.id || null,
         borrowerSnapshot: borrowerSnapshot as unknown as Prisma.InputJsonValue,
         signersSnapshot: signersConfig as unknown as Prisma.InputJsonValue,

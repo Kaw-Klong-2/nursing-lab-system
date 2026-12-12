@@ -28,8 +28,10 @@ import {
 import {
   DEFAULT_SIGNERS_CONFIG,
   formatMoney,
+  getCurrentThaiFiscalYear,
   PROCUREMENT_TOR_CATEGORIES,
   ProcurementMaterialTorDTO,
+  ProcurementPersonnelOption,
   ProcurementRoundDTO,
   ProcurementSignerProfileDTO,
   ProcurementSignersConfig,
@@ -96,6 +98,7 @@ export default function AdminProcurementPage() {
   const [torMaterials, setTorMaterials] = useState<ProcurementMaterialTorDTO[]>([]);
   const [vendors, setVendors] = useState<ProcurementVendorDTO[]>([]);
   const [borrowers, setBorrowers] = useState<ProcurementSignerProfileDTO[]>([]);
+  const [personnel, setPersonnel] = useState<ProcurementPersonnelOption[]>([]);
   const [signersConfig, setSignersConfig] = useState<ProcurementSignersConfig>(DEFAULT_SIGNERS_CONFIG);
   const [inventoryItems, setInventoryItems] = useState<InventoryItemOption[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
@@ -150,6 +153,7 @@ export default function AdminProcurementPage() {
       if (profilesRes.ok) {
         const pData = await profilesRes.json();
         setBorrowers(pData.borrowers || []);
+        setPersonnel(pData.personnel || []);
         if (pData.signersConfig) setSignersConfig(pData.signersConfig);
       }
       if (invRes.ok) {
@@ -379,6 +383,7 @@ export default function AdminProcurementPage() {
           torMaterials={torMaterials}
           vendors={vendors}
           borrowers={borrowers}
+          personnel={personnel}
           inventoryItems={inventoryItems}
           categories={categories}
           onBack={() => {
@@ -822,6 +827,14 @@ export default function AdminProcurementPage() {
           {/* ============================================================== */}
           {activeTab === 'PROFILES' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <datalist id="personnel-names-datalist">
+                {personnel.map((p) => (
+                  <option key={p.userId} value={p.fullName}>
+                    {p.department || p.role}
+                  </option>
+                ))}
+              </datalist>
+
               {/* Borrower Address Book */}
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
@@ -863,8 +876,34 @@ export default function AdminProcurementPage() {
                     onSubmit={handleSaveBorrower}
                     className="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800 space-y-3"
                   >
-                    <div className="text-xs font-black text-teal-900 dark:text-teal-200">
-                      {editingBorrower.id ? 'แก้ไขข้อมูลผู้ยืมเงิน' : 'เพิ่มรายชื่อผู้ยืมเงินใหม่'}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-black text-teal-900 dark:text-teal-200">
+                        {editingBorrower.id ? 'แก้ไขข้อมูลผู้ยืมเงิน' : 'เพิ่มรายชื่อผู้ยืมเงินใหม่'}
+                      </div>
+                      {personnel.length > 0 && (
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            const staff = personnel.find((u) => u.userId === e.target.value);
+                            if (!staff) return;
+                            setEditingBorrower((prev) => ({
+                              ...prev,
+                              fullName: staff.fullName,
+                              officialPosition: staff.department || staff.executiveRole || prev?.officialPosition || '',
+                              phone: staff.phone || prev?.phone || '',
+                              email: staff.email || prev?.email || '',
+                            }));
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-teal-300 dark:border-teal-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-teal-800 dark:text-teal-200"
+                        >
+                          <option value="">-- ดึงชื่อและข้อมูลจากฐานข้อมูลบุคลากร --</option>
+                          {personnel.map((p) => (
+                            <option key={p.userId} value={p.userId}>
+                              {p.fullName} {p.department ? `(${p.department})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <input
@@ -1055,6 +1094,7 @@ export default function AdminProcurementPage() {
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">ประธานศูนย์ปฏิบัติการฯ</label>
                       <input
+                        list="personnel-names-datalist"
                         type="text"
                         value={signersConfig.chairName}
                         onChange={(e) => setSignersConfig((p) => ({ ...p, chairName: e.target.value }))}
@@ -1064,6 +1104,7 @@ export default function AdminProcurementPage() {
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">นักวิชาการพัสดุ</label>
                       <input
+                        list="personnel-names-datalist"
                         type="text"
                         value={signersConfig.supplyOfficerName}
                         onChange={(e) => setSignersConfig((p) => ({ ...p, supplyOfficerName: e.target.value }))}
@@ -1073,6 +1114,7 @@ export default function AdminProcurementPage() {
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">หัวหน้าสำนักงานเลขานุการ</label>
                       <input
+                        list="personnel-names-datalist"
                         type="text"
                         value={signersConfig.secretaryHeadName}
                         onChange={(e) => setSignersConfig((p) => ({ ...p, secretaryHeadName: e.target.value }))}
@@ -1082,6 +1124,7 @@ export default function AdminProcurementPage() {
                     <div>
                       <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">คณบดีคณะพยาบาลศาสตร์</label>
                       <input
+                        list="personnel-names-datalist"
                         type="text"
                         value={signersConfig.deanName}
                         onChange={(e) => setSignersConfig((p) => ({ ...p, deanName: e.target.value }))}

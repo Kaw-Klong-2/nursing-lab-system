@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { requireActiveActor } from '@/lib/viewer-guard';
 import { ensureProcurementSeeded } from '@/lib/procurement-server';
 import { DEFAULT_SIGNERS_CONFIG } from '@/lib/procurement-types';
+import { formatUserName } from '@/lib/user-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
 
   try {
     await ensureProcurementSeeded();
-    const [borrowers, signerRow] = await Promise.all([
+    const [borrowers, signerRow, staffUsers] = await Promise.all([
       prisma.procurementSignerProfile.findMany({
         where: { roleType: 'BORROWER' },
         orderBy: [{ isDefault: 'desc' }, { fullName: 'asc' }],
@@ -21,10 +22,41 @@ export async function GET(req: Request) {
       prisma.procurementSignerProfile.findFirst({
         where: { roleType: 'SIGNER_CONFIG' },
       }),
+      prisma.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          role: { notIn: ['USER', 'VIEWER'] },
+        },
+        select: {
+          id: true,
+          prefix: true,
+          name: true,
+          role: true,
+          department: true,
+          executiveRole: true,
+          phone: true,
+          email: true,
+        },
+        orderBy: { name: 'asc' },
+      }),
     ]);
+
+    const personnel = staffUsers.map((u) => {
+      const formatted = formatUserName(u) || `${u.prefix || ''}${u.name}`.trim();
+      return {
+        userId: u.id,
+        fullName: formatted,
+        role: u.role,
+        department: u.department,
+        executiveRole: u.executiveRole,
+        phone: u.phone,
+        email: u.email,
+      };
+    });
 
     return NextResponse.json({
       borrowers,
+      personnel,
       signersConfigId: signerRow?.id || null,
       signersConfig: {
         ...DEFAULT_SIGNERS_CONFIG,

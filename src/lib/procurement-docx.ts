@@ -24,11 +24,13 @@ import {
   DEFAULT_SIGNERS_CONFIG,
   formatMoney,
   formatNumberClean,
+  mergeParentAndSingleSubName,
   numberToThaiBahtText,
   ProcurementBorrowerSnapshot,
   ProcurementRoundDTO,
   ProcurementRoundItemDTO,
   ProcurementSignersConfig,
+  ProcurementSubItem,
   ProcurementVendorInvoice,
 } from '@/lib/procurement-types';
 
@@ -37,6 +39,10 @@ const FONT = {
   hAnsi: 'TH SarabunPSK',
   cs: 'TH SarabunPSK',
 };
+
+// A4 = 11907 x 16839 DXA; Left 1360 (~2.4cm), Right 960 (~1.7cm) => Usable width = 9587 DXA
+const CONTENT_WIDTH = 9587;
+const LINE_SPACING = 260;
 
 const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 const THIN_BORDER = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
@@ -67,18 +73,79 @@ function run(
   });
 }
 
+/**
+ * ปรับขนาดฟอนต์อัตโนมัติสำหรับชื่อผู้ลงนามที่ยาวมาก เพื่อรับประกันว่าไม่ตกบรรทัด 100%
+ */
+function fitSignerSize(text: string, maxCharsAt16pt = 48): number {
+  const len = (text || '').trim().length;
+  if (len <= maxCharsAt16pt) return 32; // 16pt
+  if (len <= 56) return 30; // 15pt
+  return 28; // 14pt
+}
+
+/**
+ * วันที่หัวบันทึกข้อความ: เว้นช่องเลขวันที่ไว้ ใส่เฉพาะ เดือน และ พ.ศ.
+ * เช่น "          สิงหาคม  ๒๕๖๙"
+ */
+export function formatThaiBlankDayMonthYear(
+  iso?: string | Date | null,
+  useThaiDigits = true
+): string {
+  const d = iso ? (typeof iso === 'string' ? new Date(iso) : iso) : new Date();
+  const valid = !Number.isNaN(d.getTime()) ? d : new Date();
+  const month = THAI_MONTHS[valid.getMonth()];
+  const year = formatDigits(valid.getFullYear() + 543, useThaiDigits);
+  return `\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${month}\u00A0\u00A0${year}`;
+}
+
+/**
+ * วันที่อ้างอิงในเนื้อความ (เช่น ลว. 7 สิงหาคม 2569): หากมีวันที่ระบุจะแสดงเต็ม หากไม่มีจะเว้นเลขวันไว้
+ */
 export function formatThaiFullDate(
   iso?: string | Date | null,
   useThaiDigits = true,
-  fallbackBlank = '........................... '
+  fallbackBlank?: string
 ): string {
-  if (!iso) return fallbackBlank;
+  if (!iso) return fallbackBlank ?? formatThaiBlankDayMonthYear(null, useThaiDigits);
   const d = typeof iso === 'string' ? new Date(iso) : iso;
-  if (Number.isNaN(d.getTime())) return fallbackBlank;
+  if (Number.isNaN(d.getTime())) return fallbackBlank ?? formatThaiBlankDayMonthYear(null, useThaiDigits);
   const day = formatDigits(d.getDate(), useThaiDigits);
   const month = THAI_MONTHS[d.getMonth()];
   const year = formatDigits(d.getFullYear() + 543, useThaiDigits);
   return `${day} ${month} ${year}`;
+}
+
+/**
+ * หากรายการใดมีข้อย่อยเพียง 1 รายการ ให้ยุบรวมเป็นข้อใหญ่เดี่ยวโดยอัตโนมัติ
+ */
+export function normalizeItemForDocument(item: ProcurementRoundItemDTO): ProcurementRoundItemDTO {
+  if (Array.isArray(item.subItems) && item.subItems.length === 1) {
+    const s: ProcurementSubItem = item.subItems[0];
+    const mergedSpec =
+      s.specDetail?.trim() && !item.specification.includes(s.specDetail.trim())
+        ? `${s.specDetail.trim()}\n${item.specification}`.trim()
+        : item.specification;
+    const reqQty = Number(s.requestedQty) || Number(item.requestedQty) || 0;
+    const reqUnit = s.requestedUnit || item.requestedUnit;
+    const actQty = Number(s.actualQty ?? reqQty) || 0;
+    const uPrice = Number(s.unitPrice ?? item.unitPrice) || 0;
+    return {
+      ...item,
+      name: mergeParentAndSingleSubName(item.name, s.label),
+      specification: mergedSpec,
+      requestedQty: reqQty,
+      requestedUnit: reqUnit,
+      subItems: null,
+      isPurchased: item.isPurchased && s.isPurchased !== false,
+      receiptName: s.receiptName || item.receiptName || null,
+      actualQty: actQty,
+      actualUnit: s.actualUnit || reqUnit,
+      unitPrice: uPrice,
+      lineTotal: Math.round(actQty * uPrice * 100) / 100,
+      vendorName: s.vendorName || item.vendorName || null,
+    };
+  }
+  return item;
 }
 
 export function getRoundSigners(round: ProcurementRoundDTO): ProcurementSignersConfig {
@@ -102,7 +169,8 @@ export function getEffectiveVendorInvoices(round: ProcurementRoundDTO): Procurem
   const seen = new Set(fromField.map((v) => v.vendorName.trim()));
   const merged = [...fromField];
 
-  for (const item of round.items) {
+  for (const rawItem of round.items) {
+    const item = normalizeItemForDocument(rawItem);
     if (!item.isPurchased) continue;
     if (Array.isArray(item.subItems) && item.subItems.length > 0) {
       for (const sub of item.subItems) {
@@ -126,7 +194,7 @@ export function getEffectiveVendorInvoices(round: ProcurementRoundDTO): Procurem
 
 function buildMemoHeaderBlocks(opts: {
   sealBytes?: Uint8Array | null;
-  urgency: string;
+  urgency?: string;
   departmentLine: string;
   docNo: string;
   docDateText: string;
@@ -134,6 +202,8 @@ function buildMemoHeaderBlocks(opts: {
   useThaiDigits: boolean;
 }): (Paragraph | Table)[] {
   const f = (s: string | number) => formatDigits(s, opts.useThaiDigits);
+  const cleanUrgency = (opts.urgency || '').trim();
+
   const leftCellChildren: Paragraph[] =
     opts.sealBytes && opts.sealBytes.byteLength > 0
       ? [
@@ -142,7 +212,7 @@ function buildMemoHeaderBlocks(opts: {
             children: [
               new ImageRun({
                 data: opts.sealBytes,
-                transformation: { width: 64, height: 64 },
+                transformation: { width: 62, height: 62 },
                 type: 'png',
               }),
             ],
@@ -150,20 +220,20 @@ function buildMemoHeaderBlocks(opts: {
         ]
       : [new Paragraph({ text: '' })];
 
-  const rightCellChildren: Paragraph[] = opts.urgency
+  const rightCellChildren: Paragraph[] = cleanUrgency
     ? [
         new Paragraph({
           alignment: AlignmentType.RIGHT,
           spacing: { before: 0, after: 0 },
-          children: [run(opts.urgency, { bold: true, size: 36, color: 'DC2626' })],
+          children: [run(cleanUrgency, { bold: true, size: 36, color: 'DC2626' })],
         }),
       ]
     : [new Paragraph({ text: '' })];
 
   const topTable = new Table({
-    width: { size: 9355, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    columnWidths: [1450, 6455, 1450],
+    columnWidths: [1450, CONTENT_WIDTH - 2900, 1450],
     borders: {
       top: NO_BORDER,
       bottom: NO_BORDER,
@@ -174,6 +244,7 @@ function buildMemoHeaderBlocks(opts: {
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: 1450, type: WidthType.DXA },
@@ -182,13 +253,13 @@ function buildMemoHeaderBlocks(opts: {
             children: leftCellChildren,
           }),
           new TableCell({
-            width: { size: 6455, type: WidthType.DXA },
+            width: { size: CONTENT_WIDTH - 2900, type: WidthType.DXA },
             verticalAlign: VerticalAlign.BOTTOM,
             borders: NO_CELL_BORDERS,
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 40 },
+                spacing: { before: 0, after: 20 },
                 children: [run('บันทึกข้อความ', { bold: true, size: 58 })],
               }),
             ],
@@ -205,9 +276,9 @@ function buildMemoHeaderBlocks(opts: {
   });
 
   const docDateRow = new Table({
-    width: { size: 9355, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    columnWidths: [4800, 4555],
+    columnWidths: [4800, CONTENT_WIDTH - 4800],
     borders: {
       top: NO_BORDER,
       bottom: NO_BORDER,
@@ -218,23 +289,24 @@ function buildMemoHeaderBlocks(opts: {
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: 4800, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
             children: [
               new Paragraph({
-                spacing: { before: 20, after: 20 },
+                spacing: { before: 20, after: 20, line: LINE_SPACING },
                 children: [run('ที่  ', { bold: true, size: 36 }), run(f(opts.docNo || ''), { size: 32 })],
               }),
             ],
           }),
           new TableCell({
-            width: { size: 4555, type: WidthType.DXA },
+            width: { size: CONTENT_WIDTH - 4800, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
             children: [
               new Paragraph({
-                spacing: { before: 20, after: 20 },
+                spacing: { before: 20, after: 20, line: LINE_SPACING },
                 children: [run('วันที่  ', { bold: true, size: 36 }), run(f(opts.docDateText), { size: 32 })],
               }),
             ],
@@ -247,37 +319,27 @@ function buildMemoHeaderBlocks(opts: {
   return [
     topTable,
     new Paragraph({
-      spacing: { before: 60, after: 20 },
+      spacing: { before: 80, after: 20, line: LINE_SPACING },
       children: [run('ส่วนงาน  ', { bold: true, size: 36 }), run(f(opts.departmentLine), { size: 32 })],
     }),
     docDateRow,
     new Paragraph({
-      spacing: { before: 20, after: 80 },
-      border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '000000' } },
+      spacing: { before: 20, after: 100, line: LINE_SPACING },
       children: [run('เรื่อง  ', { bold: true, size: 36 }), run(f(opts.subject), { size: 32 })],
     }),
   ];
 }
 
-function buildTwoColSignatureTable(
-  leftLines: Array<{ text: string; bold?: boolean; indent?: number; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; spaceBefore?: number }>,
-  rightLines: Array<{ text: string; bold?: boolean; indent?: number; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; spaceBefore?: number }>
-): Table {
-  const makeParagraphs = (lines: typeof leftLines) =>
-    lines.map(
-      (l) =>
-        new Paragraph({
-          alignment: l.align ?? AlignmentType.LEFT,
-          indent: l.indent ? { left: l.indent } : undefined,
-          spacing: { before: l.spaceBefore ?? 20, after: 20 },
-          children: [run(l.text, { bold: l.bold, size: 32 })],
-        })
-    );
-
+/**
+ * กล่องผู้ลงนามลำดับที่ 1 ฝั่งขวา (ไม่ตกบรรทัด 100%)
+ */
+function buildRightSignerTable(lines: string[]): Table {
+  const leftW = 3987;
+  const rightW = CONTENT_WIDTH - leftW; // 5600 DXA (~9.88 cm)
   return new Table({
-    width: { size: 9355, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    columnWidths: [4677, 4678],
+    columnWidths: [leftW, rightW],
     borders: {
       top: NO_BORDER,
       bottom: NO_BORDER,
@@ -288,20 +350,29 @@ function buildTwoColSignatureTable(
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: 4677, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.TOP,
+            width: { size: leftW, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
-            margins: { top: 80, bottom: 80, left: 60, right: 120 },
-            children: makeParagraphs(leftLines),
+            children: [new Paragraph({ text: '' })],
           }),
           new TableCell({
-            width: { size: 4678, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.TOP,
+            width: { size: rightW, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
-            margins: { top: 80, bottom: 80, left: 120, right: 60 },
-            children: makeParagraphs(rightLines),
+            margins: { top: 40, bottom: 80, left: 20, right: 20 },
+            children: lines.map((txt, idx) =>
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                keepLines: true,
+                spacing: {
+                  before: idx === 0 ? 340 : 0,
+                  after: idx === lines.length - 1 ? 120 : 10,
+                  line: LINE_SPACING,
+                },
+                children: [run(txt, { size: fitSignerSize(txt, 50) })],
+              })
+            ),
           }),
         ],
       }),
@@ -309,40 +380,122 @@ function buildTwoColSignatureTable(
   });
 }
 
+/**
+ * ตารางผู้ลงนาม 2 คอลัมน์แบบปรับสัดส่วนคอลัมน์ซ้าย-ขวา (ซ้าย 4187 / ขวา 5400 DXA)
+ * เพื่อให้ชื่อและยศยาวของคณบดีอยู่ครบใน 1 บรรทัดเสมอ ไม่ตกบรรทัด
+ */
+function buildTwoColSignatureTable(
+  leftLines: Array<{
+    text: string;
+    bold?: boolean;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    spaceBefore?: number;
+    isSignerName?: boolean;
+  }>,
+  rightLines: Array<{
+    text: string;
+    bold?: boolean;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    spaceBefore?: number;
+    isSignerName?: boolean;
+  }>
+): Table {
+  const leftW = 4187;
+  const rightW = CONTENT_WIDTH - leftW; // 5400 DXA (~9.53 cm)
+
+  const makeParagraphs = (lines: typeof leftLines, maxChars: number) =>
+    lines.map(
+      (l) =>
+        new Paragraph({
+          alignment: l.align ?? AlignmentType.LEFT,
+          keepLines: true,
+          spacing: { before: l.spaceBefore ?? 10, after: 10, line: LINE_SPACING },
+          children: [
+            run(l.text, {
+              bold: l.bold,
+              size: l.isSignerName ? fitSignerSize(l.text, maxChars) : 32,
+            }),
+          ],
+        })
+    );
+
+  return new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [leftW, rightW],
+    borders: {
+      top: NO_BORDER,
+      bottom: NO_BORDER,
+      left: NO_BORDER,
+      right: NO_BORDER,
+      insideHorizontal: NO_BORDER,
+      insideVertical: NO_BORDER,
+    },
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: leftW, type: WidthType.DXA },
+            verticalAlign: VerticalAlign.TOP,
+            borders: NO_CELL_BORDERS,
+            margins: { top: 80, bottom: 80, left: 20, right: 40 },
+            children: makeParagraphs(leftLines, 38),
+          }),
+          new TableCell({
+            width: { size: rightW, type: WidthType.DXA },
+            verticalAlign: VerticalAlign.TOP,
+            borders: NO_CELL_BORDERS,
+            margins: { top: 80, bottom: 80, left: 40, right: 20 },
+            children: makeParagraphs(rightLines, 48),
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function formatQtyOrBlank(qty: number, useThaiDigits: boolean): string {
+  if (!qty || qty <= 0) return '......';
+  return formatDigits(formatNumberClean(qty), useThaiDigits);
+}
+
 function buildTorSummaryParagraphs(round: ProcurementRoundDTO, useThaiDigits: boolean): Paragraph[] {
   const f = (s: string | number) => formatDigits(s, useThaiDigits);
+  const normalizedItems = round.items.map(normalizeItemForDocument);
+
   const paragraphs: Paragraph[] = [
     new Paragraph({ children: [new PageBreak()] }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 40, after: 20 },
+      spacing: { before: 40, after: 20, line: LINE_SPACING },
       children: [run('รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน', { bold: true, size: 34 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 180 },
+      spacing: { before: 0, after: 180, line: LINE_SPACING },
       children: [
         run(
-          f(`การจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ`),
+          f(`การจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ`),
           { bold: true, size: 34 }
         ),
       ],
     }),
   ];
 
-  round.items.forEach((item, idx) => {
+  normalizedItems.forEach((item, idx) => {
     const no = f(idx + 1);
-    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 0;
-    let qtySummary = `จำนวน ${f(formatNumberClean(item.requestedQty))} ${item.requestedUnit}`;
+    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
+    let qtySummary = `จำนวน ${formatQtyOrBlank(item.requestedQty, useThaiDigits)} ${item.requestedUnit}`;
     if (hasSubs) {
       const subText = item.subItems!
-        .map((s) => `${f(s.label)} จำนวน ${f(formatNumberClean(s.requestedQty))} ${s.requestedUnit}`)
+        .map((s) => `${f(s.label)} จำนวน ${formatQtyOrBlank(s.requestedQty, useThaiDigits)} ${s.requestedUnit}`)
         .join(', ');
       qtySummary = `(${subText})`;
     }
     paragraphs.push(
       new Paragraph({
-        spacing: { before: 30, after: 30 },
+        spacing: { before: 30, after: 30, line: LINE_SPACING },
         indent: { left: 420, hanging: 420 },
         children: [run(`${no}.  ${f(item.name)} ${qtySummary}`, { size: 32 })],
       })
@@ -354,7 +507,8 @@ function buildTorSummaryParagraphs(round: ProcurementRoundDTO, useThaiDigits: bo
 
 function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: boolean): (Paragraph | Table)[] {
   const f = (s: string | number) => formatDigits(s, useThaiDigits);
-  const colWidths = [850, 2350, 4455, 850, 850]; // sum = 9355
+  const normalizedItems = round.items.map(normalizeItemForDocument);
+  const colWidths = [800, 2400, 4687, 850, 850]; // sum = 9587
 
   const headerRow = new TableRow({
     tableHeader: true,
@@ -376,20 +530,20 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
     ),
   });
 
-  const dataRows = round.items.map((item: ProcurementRoundItemDTO, idx: number) => {
+  const dataRows = normalizedItems.map((item, idx) => {
     const num = idx + 1;
-    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 0;
+    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
 
     const specParagraphs: Paragraph[] = [];
     if (hasSubs) {
       item.subItems!.forEach((sub, sIdx) => {
-        const subPrefix = f(sub.subNo || `${num}.${sIdx + 1}`);
+        const subPrefix = f(`${num}.${sIdx + 1}`);
         const subText = sub.specDetail
           ? `${subPrefix} ${f(sub.label)}  ${f(sub.specDetail)}`
           : `${subPrefix} ${f(sub.label)}`;
         specParagraphs.push(
           new Paragraph({
-            spacing: { before: 20, after: 20 },
+            spacing: { before: 20, after: 20, line: LINE_SPACING },
             children: [run(subText, { size: 32 })],
           })
         );
@@ -400,7 +554,7 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
         if (line.trim()) {
           specParagraphs.push(
             new Paragraph({
-              spacing: { before: 20, after: 20 },
+              spacing: { before: 20, after: 20, line: LINE_SPACING },
               children: [run(f(line.trim()), { size: 32 })],
             })
           );
@@ -416,14 +570,15 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
           (sub) =>
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { before: 20, after: 20 },
-              children: [run(f(formatNumberClean(sub.requestedQty)), { size: 32 })],
+              spacing: { before: 20, after: 20, line: LINE_SPACING },
+              children: [run(formatQtyOrBlank(sub.requestedQty, useThaiDigits), { size: 32 })],
             })
         )
       : [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [run(f(formatNumberClean(item.requestedQty)), { size: 32 })],
+            spacing: { line: LINE_SPACING },
+            children: [run(formatQtyOrBlank(item.requestedQty, useThaiDigits), { size: 32 })],
           }),
         ];
 
@@ -432,13 +587,14 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
           (sub) =>
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { before: 20, after: 20 },
+              spacing: { before: 20, after: 20, line: LINE_SPACING },
               children: [run(f(sub.requestedUnit || item.requestedUnit), { size: 32 })],
             })
         )
       : [
           new Paragraph({
             alignment: AlignmentType.CENTER,
+            spacing: { line: LINE_SPACING },
             children: [run(f(item.requestedUnit), { size: 32 })],
           }),
         ];
@@ -454,6 +610,7 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { line: LINE_SPACING },
               children: [run(f(num), { size: 32 })],
             }),
           ],
@@ -465,6 +622,7 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
           margins: { top: 80, bottom: 80, left: 80, right: 80 },
           children: [
             new Paragraph({
+              spacing: { line: LINE_SPACING },
               children: [run(f(item.name), { size: 32 })],
             }),
           ],
@@ -495,7 +653,7 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
   });
 
   const table = new Table({
-    width: { size: 9355, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
     columnWidths: colWidths,
     rows: [headerRow, ...dataRows],
@@ -505,15 +663,15 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
     new Paragraph({ children: [new PageBreak()] }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 40, after: 20 },
+      spacing: { before: 40, after: 20, line: LINE_SPACING },
       children: [run('รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน', { bold: true, size: 34 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 140 },
+      spacing: { before: 0, after: 140, line: LINE_SPACING },
       children: [
         run(
-          f(`การจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ`),
+          f(`การจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ`),
           { bold: true, size: 34 }
         ),
       ],
@@ -535,14 +693,13 @@ export async function generateStep1PrincipleAndTorDocxBlob(
   const borrower = getRoundBorrower(round);
   const budgetText = f(formatNumberClean(round.budgetLimit));
   const budgetBahtText = numberToThaiBahtText(round.budgetLimit);
-  const itemCount = f(round.items.length);
 
   const headerBlocks = buildMemoHeaderBlocks({
     sealBytes,
-    urgency: round.step1Urgency || 'ด่วนที่สุด',
+    urgency: round.step1Urgency || '',
     departmentLine: signers.departmentLine,
     docNo: round.step1DocNo || signers.docPrefix,
-    docDateText: formatThaiFullDate(round.step1DocDate, useThai),
+    docDateText: formatThaiBlankDayMonthYear(round.step1DocDate, useThai),
     subject: `ขออนุมัติหลักการจัดซื้อ${round.materialCategory} (วงเงินเล็กน้อยตาม ว 804)`,
     useThaiDigits: useThai,
   });
@@ -550,12 +707,12 @@ export async function generateStep1PrincipleAndTorDocxBlob(
   const bodyChildren: (Paragraph | Table)[] = [
     ...headerBlocks,
     new Paragraph({
-      spacing: { before: 120, after: 80 },
-      children: [run(f('๑. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
+      spacing: { before: 80, after: 80, line: LINE_SPACING },
+      children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
     }),
     new Paragraph({
       indent: { firstLine: 720 },
-      spacing: { before: 40, after: 80 },
+      spacing: { before: 40, after: 80, line: LINE_SPACING },
       children: [
         run(
           f(
@@ -567,12 +724,12 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     }),
     new Paragraph({
       indent: { left: 720 },
-      spacing: { before: 30, after: 30 },
+      spacing: { before: 20, after: 20, line: LINE_SPACING },
       children: [run(f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)'), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 720 },
-      spacing: { before: 30, after: 30 },
+      spacing: { before: 20, after: 20, line: LINE_SPACING },
       children: [
         run(
           f(
@@ -584,7 +741,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     }),
     new Paragraph({
       indent: { left: 720 },
-      spacing: { before: 30, after: 80 },
+      spacing: { before: 20, after: 80, line: LINE_SPACING },
       children: [
         run(
           f(
@@ -596,27 +753,27 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     }),
     new Paragraph({
       indent: { firstLine: 720 },
-      spacing: { before: 40, after: 30 },
+      spacing: { before: 30, after: 20, line: LINE_SPACING },
       children: [run(f(`ทั้งนี้ ขอให้ ${borrower.fullName} ${borrower.positionInCenter}`), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
-      spacing: { before: 20, after: 20 },
+      spacing: { before: 15, after: 15, line: LINE_SPACING },
       children: [run(f('1) เป็นผู้รับผิดชอบเพื่อให้เป็นผู้ดำเนินการจัดซื้อ'), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
-      spacing: { before: 20, after: 20 },
+      spacing: { before: 15, after: 15, line: LINE_SPACING },
       children: [run(f('2) เป็นผู้ยืมเงินสำหรับการจัดซื้อ'), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
-      spacing: { before: 20, after: 80 },
+      spacing: { before: 15, after: 80, line: LINE_SPACING },
       children: [run(f('3) เป็นผู้ตรวจรับพัสดุ'), { size: 32 })],
     }),
     new Paragraph({
       indent: { firstLine: 720 },
-      spacing: { before: 40, after: 80 },
+      spacing: { before: 30, after: 80, line: LINE_SPACING },
       children: [
         run(
           f(
@@ -628,7 +785,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     }),
     new Paragraph({
       indent: { firstLine: 720 },
-      spacing: { before: 40, after: 180 },
+      spacing: { before: 30, after: 100, line: LINE_SPACING },
       children: [
         run(
           f(
@@ -638,47 +795,28 @@ export async function generateStep1PrincipleAndTorDocxBlob(
         ),
       ],
     }),
-    // Chair signature (right side)
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      indent: { left: 3600 },
-      spacing: { before: 260, after: 20 },
-      children: [run(`(${signers.chairName})`, { size: 32 })],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      indent: { left: 3600 },
-      spacing: { before: 0, after: 20 },
-      children: [run(signers.chairTitleLine1, { size: 32 })],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      indent: { left: 3600 },
-      spacing: { before: 0, after: 240 },
-      children: [run(signers.chairTitleLine2, { size: 32 })],
-    }),
-    // Bottom 2-column signatures
+    buildRightSignerTable([
+      `(${signers.chairName})`,
+      signers.chairTitleLine1,
+      signers.chairTitleLine2,
+    ]),
     buildTwoColSignatureTable(
       [
         { text: f('2. เรียน คณบดีคณะพยาบาลศาสตร์') },
         { text: '    เพื่อโปรดพิจารณาอนุมัติและมอบงานคลังและพัสดุ' },
-        { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360 },
+        { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
         { text: signers.secretaryHeadTitle, align: AlignmentType.CENTER },
       ],
       [
         { text: f('3. อนุมัติ/มอบงานคลังและพัสดุ') },
         { text: ' ' },
-        { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360 },
+        { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
         { text: signers.deanTitle, align: AlignmentType.CENTER },
       ]
     ),
-    // Summary List Page + Full TOR Table Pages
     ...buildTorSummaryParagraphs(round, useThai),
     ...buildTorDetailTableBlocks(round, useThai),
   ];
-
-  // Unused itemCount guard
-  void itemCount;
 
   const doc = new Document({
     sections: [
@@ -686,7 +824,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
         properties: {
           page: {
             size: { width: 11907, height: 16839 },
-            margin: { top: 568, right: 1134, bottom: 568, left: 1418 },
+            margin: { top: 720, right: 960, bottom: 720, left: 1360 },
           },
         },
         children: bodyChildren,
@@ -714,10 +852,10 @@ export async function generateStep2LoanMemoDocxBlob(
 
   const headerBlocks = buildMemoHeaderBlocks({
     sealBytes,
-    urgency: round.step2Urgency || 'ด่วนที่สุด',
+    urgency: round.step2Urgency || '',
     departmentLine: signers.departmentLine,
     docNo: round.step2DocNo || signers.docPrefix,
-    docDateText: formatThaiFullDate(round.step2DocDate, useThai),
+    docDateText: formatThaiBlankDayMonthYear(round.step2DocDate, useThai),
     subject: `ขออนุมัติยืมเงินเพื่อใช้ในการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ`,
     useThaiDigits: useThai,
   });
@@ -731,18 +869,18 @@ export async function generateStep2LoanMemoDocxBlob(
         properties: {
           page: {
             size: { width: 11907, height: 16839 },
-            margin: { top: 568, right: 1440, bottom: 568, left: 1440 },
+            margin: { top: 720, right: 960, bottom: 720, left: 1360 },
           },
         },
         children: [
           ...headerBlocks,
           new Paragraph({
-            spacing: { before: 140, after: 100 },
+            spacing: { before: 100, after: 100, line: LINE_SPACING },
             children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ'), { size: 32 })],
           }),
           new Paragraph({
             indent: { firstLine: 720 },
-            spacing: { before: 40, after: 120 },
+            spacing: { before: 40, after: 100, line: LINE_SPACING },
             children: [
               run(
                 f(
@@ -754,7 +892,7 @@ export async function generateStep2LoanMemoDocxBlob(
           }),
           new Paragraph({
             indent: { firstLine: 720 },
-            spacing: { before: 40, after: 140 },
+            spacing: { before: 40, after: 120, line: LINE_SPACING },
             children: [
               run(
                 f(
@@ -766,38 +904,25 @@ export async function generateStep2LoanMemoDocxBlob(
           }),
           new Paragraph({
             indent: { firstLine: 720 },
-            spacing: { before: 40, after: 240 },
+            spacing: { before: 40, after: 120, line: LINE_SPACING },
             children: [run('จึงเรียนมาเพื่อโปรดพิจารณา', { size: 32 })],
           }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            indent: { left: 3600 },
-            spacing: { before: 280, after: 20 },
-            children: [run(`(${borrower.fullName})`, { size: 32 })],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            indent: { left: 3600 },
-            spacing: { before: 0, after: 20 },
-            children: [run(borrower.positionInCenter, { size: 32 })],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            indent: { left: 3600 },
-            spacing: { before: 0, after: 320 },
-            children: [run(borrower.centerName, { size: 32 })],
-          }),
+          buildRightSignerTable([
+            `(${borrower.fullName})`,
+            borrower.positionInCenter,
+            borrower.centerName,
+          ]),
           buildTwoColSignatureTable(
             [
               { text: f('2. เรียน คณบดีคณะพยาบาลศาสตร์') },
               { text: '    เพื่อโปรดพิจารณาอนุมัติ' },
-              { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360 },
+              { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
               { text: signers.secretaryHeadTitle, align: AlignmentType.CENTER },
             ],
             [
               { text: f('3. อนุมัติ') },
               { text: ' ' },
-              { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360 },
+              { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
               { text: signers.deanTitle, align: AlignmentType.CENTER },
             ]
           ),
@@ -829,7 +954,6 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
     layout: TableLayoutType.FIXED,
     columnWidths: [6826, 2200],
     rows: [
-      // Row 0: Title & Contract No
       new TableRow({
         children: [
           new TableCell({
@@ -842,7 +966,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
                 children: [run('สัญญาการยืมเงิน', { bold: true, size: 36 })],
               }),
               new Paragraph({
-                spacing: { before: 40 },
+                spacing: { before: 40, line: LINE_SPACING },
                 children: [
                   run(`ยื่นต่อ  ${borrower.affiliation || 'คณะพยาบาลศาสตร์'}`, { size: 32 }),
                 ],
@@ -863,7 +987,6 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
           }),
         ],
       }),
-      // Row 1: Borrower Details (merged 2 cols)
       new TableRow({
         children: [
           new TableCell({
@@ -873,7 +996,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
             margins: { top: 100, bottom: 100, left: 120, right: 120 },
             children: [
               new Paragraph({
-                spacing: { before: 20, after: 40 },
+                spacing: { before: 20, after: 40, line: LINE_SPACING },
                 children: [
                   run(
                     f(
@@ -884,7 +1007,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
                 ],
               }),
               new Paragraph({
-                spacing: { before: 20, after: 40 },
+                spacing: { before: 20, after: 40, line: LINE_SPACING },
                 children: [
                   run(
                     `เบอร์โทรศัพท์ (ที่ติดต่อได้) ${borrower.phone || '....................'}   E-mail ${borrower.email || '............................'}`,
@@ -893,7 +1016,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
                 ],
               }),
               new Paragraph({
-                spacing: { before: 20, after: 40 },
+                spacing: { before: 20, after: 40, line: LINE_SPACING },
                 children: [
                   run(
                     f(
@@ -907,7 +1030,6 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
           }),
         ],
       }),
-      // Row 2: Amount Summary
       new TableRow({
         children: [
           new TableCell({
@@ -916,12 +1038,13 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
             margins: { top: 100, bottom: 100, left: 120, right: 100 },
             children: [
               new Paragraph({
+                spacing: { line: LINE_SPACING },
                 children: [
                   run(f(`ค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ`), { size: 32 }),
                 ],
               }),
               new Paragraph({
-                spacing: { before: 120 },
+                spacing: { before: 120, line: LINE_SPACING },
                 children: [
                   run(`(ตัวอักษร)  ${loanText}`, { bold: true, size: 32 }),
                   run('           รวมเงิน (บาท)', { bold: true, size: 32 }),
@@ -943,7 +1066,6 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
           }),
         ],
       }),
-      // Row 3: Borrower Undertaking
       new TableRow({
         children: [
           new TableCell({
@@ -954,7 +1076,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
             children: [
               new Paragraph({
                 indent: { firstLine: 500 },
-                spacing: { before: 20, after: 140 },
+                spacing: { before: 20, after: 140, line: LINE_SPACING },
                 children: [
                   run(
                     'ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่............................. ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที',
@@ -964,18 +1086,17 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 120, after: 20 },
+                spacing: { before: 120, after: 20, line: LINE_SPACING },
                 children: [run('ลงชื่อ ............................................................ ผู้ยืม    วันที่ ..................................................', { size: 32 })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run(`(${borrower.fullName})`, { size: 30 })],
+                children: [run(`(${borrower.fullName})`, { size: fitSignerSize(`(${borrower.fullName})`, 52) })],
               }),
             ],
           }),
         ],
       }),
-      // Row 4: Approval Block
       new TableRow({
         children: [
           new TableCell({
@@ -989,7 +1110,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 indent: { firstLine: 500 },
-                spacing: { before: 40, after: 80 },
+                spacing: { before: 40, after: 80, line: LINE_SPACING },
                 children: [
                   run(
                     f(`ได้ตรวจสอบแล้วเห็นสมควรอนุมัติให้ยืมตามใบยืมฉบับนี้ได้ จำนวน ${loanMoney} บาท (${loanText})`),
@@ -999,7 +1120,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 100, after: 120 },
+                spacing: { before: 100, after: 120, line: LINE_SPACING },
                 children: [run('ลงชื่อ ............................................................    วันที่ ..................................................', { size: 32 })],
               }),
               new Paragraph({
@@ -1007,7 +1128,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 indent: { firstLine: 500 },
-                spacing: { before: 40, after: 80 },
+                spacing: { before: 40, after: 80, line: LINE_SPACING },
                 children: [
                   run(
                     f(`อนุมัติให้ยืมตามเงื่อนไขข้างต้นได้ เป็นเงิน ${loanMoney} บาท (${loanText})`),
@@ -1017,14 +1138,13 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 100, after: 20 },
+                spacing: { before: 100, after: 20, line: LINE_SPACING },
                 children: [run('ลงชื่อ ............................................................ ผู้อนุมัติ    วันที่ ..................................................', { size: 32 })],
               }),
             ],
           }),
         ],
       }),
-      // Row 5: Cash Receipt Block
       new TableRow({
         children: [
           new TableCell({
@@ -1039,7 +1159,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 indent: { firstLine: 500 },
-                spacing: { before: 40, after: 120 },
+                spacing: { before: 40, after: 120, line: LINE_SPACING },
                 children: [
                   run(
                     f(`ได้รับเงินยืมจำนวน ${loanMoney} บาท (${loanText}) ไปเป็นการถูกต้องแล้ว`),
@@ -1049,7 +1169,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 80, after: 20 },
+                spacing: { before: 80, after: 20, line: LINE_SPACING },
                 children: [run('ลงชื่อ ............................................................ ผู้รับเงิน    วันที่ ..................................................', { size: 32 })],
               }),
             ],
@@ -1059,8 +1179,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
     ],
   });
 
-  // Back page: รายการส่งใช้เงินยืม (20 blank rows)
-  const backCols = [726, 1300, 1900, 1300, 1300, 1400, 1100]; // sum = 9026
+  const backCols = [726, 1300, 1900, 1300, 1300, 1400, 1100];
   const backHeader = new TableRow({
     tableHeader: true,
     children: ['ครั้งที่', 'วัน เดือน ปี', 'เงินสด หรือใบสำคัญ', 'จำนวนเงิน', 'คงค้าง', 'ลายมือชื่อผู้รับ', 'ใบรับเลขที่'].map(
@@ -1175,7 +1294,7 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
           }),
           backTable,
           new Paragraph({
-            spacing: { before: 140, after: 20 },
+            spacing: { before: 140, after: 20, line: LINE_SPACING },
             children: [
               run('หมายเหตุ  ', { bold: true, size: 28 }),
               run(f('(1) ยื่นต่อ ผู้อำนวยการกองคลัง หัวหน้างานคลัง หัวหน้าแผนกคลัง หรือตำแหน่งอื่นใดที่ปฏิบัติงานเช่นเดียวกันแล้วแต่กรณี'), { size: 28 }),
@@ -1183,17 +1302,17 @@ export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): 
           }),
           new Paragraph({
             indent: { left: 960 },
-            spacing: { before: 10, after: 10 },
+            spacing: { before: 10, after: 10, line: LINE_SPACING },
             children: [run(f('(2) ให้ระบุชื่อส่วนงานหรือหน่วยงานที่จ่ายเงินยืม'), { size: 28 })],
           }),
           new Paragraph({
             indent: { left: 960 },
-            spacing: { before: 10, after: 10 },
+            spacing: { before: 10, after: 10, line: LINE_SPACING },
             children: [run(f('(3) ระบุวัตถุประสงค์ที่จะนำเงินยืมไปใช้จ่าย'), { size: 28 })],
           }),
           new Paragraph({
             indent: { left: 960 },
-            spacing: { before: 10, after: 60 },
+            spacing: { before: 10, after: 60, line: LINE_SPACING },
             children: [run(f('(4) เสนอต่อผู้มีอำนาจอนุมัติ'), { size: 28 })],
           }),
           new Paragraph({
@@ -1223,8 +1342,9 @@ export async function generateStep3SettlementBundleDocxBlob(
   const signers = getRoundSigners(round);
   const borrower = getRoundBorrower(round);
 
-  const purchasedItems = round.items.filter((it) => it.isPurchased);
-  const purchasedCount = countPurchasedItems(round.items);
+  const normalizedAll = round.items.map(normalizeItemForDocument);
+  const purchasedItems = normalizedAll.filter((it) => it.isPurchased);
+  const purchasedCount = countPurchasedItems(normalizedAll);
   const totalActual = Math.round(
     purchasedItems.reduce((sum, it) => sum + computeRoundItemTotals(it).total, 0) * 100
   ) / 100;
@@ -1241,33 +1361,32 @@ export async function generateStep3SettlementBundleDocxBlob(
   const contractDate = formatThaiFullDate(round.loanContractDate, useThai);
   const purchaseDateStr = formatThaiFullDate(round.purchaseDate, useThai);
   const deliveryDateStr = formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai);
-  const step3DateStr = formatThaiFullDate(round.step3DocDate, useThai);
+  const step3DateBlankDay = formatThaiBlankDayMonthYear(round.step3DocDate, useThai);
 
   const children: (Paragraph | Table)[] = [];
 
-  // -------------------- PART 1: รายงานสรุปผลการซื้อวัสดุ --------------------
   if (partMode === 'ALL' || partMode === 'SUMMARY') {
     children.push(
       ...buildMemoHeaderBlocks({
         sealBytes,
-        urgency: round.step3Urgency || 'ด่วนที่สุด',
+        urgency: round.step3Urgency || '',
         departmentLine: signers.departmentLine,
         docNo: round.step3DocNo || signers.docPrefix,
-        docDateText: step3DateStr,
+        docDateText: step3DateBlankDay,
         subject: `รายงานสรุปผลการซื้อวัสดุ จำนวน ${purchasedCount} รายการ โดยวิธีเฉพาะเจาะจง`,
         useThaiDigits: useThai,
       }),
       new Paragraph({
-        spacing: { before: 120, after: 80 },
+        spacing: { before: 100, after: 80, line: LINE_SPACING },
         children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 40, after: 80 },
+        spacing: { before: 30, after: 80, line: LINE_SPACING },
         children: [
           run(
             f(
-              `ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ ตามบันทึกที่ ${approvalNo} ลงวันที่ ${approvalDate} โดยวิธีเฉพาะเจาะจง ตาม${signers.w804ShortRefText} นั้น`
+              `ด้วยศูนย์การเรียนรู้ปฏิบัติการทางการพยาบาลเสมือนจริง ได้รับอนุมัติให้ดำเนินการซื้อ${round.materialCategory} จำนวน ${normalizedAll.length} รายการ ตามบันทึกที่ ${approvalNo} ลงวันที่ ${approvalDate} โดยวิธีเฉพาะเจาะจง ตาม${signers.w804ShortRefText} นั้น`
             ),
             { size: 32 }
           ),
@@ -1275,7 +1394,7 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 20, after: 80 },
+        spacing: { before: 20, after: 80, line: LINE_SPACING },
         children: [
           run(
             'ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้',
@@ -1285,7 +1404,7 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         indent: { left: 720 },
-        spacing: { before: 30, after: 30 },
+        spacing: { before: 30, after: 20, line: LINE_SPACING },
         children: [run(f('1. ชื่อผู้ประกอบการ'), { bold: true, size: 32 })],
       })
     );
@@ -1295,7 +1414,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         children.push(
           new Paragraph({
             indent: { left: 1080 },
-            spacing: { before: 10, after: 10 },
+            spacing: { before: 10, after: 10, line: LINE_SPACING },
             children: [run(f(`1.${idx + 1} ${v.vendorName}`), { size: 32 })],
           })
         );
@@ -1304,6 +1423,7 @@ export async function generateStep3SettlementBundleDocxBlob(
       children.push(
         new Paragraph({
           indent: { left: 1080 },
+          spacing: { line: LINE_SPACING },
           children: [run(f('1.1 ..........................................................'), { size: 32 })],
         })
       );
@@ -1312,13 +1432,12 @@ export async function generateStep3SettlementBundleDocxBlob(
     children.push(
       new Paragraph({
         indent: { left: 720 },
-        spacing: { before: 60, after: 80 },
+        spacing: { before: 60, after: 80, line: LINE_SPACING },
         children: [run(f('2. รายการ จำนวน และจำนวนเงินที่ได้จัดซื้อ'), { bold: true, size: 32 })],
       })
     );
 
-    // 7-column purchase table (sum = 9355)
-    const pCols = [700, 3155, 700, 750, 1050, 1200, 1800];
+    const pCols = [700, 3287, 700, 750, 1050, 1250, 1850]; // sum = 9587
     const pHeader = new TableRow({
       tableHeader: true,
       children: ['ลำดับที่', 'รายการจัดซื้อ', 'จำนวน', 'หน่วย', 'ราคาต่อหน่วย', 'จำนวนเงิน (บาท)', 'หมายเหตุ'].map(
@@ -1339,25 +1458,30 @@ export async function generateStep3SettlementBundleDocxBlob(
       ),
     });
 
-    const pRows = purchasedItems.map((item) => {
-      const hasSubs = Array.isArray(item.subItems) && item.subItems.some((s) => s.isPurchased !== false);
-      const activeSubs = hasSubs ? item.subItems!.filter((s) => s.isPurchased !== false) : [];
+    const pRows = purchasedItems.map((item, pIdx) => {
+      const displayNo = pIdx + 1;
+      const activeSubs =
+        Array.isArray(item.subItems) && item.subItems.filter((s) => s.isPurchased !== false).length > 1
+          ? item.subItems.filter((s) => s.isPurchased !== false)
+          : [];
+      const hasSubs = activeSubs.length > 1;
 
-      const nameParas: Paragraph[] = [new Paragraph({ children: [run(f(item.name), { size: 30 })] })];
+      const nameParas: Paragraph[] = [
+        new Paragraph({ spacing: { line: LINE_SPACING }, children: [run(f(item.name), { size: 30 })] }),
+      ];
       if (hasSubs) {
         activeSubs.forEach((s, sIdx) => {
-          const sNo = f(s.subNo || `${item.sortOrder}.${sIdx + 1}`);
           nameParas.push(
             new Paragraph({
-              spacing: { before: 20 },
-              children: [run(f(`${sNo} ${s.receiptName || s.label}`), { size: 30 })],
+              spacing: { before: 15, line: LINE_SPACING },
+              children: [run(f(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`), { size: 30 })],
             })
           );
         });
       } else if (item.receiptName?.trim()) {
         nameParas.push(
           new Paragraph({
-            spacing: { before: 10 },
+            spacing: { before: 10, line: LINE_SPACING },
             children: [run(f(item.receiptName.trim()), { size: 30 })],
           })
         );
@@ -1451,7 +1575,7 @@ export async function generateStep3SettlementBundleDocxBlob(
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run(f(item.sortOrder), { size: 30 })],
+                children: [run(f(displayNo), { size: 30 })],
               }),
             ],
           }),
@@ -1506,6 +1630,7 @@ export async function generateStep3SettlementBundleDocxBlob(
     });
 
     const totalRow = new TableRow({
+      cantSplit: true,
       children: [
         new TableCell({
           width: { size: pCols[0], type: WidthType.DXA },
@@ -1560,14 +1685,14 @@ export async function generateStep3SettlementBundleDocxBlob(
 
     children.push(
       new Table({
-        width: { size: 9355, type: WidthType.DXA },
+        width: { size: CONTENT_WIDTH, type: WidthType.DXA },
         layout: TableLayoutType.FIXED,
         columnWidths: pCols,
         rows: [pHeader, ...pRows, totalRow],
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 140, after: 100 },
+        spacing: { before: 140, after: 100, line: LINE_SPACING },
         children: [
           run(
             f(
@@ -1579,39 +1704,26 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 40, after: 180 },
+        spacing: { before: 30, after: 100, line: LINE_SPACING },
         children: [run('จึงเรียนมาเพื่อโปรดทราบ', { size: 32 })],
       }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3600 },
-        spacing: { before: 240, after: 20 },
-        children: [run(`(${borrower.fullName})`, { size: 32 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3600 },
-        spacing: { before: 0, after: 20 },
-        children: [run(borrower.positionInCenter, { size: 32 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3600 },
-        spacing: { before: 0, after: 200 },
-        children: [run(borrower.centerName, { size: 32 })],
-      }),
+      buildRightSignerTable([
+        `(${borrower.fullName})`,
+        borrower.positionInCenter,
+        borrower.centerName,
+      ]),
       buildTwoColSignatureTable(
         [
           { text: f('2. เรียน งานคลังและพัสดุ') },
           { text: f('    จึงเรียนมาเพื่อโปรดทราบตาม 1.') },
-          { text: `(${signers.chairName})`, align: AlignmentType.CENTER, spaceBefore: 320 },
+          { text: `(${signers.chairName})`, align: AlignmentType.CENTER, spaceBefore: 320, isSignerName: true },
           { text: signers.chairTitleLine1, align: AlignmentType.CENTER },
           { text: signers.chairTitleLine2, align: AlignmentType.CENTER },
         ],
         [
           { text: f('3. เรียน หัวหน้าสำนักงานเลขานุการ ฯ') },
           { text: f('    จึงเรียนมาเพื่อโปรดทราบตาม 1.') },
-          { text: `(${signers.supplyOfficerName})`, align: AlignmentType.CENTER, spaceBefore: 320 },
+          { text: `(${signers.supplyOfficerName})`, align: AlignmentType.CENTER, spaceBefore: 320, isSignerName: true },
           { text: signers.supplyOfficerTitle, align: AlignmentType.CENTER },
         ]
       ),
@@ -1619,20 +1731,19 @@ export async function generateStep3SettlementBundleDocxBlob(
         [
           { text: f('4. เรียน คณบดีคณะพยาบาลศาสตร์') },
           { text: f('    จึงเรียนมาเพื่อโปรดทราบตาม 1.') },
-          { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 320 },
+          { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 320, isSignerName: true },
           { text: signers.secretaryHeadTitle, align: AlignmentType.CENTER },
         ],
         [
           { text: f('5. ทราบตาม 1.') },
           { text: ' ' },
-          { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 320 },
+          { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 320, isSignerName: true },
           { text: signers.deanTitle, align: AlignmentType.CENTER },
         ]
       )
     );
   }
 
-  // -------------------- PART 2: บันทึกขออนุมัติเบิกเงินเพื่อส่งใช้คืนเงินยืม --------------------
   if (partMode === 'ALL' || partMode === 'SETTLEMENT') {
     if (children.length > 0) {
       children.push(new Paragraph({ children: [new PageBreak()] }));
@@ -1646,24 +1757,24 @@ export async function generateStep3SettlementBundleDocxBlob(
     children.push(
       ...buildMemoHeaderBlocks({
         sealBytes,
-        urgency: round.step3Urgency || 'ด่วนที่สุด',
+        urgency: round.step3Urgency || '',
         departmentLine: signers.departmentLine,
         docNo: round.step3DocNo || signers.docPrefix,
-        docDateText: step3DateStr,
+        docDateText: step3DateBlankDay,
         subject: `ขออนุมัติเบิกเงินเพื่อส่งใช้คืนเงินยืม ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท (แบบ กง.006 (พิเศษ)) เลขที่ ${contractNo}`,
         useThaiDigits: useThai,
       }),
       new Paragraph({
-        spacing: { before: 140, after: 100 },
+        spacing: { before: 100, after: 100, line: LINE_SPACING },
         children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่าน หัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 40, after: 120 },
+        spacing: { before: 40, after: 100, line: LINE_SPACING },
         children: [
           run(
             f(
-              `ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${round.items.length} รายการ จำนวน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท เลขที่ ${contractNo} ลงวันที่ ${contractDate} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น`
+              `ตามที่ข้าพเจ้าได้ขออนุมัติยืมเงินตามสัญญาการยืมเงิน เพื่อใช้เป็นค่าวัสดุจำนวน ${normalizedAll.length} รายการ จำนวน ${formatMoney(loanAmount)} บาท (${numberToThaiBahtText(loanAmount)}) ตามสัญญาการยืมเงินเพื่อการจัดซื้อวัสดุวงเงินไม่เกิน ${formatNumberClean(round.budgetLimit)} บาท เลขที่ ${contractNo} ลงวันที่ ${contractDate} โดยใช้เงินสำรองจ่ายจากเงินรายได้ส่วนงาน นั้น`
             ),
             { size: 32 }
           ),
@@ -1671,7 +1782,7 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 40, after: 140 },
+        spacing: { before: 40, after: 120, line: LINE_SPACING },
         children: [
           run(
             f(
@@ -1683,64 +1794,50 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 40, after: 200 },
+        spacing: { before: 40, after: 120, line: LINE_SPACING },
         children: [run('จึงเรียนมาเพื่อโปรดพิจารณา', { size: 32 })],
       }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3600 },
-        spacing: { before: 260, after: 20 },
-        children: [run(`(${borrower.fullName})`, { size: 32 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3600 },
-        spacing: { before: 0, after: 20 },
-        children: [run(borrower.positionInCenter, { size: 32 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3600 },
-        spacing: { before: 0, after: 280 },
-        children: [run(borrower.centerName, { size: 32 })],
-      }),
+      buildRightSignerTable([
+        `(${borrower.fullName})`,
+        borrower.positionInCenter,
+        borrower.centerName,
+      ]),
       buildTwoColSignatureTable(
         [
           { text: f('2. เรียน คณบดีคณะพยาบาลศาสตร์') },
           { text: f('    จึงเรียนมาเพื่อโปรดทราบ/อนุมัติ ตาม 1.') },
-          { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360 },
+          { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
           { text: signers.secretaryHeadTitle, align: AlignmentType.CENTER },
         ],
         [
           { text: f('3. ทราบ/อนุมัติ ตาม 1.') },
           { text: ' ' },
-          { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360 },
+          { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
           { text: signers.deanTitle, align: AlignmentType.CENTER },
         ]
       )
     );
   }
 
-  // -------------------- PART 3: ใบสำคัญรับเงิน --------------------
   if (partMode === 'ALL' || partMode === 'RECEIPT') {
     if (children.length > 0) {
       children.push(new Paragraph({ children: [new PageBreak()] }));
     }
 
-    const rDate = round.step3DocDate ? new Date(round.step3DocDate) : null;
-    const rDay = rDate && !Number.isNaN(rDate.getTime()) ? f(rDate.getDate()) : '..........';
-    const rMonth = rDate && !Number.isNaN(rDate.getTime()) ? THAI_MONTHS[rDate.getMonth()] : '....................';
-    const rYear = rDate && !Number.isNaN(rDate.getTime()) ? f(rDate.getFullYear() + 543) : '..........';
+    const rDate = round.step3DocDate ? new Date(round.step3DocDate) : new Date();
+    const validRDate = !Number.isNaN(rDate.getTime()) ? rDate : new Date();
+    const rMonth = THAI_MONTHS[validRDate.getMonth()];
+    const rYear = f(validRDate.getFullYear() + 543);
 
     const receiptTable = new Table({
-      width: { size: 9026, type: WidthType.DXA },
+      width: { size: CONTENT_WIDTH, type: WidthType.DXA },
       layout: TableLayoutType.FIXED,
-      columnWidths: [6626, 2400],
+      columnWidths: [7287, 2300],
       rows: [
         new TableRow({
           children: [
             new TableCell({
-              width: { size: 6626, type: WidthType.DXA },
+              width: { size: 7287, type: WidthType.DXA },
               borders: CELL_BORDERS,
               shading: { fill: 'F1F5F9' },
               margins: { top: 80, bottom: 80, left: 100, right: 100 },
@@ -1752,7 +1849,7 @@ export async function generateStep3SettlementBundleDocxBlob(
               ],
             }),
             new TableCell({
-              width: { size: 2400, type: WidthType.DXA },
+              width: { size: 2300, type: WidthType.DXA },
               borders: CELL_BORDERS,
               shading: { fill: 'F1F5F9' },
               margins: { top: 80, bottom: 80, left: 100, right: 100 },
@@ -1769,22 +1866,23 @@ export async function generateStep3SettlementBundleDocxBlob(
           height: { value: 2400, rule: 'atLeast' },
           children: [
             new TableCell({
-              width: { size: 6626, type: WidthType.DXA },
+              width: { size: 7287, type: WidthType.DXA },
               verticalAlign: VerticalAlign.TOP,
               borders: CELL_BORDERS,
               margins: { top: 140, bottom: 140, left: 120, right: 120 },
               children: [
                 new Paragraph({
+                  spacing: { line: LINE_SPACING },
                   children: [run(`${round.materialCategory}`, { size: 32 })],
                 }),
                 new Paragraph({
-                  spacing: { before: 60 },
+                  spacing: { before: 60, line: LINE_SPACING },
                   children: [run(f(`สัญญายืมเงินเลขที่ ${contractNo}`), { size: 32 })],
                 }),
               ],
             }),
             new TableCell({
-              width: { size: 2400, type: WidthType.DXA },
+              width: { size: 2300, type: WidthType.DXA },
               verticalAlign: VerticalAlign.TOP,
               borders: CELL_BORDERS,
               margins: { top: 140, bottom: 140, left: 80, right: 100 },
@@ -1800,7 +1898,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         new TableRow({
           children: [
             new TableCell({
-              width: { size: 6626, type: WidthType.DXA },
+              width: { size: 7287, type: WidthType.DXA },
               borders: CELL_BORDERS,
               margins: { top: 80, bottom: 80, left: 120, right: 120 },
               children: [
@@ -1811,7 +1909,7 @@ export async function generateStep3SettlementBundleDocxBlob(
               ],
             }),
             new TableCell({
-              width: { size: 2400, type: WidthType.DXA },
+              width: { size: 2300, type: WidthType.DXA },
               borders: CELL_BORDERS,
               margins: { top: 80, bottom: 80, left: 80, right: 100 },
               children: [
@@ -1834,12 +1932,12 @@ export async function generateStep3SettlementBundleDocxBlob(
       }),
       new Paragraph({
         alignment: AlignmentType.RIGHT,
-        spacing: { before: 40, after: 160 },
-        children: [run(`วันที่   ${rDay}   เดือน   ${rMonth}   พ.ศ.   ${rYear}`, { size: 32 })],
+        spacing: { before: 40, after: 160, line: LINE_SPACING },
+        children: [run(`วันที่   \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0   เดือน   ${rMonth}   พ.ศ.   ${rYear}`, { size: 32 })],
       }),
       new Paragraph({
         indent: { firstLine: 720 },
-        spacing: { before: 40, after: 60 },
+        spacing: { before: 40, after: 60, line: LINE_SPACING },
         children: [
           run(
             f(
@@ -1850,7 +1948,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         ],
       }),
       new Paragraph({
-        spacing: { before: 20, after: 60 },
+        spacing: { before: 20, after: 60, line: LINE_SPACING },
         children: [
           run(
             f(
@@ -1861,35 +1959,23 @@ export async function generateStep3SettlementBundleDocxBlob(
         ],
       }),
       new Paragraph({
-        spacing: { before: 20, after: 180 },
+        spacing: { before: 20, after: 180, line: LINE_SPACING },
         children: [run('ได้รับเงินจาก  คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์  ดังรายการต่อไปนี้', { size: 32 })],
       }),
       receiptTable,
       new Paragraph({
-        spacing: { before: 180, after: 280 },
+        spacing: { before: 180, after: 220, line: LINE_SPACING },
         children: [
           run('จำนวนเงิน (ตัวอักษร)  ', { bold: true, size: 32 }),
           run(`(${numberToThaiBahtText(totalActual)})`, { size: 32 }),
         ],
       }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3200 },
-        spacing: { before: 200, after: 140 },
-        children: [run('(ลงชื่อ)   ส่งใช้คืนเงินยืม   ผู้รับเงิน', { size: 32 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3200 },
-        spacing: { before: 180, after: 20 },
-        children: [run('(ลงชื่อ) .............................................. ผู้จ่ายเงิน', { size: 32 })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        indent: { left: 3200 },
-        spacing: { before: 20, after: 20 },
-        children: [run(`(${borrower.fullName})`, { size: 32 })],
-      })
+      buildRightSignerTable([
+        '(ลงชื่อ)   ส่งใช้คืนเงินยืม   ผู้รับเงิน',
+        ' ',
+        '(ลงชื่อ) .............................................. ผู้จ่ายเงิน',
+        `(${borrower.fullName})`,
+      ])
     );
   }
 
@@ -1899,7 +1985,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         properties: {
           page: {
             size: { width: 11907, height: 16839 },
-            margin: { top: 568, right: 1134, bottom: 568, left: 1418 },
+            margin: { top: 720, right: 960, bottom: 720, left: 1360 },
           },
         },
         children,

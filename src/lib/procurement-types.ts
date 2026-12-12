@@ -243,6 +243,44 @@ export const DEFAULT_BORROWER_PROFILE: ProcurementBorrowerSnapshot = {
   addressProvince: 'กทม',
 };
 
+export interface ProcurementPersonnelOption {
+  userId: string;
+  fullName: string;
+  role: string;
+  department?: string | null;
+  executiveRole?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+/**
+ * คำนวณปีงบประมาณราชการไทย (พ.ศ.) โดยตัดรอบวันที่ 30 กันยายน
+ * - 1 ม.ค. – 30 ก.ย. => ปี พ.ศ. ปัจจุบัน
+ * - 1 ต.ค. – 31 ธ.ค. => ปี พ.ศ. ถัดไป
+ */
+export function getCurrentThaiFiscalYear(date: Date = new Date()): string {
+  const yearCE = date.getFullYear();
+  const month = date.getMonth() + 1; // 1..12
+  const thaiYear = yearCE + 543;
+  return String(month >= 10 ? thaiYear + 1 : thaiYear);
+}
+
+/**
+ * รวมชื่อรายการหลักกับชื่อข้อย่อยอย่างสวยงามเมื่อเลือกข้อย่อยเพียง 1 รายการ (ยุบเป็นข้อใหญ่เดี่ยว)
+ */
+export function mergeParentAndSingleSubName(parentName: string, subLabel: string): string {
+  const p = (parentName || '').trim();
+  const s = (subLabel || '').trim();
+  if (!s) return p;
+  if (!p) return s;
+  if (p.toLowerCase().includes(s.toLowerCase())) return p;
+  // หากข้อย่อยขึ้นต้นด้วย "เบอร์" และชื่อหลักไม่ได้ลงท้ายด้วยช่องว่าง เช่น "สายสวนปัสสาวะ" + "เบอร์ 14" => "สายสวนปัสสาวะเบอร์ 14"
+  if (s.startsWith('เบอร์')) {
+    return `${p}${s}`;
+  }
+  return `${p} ${s}`;
+}
+
 export function numberToThaiBahtText(amount: number): string {
   if (!Number.isFinite(amount) || amount < 0) return 'ศูนย์บาทถ้วน';
   const rounded = Math.round(amount * 100);

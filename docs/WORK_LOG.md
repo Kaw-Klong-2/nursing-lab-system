@@ -17,6 +17,16 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-12] ปรับปรุง UX การเลือกบุคลากร/วัสดุ TOR และจัดระเบียบเอกสารราชการระบบจัดซื้อวัสดุเฉพาะแอดมิน
+- **หมวดหมู่**: Admin-Only Procurement UX Refinement & Official Document Formatting
+- **สิ่งที่ดำเนินการ**:
+  1. **ดึงรายชื่อผู้รับผิดชอบจัดซื้อ/ผู้ยืมเงิน/ผู้ลงนามจากฐานข้อมูลบุคลากร (`User`)**: อัปเดต `/api/admin/procurement/profiles`, `ProcurementRoundWorkspace.tsx` และหน้า `/admin/procurement` ให้ดึงรายชื่อบุคลากรที่ปฏิบัติงานอยู่ทั้งหมดจากตาราง `User` (พร้อมชื่อ-คำนำหน้า ตำแหน่ง เบอร์โทร และอีเมล) มาให้เลือกได้ทันที พร้อมปุ่มปรับแก้ตำแหน่ง/ที่อยู่และบันทึกจำไว้ใช้รอบหน้า
+  2. **จำนวนสั่งซื้อและข้อมูลร้านค้าในรอบใหม่**: ปรับ `TorPickerModal.tsx` และ `/api/admin/procurement/rounds` ให้เว้นช่องจำนวนไว้ให้แอดมินกรอกใหม่เองในแต่ละรอบ (พร้อมแถบแจ้งเตือนรายการที่ยังไม่ได้ระบุจำนวน) และไม่เติมชื่อร้านค้าเดิมมาล่วงหน้าในรอบใหม่ โดยเก็บชื่อร้านค้าและราคาล่าสุดไว้เป็นข้อมูลอ้างอิงในคลัง TOR เท่านั้น
+  3. **การเลือกข้อย่อยอัจฉริยะ (ยุบเป็นข้อใหญ่เดี่ยวเมื่อเลือกเพียง 1 ข้อย่อย)**: ปรับ `TorPickerModal.tsx`, `ProcurementRoundWorkspace.tsx`, `/api/admin/procurement/rounds/[id]` และตัวสร้างเอกสาร ให้ติ๊กเลือกข้อย่อยเฉพาะขนาดที่ต้องการได้ และหากเลือกหรือคงเหลือข้อย่อยเพียง 1 รายการ ระบบจะยุบรวมชื่อเข้าเป็นข้อใหญ่เดี่ยวอัตโนมัติ (เช่น `สายดูดเสมหะ ขนาด เบอร์ 14`) โดยไม่แสดงข้อย่อย `.1` เดี่ยว
+  4. **ปีงบประมาณตัดรอบ 30 ก.ย. & รูปแบบหนังสือราชการ**: เพิ่ม `getCurrentThaiFiscalYear()` คำนวณปีงบประมาณตามวันตัดรอบราชการ (1 ต.ค. ขึ้นปีงบใหม่), นำคำว่า `ด่วนที่สุด` ออกจากค่าเริ่มต้นทั้งหมด, ปรับวันที่หัวบันทึกและใบสำคัญรับเงินให้เว้นช่องเลขวันไว้แสดงเฉพาะ **เดือน และ พ.ศ.**, นำเส้นขีดคั่นใต้หัวข้อเรื่องออก และปรับสัดส่วนตารางผู้ลงนาม (`[4187, 5400]` DXA + `fitSignerSize` + `white-space: nowrap`) ทั้งในไฟล์ Word (`.docx`) และพรีวิว A4 เพื่อไม่ให้ชื่อผู้ลงนามตกบรรทัด รวมถึงแก้ปัญหา `<button>` ซ้อน `<button>` รอบ `ThemeToggle` ใน `Sidebar.tsx`
+- **ไฟล์สำคัญที่แก้ไข**: `prisma/schema.prisma`, `src/lib/procurement-types.ts`, `src/lib/procurement-server.ts`, `src/lib/procurement-docx.ts`, `src/lib/procurement-preview-html.ts`, `src/app/api/admin/procurement/{profiles/route,rounds/route,rounds/[id]/route}.ts`, `src/components/procurement/{TorPickerModal,ProcurementRoundWorkspace}.tsx`, `src/app/admin/procurement/page.tsx`, `src/components/layout/Sidebar.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit` 0 error ในไฟล์ที่แก้ไข, `npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
 ### [2026-12-12] พัฒนาระบบจัดซื้อวัสดุและฐานข้อมูลคุณลักษณะเฉพาะ (TOR) เฉพาะแอดมิน (Admin-Only Procurement & TOR — ว 804 / กง.006)
 - **หมวดหมู่**: Admin-Only Procurement, TOR Knowledge Base & Official Word (`.docx`) Generator
 - **สิ่งที่ดำเนินการ**:

@@ -1073,14 +1073,14 @@ model ProcurementRound {
   // Step 1: Principle Approval + TOR
   step1DocNo            String?
   step1DocDate          DateTime?
-  step1Urgency          String                 @default("ด่วนที่สุด")
+  step1Urgency          String                 @default("")
   approvalDocNo         String?
   approvalDocDate       DateTime?
 
   // Step 2: Advance Loan Memo + กง.006 Contract
   step2DocNo            String?
   step2DocDate          DateTime?
-  step2Urgency          String                 @default("ด่วนที่สุด")
+  step2Urgency          String                 @default("")
   loanAmount            Float?
   loanContractNo        String?
   loanContractDate      DateTime?
@@ -1089,7 +1089,7 @@ model ProcurementRound {
   // Step 3: Purchase Summary + Loan Settlement + Receipt Voucher
   step3DocNo            String?
   step3DocDate          DateTime?
-  step3Urgency          String                 @default("ด่วนที่สุด")
+  step3Urgency          String                 @default("")
   purchaseDate          DateTime?
   deliveryDate          DateTime?
   vendorInvoices        Json?

@@ -21,17 +21,21 @@ import {
   Sparkles,
   Store,
   Check,
+  UserCog,
 } from 'lucide-react';
+import { THAI_MONTHS } from '@/lib/ac-memo-docx';
 import {
   computeRoundItemTotals,
   countPurchasedItems,
   DEFAULT_BORROWER_PROFILE,
-  DEFAULT_SIGNERS_CONFIG,
   formatMoney,
+  getCurrentThaiFiscalYear,
+  mergeParentAndSingleSubName,
   numberToThaiBahtText,
   PROCUREMENT_MATERIAL_GROUPS,
   ProcurementBorrowerSnapshot,
   ProcurementMaterialTorDTO,
+  ProcurementPersonnelOption,
   ProcurementRoundDTO,
   ProcurementRoundItemDTO,
   ProcurementSignerProfileDTO,
@@ -40,7 +44,7 @@ import {
 } from '@/lib/procurement-types';
 import { ProcurementPreviewType } from '@/lib/procurement-preview-html';
 import ProcurementPreviewModal, { downloadProcurementDocx } from './ProcurementPreviewModal';
-import TorPickerModal from './TorPickerModal';
+import TorPickerModal, { TorPickedResult } from './TorPickerModal';
 import BatchStockInModal from './BatchStockInModal';
 import { InventoryItemOption } from './TorMaterialModal';
 
@@ -55,6 +59,7 @@ interface ProcurementRoundWorkspaceProps {
   torMaterials: ProcurementMaterialTorDTO[];
   vendors: ProcurementVendorDTO[];
   borrowers: ProcurementSignerProfileDTO[];
+  personnel: ProcurementPersonnelOption[];
   inventoryItems: InventoryItemOption[];
   categories: CategoryOption[];
   onBack: () => void;
@@ -68,11 +73,59 @@ function toInputDate(iso?: string | null): string {
   return String(iso).slice(0, 10);
 }
 
+function parseMonthYearBE(iso?: string | null): { monthIndex: number; yearBE: number } {
+  const d = iso ? new Date(iso) : new Date();
+  const valid = !Number.isNaN(d.getTime()) ? d : new Date();
+  return {
+    monthIndex: valid.getMonth(),
+    yearBE: valid.getFullYear() + 543,
+  };
+}
+
+function buildIsoFromMonthYearBE(monthIndex: number, yearBE: number): string {
+  const yearCE = (Number(yearBE) || new Date().getFullYear() + 543) - 543;
+  const m = String(Math.min(12, Math.max(1, monthIndex + 1))).padStart(2, '0');
+  return `${yearCE}-${m}-01`;
+}
+
+function MonthYearPicker({
+  valueIso,
+  onChangeIso,
+}: {
+  valueIso?: string | null;
+  onChangeIso: (nextIso: string) => void;
+}) {
+  const { monthIndex, yearBE } = parseMonthYearBE(valueIso);
+  return (
+    <div className="flex gap-1.5">
+      <select
+        value={monthIndex}
+        onChange={(e) => onChangeIso(buildIsoFromMonthYearBE(Number(e.target.value), yearBE))}
+        className="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+      >
+        {THAI_MONTHS.map((m, idx) => (
+          <option key={m} value={idx}>
+            {m}
+          </option>
+        ))}
+      </select>
+      <input
+        type="number"
+        value={yearBE}
+        onChange={(e) => onChangeIso(buildIsoFromMonthYearBE(monthIndex, Number(e.target.value)))}
+        className="w-20 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-center text-slate-900 dark:text-white"
+        title="พ.ศ."
+      />
+    </div>
+  );
+}
+
 export default function ProcurementRoundWorkspace({
   round: initialRound,
   torMaterials,
   vendors,
   borrowers,
+  personnel,
   inventoryItems,
   categories,
   onBack,
@@ -80,7 +133,14 @@ export default function ProcurementRoundWorkspace({
   onRefreshAll,
   onOpenNewTorModal,
 }: ProcurementRoundWorkspaceProps) {
-  const [draft, setDraft] = useState<ProcurementRoundDTO>(initialRound);
+  const normalizeUrgency = (r: ProcurementRoundDTO): ProcurementRoundDTO => ({
+    ...r,
+    step1Urgency: r.step1Urgency === 'ด่วนที่สุด' ? '' : r.step1Urgency || '',
+    step2Urgency: r.step2Urgency === 'ด่วนที่สุด' ? '' : r.step2Urgency || '',
+    step3Urgency: r.step3Urgency === 'ด่วนที่สุด' ? '' : r.step3Urgency || '',
+  });
+
+  const [draft, setDraft] = useState<ProcurementRoundDTO>(() => normalizeUrgency(initialRound));
   const [activeStep, setActiveStep] = useState<number>(initialRound.currentStep || 1);
   const [saving, setSaving] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
@@ -88,6 +148,7 @@ export default function ProcurementRoundWorkspace({
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isStockInOpen, setIsStockInOpen] = useState(false);
+  const [showBorrowerDetailsEditor, setShowBorrowerDetailsEditor] = useState(false);
   const [previewState, setPreviewState] = useState<{
     open: boolean;
     docType: ProcurementPreviewType;
@@ -96,7 +157,7 @@ export default function ProcurementRoundWorkspace({
   const [expandedSpecIdx, setExpandedSpecIdx] = useState<number | null>(null);
 
   React.useEffect(() => {
-    setDraft(initialRound);
+    setDraft(normalizeUrgency(initialRound));
   }, [initialRound]);
 
   const showToast = (type: 'success' | 'error', text: string) => {
@@ -109,7 +170,8 @@ export default function ProcurementRoundWorkspace({
     ...(draft.borrowerSnapshot || {}),
   };
 
-  // Calculations
+  const currentFiscalYear = getCurrentThaiFiscalYear();
+
   const estimatedTotal = useMemo(() => {
     let sum = 0;
     for (const it of draft.items) {
@@ -123,6 +185,15 @@ export default function ProcurementRoundWorkspace({
       }
     }
     return Math.round(sum * 100) / 100;
+  }, [draft.items]);
+
+  const missingQtyCount = useMemo(() => {
+    return draft.items.filter((it) => {
+      if (Array.isArray(it.subItems) && it.subItems.length > 0) {
+        return it.subItems.some((s) => !s.requestedQty || Number(s.requestedQty) <= 0);
+      }
+      return !it.requestedQty || Number(it.requestedQty) <= 0;
+    }).length;
   }, [draft.items]);
 
   const actualTotal = useMemo(() => {
@@ -139,6 +210,114 @@ export default function ProcurementRoundWorkspace({
   const isStep2Unlocked = Boolean(draft.approvalDocNo?.trim()) || draft.currentStep >= 2;
   const isStep3Unlocked = Boolean(draft.loanContractNo?.trim()) || draft.currentStep >= 3;
 
+  // Build unified selector value for borrower dropdown
+  const currentBorrowerSelectValue = useMemo(() => {
+    if (draft.borrowerProfileId && borrowers.some((b) => b.id === draft.borrowerProfileId)) {
+      return `profile:${draft.borrowerProfileId}`;
+    }
+    const matchStaff = personnel.find(
+      (p) => p.fullName === borrower.fullName || (p.email && p.email === borrower.email)
+    );
+    if (matchStaff) return `user:${matchStaff.userId}`;
+    return 'custom';
+  }, [draft.borrowerProfileId, borrowers, personnel, borrower.fullName, borrower.email]);
+
+  const handleSelectBorrowerUnified = (val: string) => {
+    if (val.startsWith('profile:')) {
+      const pid = val.slice('profile:'.length);
+      const found = borrowers.find((b) => b.id === pid);
+      if (!found) return;
+      setDraft((prev) => ({
+        ...prev,
+        borrowerProfileId: found.id,
+        borrowerSnapshot: {
+          fullName: found.fullName,
+          positionInCenter: found.positionInCenter || DEFAULT_BORROWER_PROFILE.positionInCenter,
+          centerName: DEFAULT_BORROWER_PROFILE.centerName,
+          officialPosition: found.officialPosition || DEFAULT_BORROWER_PROFILE.officialPosition,
+          affiliation: found.affiliation || 'คณะพยาบาลศาสตร์',
+          province: found.province || 'กรุงเทพมหานคร',
+          phone: found.phone || '',
+          email: found.email || '',
+          addressNo: found.addressNo || '',
+          subdistrict: found.subdistrict || '',
+          district: found.district || '',
+          addressProvince: found.addressProvince || '',
+        },
+      }));
+    } else if (val.startsWith('user:')) {
+      const uid = val.slice('user:'.length);
+      const staff = personnel.find((u) => u.userId === uid);
+      if (!staff) return;
+      // Check if we also have a saved profile with address info for this staff member
+      const savedMatch = borrowers.find(
+        (b) =>
+          b.fullName === staff.fullName ||
+          (b.email && staff.email && b.email.toLowerCase() === staff.email.toLowerCase())
+      );
+      setDraft((prev) => ({
+        ...prev,
+        borrowerProfileId: savedMatch?.id || null,
+        borrowerSnapshot: {
+          fullName: staff.fullName,
+          positionInCenter:
+            savedMatch?.positionInCenter ||
+            staff.executiveRole ||
+            staff.department ||
+            'กรรมการบริหาร',
+          centerName: DEFAULT_BORROWER_PROFILE.centerName,
+          officialPosition:
+            savedMatch?.officialPosition ||
+            staff.department ||
+            staff.executiveRole ||
+            'อาจารย์สังกัดคณะพยาบาลศาสตร์',
+          affiliation: savedMatch?.affiliation || 'คณะพยาบาลศาสตร์',
+          province: savedMatch?.province || 'กรุงเทพมหานคร',
+          phone: staff.phone || savedMatch?.phone || '',
+          email: staff.email || savedMatch?.email || '',
+          addressNo: savedMatch?.addressNo || '',
+          subdistrict: savedMatch?.subdistrict || '',
+          district: savedMatch?.district || '',
+          addressProvince: savedMatch?.addressProvince || 'กทม',
+        },
+      }));
+    }
+  };
+
+  const handleSaveCurrentBorrowerToBook = async () => {
+    try {
+      const existingMatch = borrowers.find((b) => b.fullName === borrower.fullName);
+      const method = existingMatch ? 'PATCH' : 'POST';
+      const res = await fetch('/api/admin/procurement/profiles', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(existingMatch ? { id: existingMatch.id } : {}),
+          roleType: 'BORROWER',
+          fullName: borrower.fullName,
+          positionInCenter: borrower.positionInCenter,
+          officialPosition: borrower.officialPosition,
+          affiliation: borrower.affiliation,
+          province: borrower.province,
+          phone: borrower.phone,
+          email: borrower.email,
+          addressNo: borrower.addressNo,
+          subdistrict: borrower.subdistrict,
+          district: borrower.district,
+          addressProvince: borrower.addressProvince,
+        }),
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        setDraft((p) => ({ ...p, borrowerProfileId: saved.id || p.borrowerProfileId }));
+        await onRefreshAll();
+        showToast('success', `บันทึกข้อมูลของ "${borrower.fullName}" เก็บไว้ใช้รอบหน้าแล้ว`);
+      }
+    } catch {
+      showToast('error', 'ไม่สามารถบันทึกข้อมูลผู้ยืมเงินได้');
+    }
+  };
+
   const persistRound = async (
     overridePatch?: Partial<ProcurementRoundDTO> & { syncPurchaseHistory?: boolean },
     successMessage?: string
@@ -148,6 +327,9 @@ export default function ProcurementRoundWorkspace({
       const payload = {
         ...draft,
         ...overridePatch,
+        step1Urgency: '',
+        step2Urgency: '',
+        step3Urgency: '',
         items: (overridePatch?.items ?? draft.items).map((it, idx) => ({
           ...it,
           sortOrder: idx + 1,
@@ -164,13 +346,14 @@ export default function ProcurementRoundWorkspace({
         showToast('error', data.error || 'ไม่สามารถบันทึกข้อมูลได้');
         return null;
       }
-      setDraft(data);
-      onRoundUpdated(data);
+      const clean = normalizeUrgency(data);
+      setDraft(clean);
+      onRoundUpdated(clean);
       if (overridePatch?.syncPurchaseHistory) {
         await onRefreshAll();
       }
       if (successMessage) showToast('success', successMessage);
-      return data;
+      return clean;
     } catch {
       showToast('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
       return null;
@@ -179,65 +362,46 @@ export default function ProcurementRoundWorkspace({
     }
   };
 
-  const handleSelectBorrower = (profileId: string) => {
-    const found = borrowers.find((b) => b.id === profileId);
-    if (!found) return;
-    setDraft((prev) => ({
-      ...prev,
-      borrowerProfileId: found.id,
-      borrowerSnapshot: {
-        fullName: found.fullName,
-        positionInCenter: found.positionInCenter || DEFAULT_BORROWER_PROFILE.positionInCenter,
-        centerName: DEFAULT_BORROWER_PROFILE.centerName,
-        officialPosition: found.officialPosition || DEFAULT_BORROWER_PROFILE.officialPosition,
-        affiliation: found.affiliation || 'คณะพยาบาลศาสตร์',
-        province: found.province || 'กรุงเทพมหานคร',
-        phone: found.phone || '',
-        email: found.email || '',
-        addressNo: found.addressNo || '',
-        subdistrict: found.subdistrict || '',
-        district: found.district || '',
-        addressProvince: found.addressProvince || '',
-      },
-    }));
-  };
-
-  const addMaterialsToRound = (materials: ProcurementMaterialTorDTO[]) => {
+  const addPickedResultsToRound = (pickedList: TorPickedResult[]) => {
     setDraft((prev) => {
       const nextItems = [...prev.items];
-      for (const mat of materials) {
+      for (const picked of pickedList) {
         const idx = nextItems.length + 1;
-        const unitPrice = mat.lastUnitPrice || 0;
-        const qty = mat.defaultQty || 1;
-        const subItems = Array.isArray(mat.subItems) && mat.subItems.length > 0
-          ? mat.subItems.map((s, sIdx) => ({
-              ...s,
-              subNo: `${idx}.${sIdx + 1}`,
-              isPurchased: true,
-              actualQty: s.actualQty ?? s.requestedQty,
-              actualUnit: s.actualUnit || s.requestedUnit,
-              unitPrice: s.unitPrice || 0,
-              lineTotal: (s.actualQty ?? s.requestedQty) * (s.unitPrice || 0),
-              stockedIn: false,
-            }))
-          : null;
+        const estRefPrice = picked.material.lastUnitPrice || 0;
+        const reqQty = picked.requestedQty || 0; // 0 = ให้กรอกจำนวนใหม่เองในตาราง
+
+        const subItems =
+          Array.isArray(picked.resolvedSubItems) && picked.resolvedSubItems.length > 1
+            ? picked.resolvedSubItems.map((s, sIdx) => ({
+                ...s,
+                subNo: `${idx}.${sIdx + 1}`,
+                isPurchased: true,
+                actualQty: s.requestedQty || 0,
+                actualUnit: s.requestedUnit,
+                unitPrice: s.unitPrice || estRefPrice,
+                lineTotal: 0,
+                receiptName: undefined,
+                vendorName: undefined, // ไม่ใส่ชื่อร้านเดิมมาล่วงหน้า
+                stockedIn: false,
+              }))
+            : null;
 
         nextItems.push({
-          torMaterialId: mat.id,
-          linkedItemId: mat.linkedItemId || null,
+          torMaterialId: picked.material.id,
+          linkedItemId: picked.resolvedLinkedItemId,
           sortOrder: idx,
-          name: mat.name,
-          specification: mat.specification,
-          requestedQty: qty,
-          requestedUnit: mat.defaultUnit || 'ชิ้น',
+          name: picked.resolvedName,
+          specification: picked.resolvedSpecification,
+          requestedQty: reqQty,
+          requestedUnit: picked.resolvedUnit,
           subItems,
           isPurchased: true,
-          receiptName: mat.lastReceiptName || null,
-          actualQty: qty,
-          actualUnit: mat.lastActualUnit || mat.defaultUnit || 'ชิ้น',
-          unitPrice,
-          lineTotal: Math.round(qty * unitPrice * 100) / 100,
-          vendorName: mat.lastVendor?.name || null,
+          receiptName: null, // ไม่ผูกยี่ห้อบนใบเสร็จเดิมล่วงหน้า
+          actualQty: reqQty,
+          actualUnit: picked.resolvedUnit,
+          unitPrice: estRefPrice,
+          lineTotal: 0,
+          vendorName: null, // ไม่ใส่ชื่อร้านจำหน่ายล่วงหน้า เก็บเป็นข้อมูลอ้างอิงในคลัง TOR เท่านั้น
           stockedIn: false,
         });
       }
@@ -248,7 +412,27 @@ export default function ProcurementRoundWorkspace({
   const updateItem = (idx: number, patch: Partial<ProcurementRoundItemDTO>) => {
     setDraft((prev) => {
       const next = [...prev.items];
-      const merged = { ...next[idx], ...patch };
+      let merged: ProcurementRoundItemDTO = { ...next[idx], ...patch };
+
+      // หากลบข้อย่อยจนเหลือเพียง 1 ข้อย่อย ให้ยุบปรับเป็นข้อใหญ่เดี่ยวทันที
+      if (Array.isArray(merged.subItems) && merged.subItems.length === 1) {
+        const single = merged.subItems[0];
+        merged = {
+          ...merged,
+          name: mergeParentAndSingleSubName(merged.name, single.label),
+          specification:
+            single.specDetail?.trim() && !merged.specification.includes(single.specDetail.trim())
+              ? `${single.specDetail.trim()}\n${merged.specification}`.trim()
+              : merged.specification,
+          requestedQty: Number(single.requestedQty) || 0,
+          requestedUnit: single.requestedUnit || merged.requestedUnit,
+          actualQty: Number(single.actualQty ?? single.requestedQty) || 0,
+          actualUnit: single.actualUnit || single.requestedUnit || merged.requestedUnit,
+          linkedItemId: single.linkedItemId || merged.linkedItemId || null,
+          subItems: null,
+        };
+      }
+
       const calc = computeRoundItemTotals(merged);
       merged.lineTotal = calc.total;
       next[idx] = merged;
@@ -272,6 +456,10 @@ export default function ProcurementRoundWorkspace({
   };
 
   const handleQuickDownload = async (docType: ProcurementPreviewType) => {
+    if (docType === 'STEP1_PRINCIPLE_TOR' && missingQtyCount > 0) {
+      showToast('error', `ยังมี ${missingQtyCount} รายการที่ยังไม่ได้กรอกจำนวนที่จะซื้อ กรุณากรอกจำนวนให้ครบก่อนดาวน์โหลดครับ`);
+      return;
+    }
     setDownloadingDoc(docType);
     try {
       const saved = await persistRound(undefined);
@@ -286,6 +474,10 @@ export default function ProcurementRoundWorkspace({
   };
 
   const handleAdvanceToStep2 = async () => {
+    if (missingQtyCount > 0) {
+      showToast('error', `กรุณากรอกจำนวนวัสดุให้ครบทุกข้อก่อนไปขั้นที่ 2 (ยังขาด ${missingQtyCount} รายการ)`);
+      return;
+    }
     if (!draft.approvalDocNo?.trim()) {
       showToast('error', 'กรุณากรอก "เลขที่บันทึกอนุมัติหลักการ" ที่ได้รับจากคณะก่อนไปขั้นที่ 2');
       return;
@@ -343,6 +535,12 @@ export default function ProcurementRoundWorkspace({
     setDraft((prev) => ({ ...prev, vendorInvoices: added }));
   };
 
+  // Deduplicate personnel who already match a saved borrower profile name so the dropdown looks clean
+  const savedNamesSet = useMemo(
+    () => new Set(borrowers.map((b) => b.fullName.trim())),
+    [borrowers]
+  );
+
   return (
     <div className="space-y-5">
       {/* Top Bar */}
@@ -358,7 +556,7 @@ export default function ProcurementRoundWorkspace({
 
         <div className="flex items-center gap-2 flex-wrap">
           <span className="px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-xs font-mono font-black text-teal-700 dark:text-teal-300">
-            {draft.roundCode}
+            {draft.roundCode} • ปีงบ {draft.fiscalYear}
           </span>
           <button
             type="button"
@@ -395,7 +593,7 @@ export default function ProcurementRoundWorkspace({
               title: 'ขั้นที่ 1: ขออนุมัติหลักการ + TOR',
               subtitle: draft.approvalDocNo
                 ? `อนุมัติแล้ว: ${draft.approvalDocNo}`
-                : 'เลือกวัสดุ TOR ➔ ออกไฟล์ 1 ➔ รอเลขอนุมัติ',
+                : 'เลือกวัสดุ TOR & กรอกจำนวน ➔ ออกไฟล์ 1',
               unlocked: true,
               completed: Boolean(draft.approvalDocNo?.trim()),
             },
@@ -414,7 +612,7 @@ export default function ProcurementRoundWorkspace({
               subtitle:
                 actualTotal > 0
                   ? `ซื้อจริง ${purchasedCount} รายการ (฿${formatMoney(actualTotal)})`
-                  : 'กรอกใบเสร็จ/ราคาจริง ➔ ออกไฟล์ 4 & รับเข้าสต็อก',
+                  : 'กรอกร้านค้า/ใบเสร็จ/ราคาจริง ➔ ออกไฟล์ 4 & สต็อก',
               unlocked: isStep3Unlocked,
               completed: draft.status === 'STEP3_SETTLED' || draft.status === 'COMPLETED',
             },
@@ -470,7 +668,6 @@ export default function ProcurementRoundWorkspace({
       {/* ================================================================= */}
       {activeStep === 1 && (
         <div className="space-y-5">
-          {/* Form Details Card */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
@@ -478,7 +675,7 @@ export default function ProcurementRoundWorkspace({
                   ขั้นที่ 1: ข้อมูลบันทึกขออนุมัติหลักการจัดซื้อ (ว 804) & รายการ TOR
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ปรับชื่อหมวดวัสดุ วงเงินงบประมาณ ผู้รับผิดชอบ และเลือกวัสดุจากฐานข้อมูล TOR ด้านล่าง
+                  เอกสารเว้นช่องเลขวันที่ไว้ให้อัตโนมัติ (แสดงเฉพาะเดือนและ พ.ศ.) และไม่มีคำว่าด่วนที่สุด
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl cursor-pointer">
@@ -507,7 +704,7 @@ export default function ProcurementRoundWorkspace({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  หมวดวัสดุที่ขอซื้อ (พิมพ์ปรับเองได้)
+                  หมวดวัสดุที่ขอซื้อ
                 </label>
                 <input
                   list="material-groups-list"
@@ -552,50 +749,86 @@ export default function ProcurementRoundWorkspace({
                   type="text"
                   value={draft.step1DocNo || ''}
                   onChange={(e) => setDraft((p) => ({ ...p, step1DocNo: e.target.value }))}
-                  placeholder="อว 6501.38/1301"
+                  placeholder="อว 6501.38/"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันที่บันทึกขออนุมัติหลักการ
+                  เดือน / พ.ศ. ของบันทึก (เว้นเลขวันไว้)
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.step1DocDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, step1DocDate: e.target.value }))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                <MonthYearPicker
+                  valueIso={draft.step1DocDate}
+                  onChangeIso={(iso) => setDraft((p) => ({ ...p, step1DocDate: iso }))}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  ผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    ผู้รับผิดชอบจัดซื้อ / ผู้ยืมเงิน / ผู้ตรวจรับ
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowBorrowerDetailsEditor((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                  >
+                    <UserCog className="w-3 h-3" />
+                    <span>{showBorrowerDetailsEditor ? 'ซ่อนรายละเอียด' : 'แก้ตำแหน่ง/ที่อยู่'}</span>
+                  </button>
+                </div>
                 <select
-                  value={draft.borrowerProfileId || ''}
-                  onChange={(e) => handleSelectBorrower(e.target.value)}
+                  value={currentBorrowerSelectValue}
+                  onChange={(e) => handleSelectBorrowerUnified(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
                 >
-                  {borrowers.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.fullName}
-                    </option>
-                  ))}
+                  {borrowers.length > 0 && (
+                    <optgroup label="รายชื่อที่บันทึกข้อมูล กง.006 ไว้แล้ว">
+                      {borrowers.map((b) => (
+                        <option key={`profile:${b.id}`} value={`profile:${b.id}`}>
+                          {b.fullName}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label={`ฐานข้อมูลบุคลากรในระบบ (${personnel.length} ท่าน)`}>
+                    {personnel
+                      .filter((p) => !savedNamesSet.has(p.fullName.trim()))
+                      .map((p) => (
+                        <option key={`user:${p.userId}`} value={`user:${p.userId}`}>
+                          {p.fullName} {p.department ? `(${p.department})` : ''}
+                        </option>
+                      ))}
+                  </optgroup>
+                  {currentBorrowerSelectValue === 'custom' && (
+                    <option value="custom">{borrower.fullName}</option>
+                  )}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  ปีงบประมาณ (พ.ศ.) / แหล่งเงิน
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    ปีงบประมาณ (ตัด 30 ก.ย.) / แหล่งเงิน
+                  </label>
+                  {draft.fiscalYear !== currentFiscalYear && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((p) => ({ ...p, fiscalYear: currentFiscalYear }))}
+                      className="text-[10px] font-bold text-teal-600 hover:underline cursor-pointer"
+                    >
+                      ใช้ปีงบปัจจุบัน ({currentFiscalYear})
+                    </button>
+                  )}
+                </div>
                 <div className="flex gap-1.5">
                   <input
                     type="text"
                     value={draft.fiscalYear}
                     onChange={(e) => setDraft((p) => ({ ...p, fiscalYear: e.target.value }))}
-                    className="w-20 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                    className="w-20 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-center text-slate-900 dark:text-white"
+                    title={`ปีงบประมาณปัจจุบัน (ตัดรอบ 30 ก.ย.): ${currentFiscalYear}`}
                   />
                   <input
                     type="text"
@@ -606,6 +839,118 @@ export default function ProcurementRoundWorkspace({
                 </div>
               </div>
             </div>
+
+            {/* Inline Borrower Details Editor (when user selects someone from Personnel DB and wants to adjust position/address) */}
+            {showBorrowerDetailsEditor && (
+              <div className="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800/70 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-teal-900 dark:text-teal-200">
+                    รายละเอียดของ {borrower.fullName} (สำหรับบันทึกข้อความ, แบบ กง.006 และใบสำคัญรับเงิน)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentBorrowerToBook}
+                    className="px-3 py-1 rounded-lg text-[11px] font-bold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer"
+                  >
+                    บันทึกจำข้อมูลนี้ไว้ใช้รอบหน้า
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+                  <input
+                    type="text"
+                    value={borrower.fullName}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, borrowerSnapshot: { ...borrower, fullName: e.target.value } }))
+                    }
+                    placeholder="ชื่อ-นามสกุล"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    type="text"
+                    value={borrower.positionInCenter}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        borrowerSnapshot: { ...borrower, positionInCenter: e.target.value },
+                      }))
+                    }
+                    placeholder="ตำแหน่งในศูนย์ฯ (เช่น รองประธานคณะกรรมการบริหาร)"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    type="text"
+                    value={borrower.officialPosition}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        borrowerSnapshot: { ...borrower, officialPosition: e.target.value },
+                      }))
+                    }
+                    placeholder="ตำแหน่งราชการ (แบบ กง.006)"
+                    className="sm:col-span-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    type="text"
+                    value={borrower.phone}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, borrowerSnapshot: { ...borrower, phone: e.target.value } }))
+                    }
+                    placeholder="เบอร์โทรศัพท์ (กง.006)"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    type="text"
+                    value={borrower.email}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, borrowerSnapshot: { ...borrower, email: e.target.value } }))
+                    }
+                    placeholder="E-mail (กง.006)"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    type="text"
+                    value={borrower.addressNo}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, borrowerSnapshot: { ...borrower, addressNo: e.target.value } }))
+                    }
+                    placeholder="บ้านเลขที่ (ใบสำคัญรับเงิน)"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      value={borrower.subdistrict}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, borrowerSnapshot: { ...borrower, subdistrict: e.target.value } }))
+                      }
+                      placeholder="แขวง/ตำบล"
+                      className="w-1/3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      type="text"
+                      value={borrower.district}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, borrowerSnapshot: { ...borrower, district: e.target.value } }))
+                      }
+                      placeholder="เขต/อำเภอ"
+                      className="w-1/3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      type="text"
+                      value={borrower.addressProvince}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          borrowerSnapshot: { ...borrower, addressProvince: e.target.value },
+                        }))
+                      }
+                      placeholder="จังหวัด"
+                      className="w-1/3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -629,7 +974,7 @@ export default function ProcurementRoundWorkspace({
             >
               <div className="text-xs">
                 <span className="font-bold text-slate-700 dark:text-slate-300">
-                  ยอดประมาณการจากราคาล่าสุด ({draft.items.length} รายการ):{' '}
+                  ยอดประมาณการตามจำนวนที่กรอก ({draft.items.length} รายการ):{' '}
                 </span>
                 <span
                   className={`font-black text-sm ${
@@ -642,12 +987,17 @@ export default function ProcurementRoundWorkspace({
                 </span>
                 <span className="text-slate-500 ml-1.5">/ วงเงิน ฿{formatMoney(draft.budgetLimit)}</span>
               </div>
-              {isOverBudgetEstimate && (
+              {missingQtyCount > 0 ? (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="w-4 h-4" />
+                  รอระบุจำนวนที่จะซื้ออีก {missingQtyCount} รายการ
+                </span>
+              ) : isOverBudgetEstimate ? (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 dark:text-rose-300">
                   <AlertTriangle className="w-4 h-4" />
                   ยอดประมาณการเกินวงเงินที่ตั้งไว้! กรุณาปรับจำนวนหรือวงเงิน
                 </span>
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -659,7 +1009,7 @@ export default function ProcurementRoundWorkspace({
                   รายการวัสดุและคุณลักษณะเฉพาะ (TOR) ในรอบนี้ ({draft.items.length} รายการ)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  เลือกจากฐานข้อมูล TOR ได้ง่ายๆ หรือเพิ่มของใหม่ (ระบบเก็บเข้าคลัง TOR ให้อัตโนมัติ)
+                  กรอกจำนวนที่ต้องการซื้อในรอบนี้ด้วยตนเอง (หากลบข้อย่อยจนเหลือ 1 ข้อ ระบบจะปรับเป็นข้อใหญ่เดี่ยวให้อัตโนมัติ)
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +1025,20 @@ export default function ProcurementRoundWorkspace({
                   type="button"
                   onClick={() =>
                     onOpenNewTorModal((created) => {
-                      addMaterialsToRound([created]);
+                      addPickedResultsToRound([
+                        {
+                          material: created,
+                          resolvedName: created.name,
+                          resolvedSpecification: created.specification,
+                          resolvedUnit: created.defaultUnit || 'ชิ้น',
+                          resolvedLinkedItemId: created.linkedItemId || null,
+                          requestedQty: 0,
+                          resolvedSubItems:
+                            Array.isArray(created.subItems) && created.subItems.length > 1
+                              ? created.subItems
+                              : null,
+                        },
+                      ]);
                       showToast('success', `เพิ่ม "${created.name}" เข้าฐานข้อมูล TOR และใบขอซื้อแล้ว`);
                     })
                   }
@@ -708,16 +1071,17 @@ export default function ProcurementRoundWorkspace({
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase">
                       <th className="py-2.5 px-2 w-14 text-center">ลำดับ</th>
                       <th className="py-2.5 px-3">รายการวัสดุ & คุณลักษณะเฉพาะ (TOR)</th>
-                      <th className="py-2.5 px-2 w-24 text-center">จำนวน</th>
+                      <th className="py-2.5 px-2 w-28 text-center">จำนวนที่ซื้อ *</th>
                       <th className="py-2.5 px-2 w-24 text-center">หน่วยนับ</th>
                       <th className="py-2.5 px-2 w-28 text-right">ราคาประเมิน</th>
-                      <th className="py-2.5 px-2 w-28 text-center">จัดการ</th>
+                      <th className="py-2.5 px-2 w-24 text-center">จัดการ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
                     {draft.items.map((item, idx) => {
-                      const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 0;
+                      const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
                       const isExpanded = expandedSpecIdx === idx;
+                      const isQtyMissing = !hasSubs && (!item.requestedQty || item.requestedQty <= 0);
                       return (
                         <tr key={item.id || `new-${idx}`} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                           <td className="py-3 px-2 text-center">
@@ -750,55 +1114,69 @@ export default function ProcurementRoundWorkspace({
                               className="w-full font-bold text-slate-900 dark:text-white bg-transparent border-b border-transparent hover:border-slate-300 focus:border-teal-500 outline-none pb-0.5"
                             />
                             {hasSubs && (
-                              <div className="space-y-1 pl-2 border-l-2 border-indigo-300 dark:border-indigo-700">
-                                {item.subItems!.map((sub, sIdx) => (
-                                  <div key={sIdx} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                                      {idx + 1}.{sIdx + 1}
-                                    </span>
-                                    <input
-                                      type="text"
-                                      value={sub.label}
-                                      onChange={(e) => {
-                                        const subs = [...item.subItems!];
-                                        subs[sIdx] = { ...subs[sIdx], label: e.target.value };
-                                        updateItem(idx, { subItems: subs });
-                                      }}
-                                      className="flex-1 min-w-[140px] px-2 py-0.5 rounded bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-slate-800 dark:text-slate-200"
-                                    />
-                                    <input
-                                      type="number"
-                                      step="any"
-                                      value={sub.requestedQty}
-                                      onChange={(e) => {
-                                        const subs = [...item.subItems!];
-                                        subs[sIdx] = { ...subs[sIdx], requestedQty: Number(e.target.value) };
-                                        updateItem(idx, { subItems: subs });
-                                      }}
-                                      className="w-16 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center"
-                                    />
-                                    <input
-                                      type="text"
-                                      value={sub.requestedUnit}
-                                      onChange={(e) => {
-                                        const subs = [...item.subItems!];
-                                        subs[sIdx] = { ...subs[sIdx], requestedUnit: e.target.value };
-                                        updateItem(idx, { subItems: subs });
-                                      }}
-                                      className="w-16 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const subs = item.subItems!.filter((_, i) => i !== sIdx);
-                                        updateItem(idx, { subItems: subs.length > 0 ? subs : null });
-                                      }}
-                                      className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                ))}
+                              <div className="space-y-1.5 pl-2 border-l-2 border-indigo-300 dark:border-indigo-700">
+                                {item.subItems!.map((sub, sIdx) => {
+                                  const subQtyMissing = !sub.requestedQty || sub.requestedQty <= 0;
+                                  return (
+                                    <div key={sIdx} className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                                        {idx + 1}.{sIdx + 1}
+                                      </span>
+                                      <input
+                                        type="text"
+                                        value={sub.label}
+                                        onChange={(e) => {
+                                          const subs = [...item.subItems!];
+                                          subs[sIdx] = { ...subs[sIdx], label: e.target.value };
+                                          updateItem(idx, { subItems: subs });
+                                        }}
+                                        className="flex-1 min-w-[140px] px-2 py-0.5 rounded bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-slate-800 dark:text-slate-200"
+                                      />
+                                      <input
+                                        type="number"
+                                        step="any"
+                                        min="0"
+                                        value={sub.requestedQty > 0 ? sub.requestedQty : ''}
+                                        placeholder="กรอกจำนวน"
+                                        onChange={(e) => {
+                                          const subs = [...item.subItems!];
+                                          const q = Number(e.target.value) || 0;
+                                          subs[sIdx] = { ...subs[sIdx], requestedQty: q, actualQty: q };
+                                          updateItem(idx, { subItems: subs });
+                                        }}
+                                        className={`w-24 px-2 py-0.5 rounded border text-center font-bold ${
+                                          subQtyMissing
+                                            ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-950/30'
+                                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
+                                        }`}
+                                      />
+                                      <input
+                                        type="text"
+                                        value={sub.requestedUnit}
+                                        onChange={(e) => {
+                                          const subs = [...item.subItems!];
+                                          subs[sIdx] = { ...subs[sIdx], requestedUnit: e.target.value };
+                                          updateItem(idx, { subItems: subs });
+                                        }}
+                                        className="w-16 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const subs = item.subItems!.filter((_, i) => i !== sIdx);
+                                          updateItem(idx, { subItems: subs.length > 0 ? subs : null });
+                                          if (subs.length === 1) {
+                                            showToast('success', 'เหลือ 1 ข้อย่อย ระบบยุบปรับเป็นข้อใหญ่เดี่ยวให้อัตโนมัติแล้ว');
+                                          }
+                                        }}
+                                        className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                                        title="ลบข้อย่อยนี้ (หากเหลือ 1 ข้อย่อยจะยุบเป็นข้อใหญ่ทันที)"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
 
@@ -819,7 +1197,7 @@ export default function ProcurementRoundWorkspace({
                               </p>
                             )}
 
-                            <div className="flex items-center gap-2 pt-0.5">
+                            <div className="flex items-center gap-3 pt-0.5">
                               <button
                                 type="button"
                                 onClick={() => setExpandedSpecIdx(isExpanded ? null : idx)}
@@ -830,27 +1208,56 @@ export default function ProcurementRoundWorkspace({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const curr = Array.isArray(item.subItems) ? item.subItems : [];
-                                  updateItem(idx, {
-                                    subItems: [
-                                      ...curr,
-                                      {
-                                        subNo: `${idx + 1}.${curr.length + 1}`,
-                                        label: `ข้อย่อย ${curr.length + 1}`,
-                                        requestedQty: 1,
-                                        requestedUnit: item.requestedUnit,
-                                        isPurchased: true,
-                                        actualQty: 1,
-                                        actualUnit: item.requestedUnit,
-                                        unitPrice: 0,
-                                        lineTotal: 0,
-                                      },
-                                    ],
+                                  const curr = Array.isArray(item.subItems) && item.subItems.length > 1 ? item.subItems : [];
+                                  const nextSubs =
+                                    curr.length === 0
+                                      ? [
+                                          {
+                                            subNo: `${idx + 1}.1`,
+                                            label: 'ข้อย่อย 1',
+                                            requestedQty: item.requestedQty || 0,
+                                            requestedUnit: item.requestedUnit,
+                                            isPurchased: true,
+                                            actualQty: item.requestedQty || 0,
+                                            actualUnit: item.requestedUnit,
+                                            unitPrice: item.unitPrice || 0,
+                                            lineTotal: 0,
+                                          },
+                                          {
+                                            subNo: `${idx + 1}.2`,
+                                            label: 'ข้อย่อย 2',
+                                            requestedQty: 0,
+                                            requestedUnit: item.requestedUnit,
+                                            isPurchased: true,
+                                            actualQty: 0,
+                                            actualUnit: item.requestedUnit,
+                                            unitPrice: item.unitPrice || 0,
+                                            lineTotal: 0,
+                                          },
+                                        ]
+                                      : [
+                                          ...curr,
+                                          {
+                                            subNo: `${idx + 1}.${curr.length + 1}`,
+                                            label: `ข้อย่อย ${curr.length + 1}`,
+                                            requestedQty: 0,
+                                            requestedUnit: item.requestedUnit,
+                                            isPurchased: true,
+                                            actualQty: 0,
+                                            actualUnit: item.requestedUnit,
+                                            unitPrice: item.unitPrice || 0,
+                                            lineTotal: 0,
+                                          },
+                                        ];
+                                  setDraft((prev) => {
+                                    const arr = [...prev.items];
+                                    arr[idx] = { ...arr[idx], subItems: nextSubs };
+                                    return { ...prev, items: arr };
                                   });
                                 }}
                                 className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                               >
-                                + เพิ่มข้อย่อย (.{((item.subItems?.length || 0) + 1)})
+                                + แบ่งข้อย่อย (.1 / .2)
                               </button>
                             </div>
                           </td>
@@ -862,15 +1269,21 @@ export default function ProcurementRoundWorkspace({
                               <input
                                 type="number"
                                 step="any"
-                                min="0.1"
-                                value={item.requestedQty}
-                                onChange={(e) =>
+                                min="0"
+                                value={item.requestedQty > 0 ? item.requestedQty : ''}
+                                placeholder="กรอกจำนวน"
+                                onChange={(e) => {
+                                  const q = Number(e.target.value) || 0;
                                   updateItem(idx, {
-                                    requestedQty: Number(e.target.value),
-                                    actualQty: Number(e.target.value),
-                                  })
-                                }
-                                className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center font-bold text-slate-900 dark:text-white"
+                                    requestedQty: q,
+                                    actualQty: q,
+                                  });
+                                }}
+                                className={`w-24 px-2 py-1.5 rounded-lg border text-center font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-teal-500 ${
+                                  isQtyMissing
+                                    ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-950/30 placeholder:text-amber-600/80'
+                                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
+                                }`}
                               />
                             )}
                           </td>
@@ -885,7 +1298,7 @@ export default function ProcurementRoundWorkspace({
                                 onChange={(e) =>
                                   updateItem(idx, {
                                     requestedUnit: e.target.value,
-                                    actualUnit: item.actualUnit || e.target.value,
+                                    actualUnit: e.target.value,
                                   })
                                 }
                                 className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-center text-slate-900 dark:text-white"
@@ -894,7 +1307,9 @@ export default function ProcurementRoundWorkspace({
                           </td>
 
                           <td className="py-3 px-2 text-right font-mono text-slate-600 dark:text-slate-300">
-                            {item.unitPrice > 0 ? `฿${formatMoney(item.unitPrice * item.requestedQty)}` : '-'}
+                            {item.unitPrice > 0 && item.requestedQty > 0
+                              ? `฿${formatMoney(item.unitPrice * item.requestedQty)}`
+                              : '-'}
                           </td>
 
                           <td className="py-3 px-2 text-center">
@@ -959,7 +1374,7 @@ export default function ProcurementRoundWorkspace({
               </h4>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300">
-              เมื่อพิมพ์ไฟล์ 1 เสนอคณบดีอนุมัติเรียบร้อยแล้ว ให้นำเลขที่และวันที่บันทึกที่ได้รับอนุมัติมากรอกด้านล่าง ระบบจะดึงไปอ้างอิงในบันทึกขอยืมเงินและรายงานสรุปผลซื้อให้อัตโนมัติ
+              เมื่อเสนอคณบดีอนุมัติหลักการเรียบร้อยแล้ว ให้นำเลขที่และวันที่บันทึกอนุมัติมากรอกด้านล่าง ระบบจะดึงไปอ้างอิงในขั้นที่ 2 และขั้นที่ 3 ให้อัตโนมัติ
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
@@ -976,7 +1391,7 @@ export default function ProcurementRoundWorkspace({
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันที่บันทึกอนุมัติหลักการ
+                  วันที่บันทึกที่ได้รับอนุมัติ (ลว.)
                 </label>
                 <input
                   type="date"
@@ -1011,7 +1426,7 @@ export default function ProcurementRoundWorkspace({
                   ขั้นที่ 2: ขออนุมัติยืมเงินทดรองจ่าย + สัญญาการยืมเงิน (แบบ กง.006)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  อ้างอิงบันทึกอนุมัติหลักการเลขที่ <strong className="text-teal-700 dark:text-teal-300">{draft.approvalDocNo || '-'}</strong> | จำนวน {draft.items.length} รายการ
+                  อ้างอิงบันทึกอนุมัติหลักการเลขที่ <strong className="text-teal-700 dark:text-teal-300">{draft.approvalDocNo || '-'}</strong> | ปีงบประมาณ พ.ศ. {draft.fiscalYear}
                 </p>
               </div>
               <span className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800">
@@ -1028,19 +1443,17 @@ export default function ProcurementRoundWorkspace({
                   type="text"
                   value={draft.step2DocNo || ''}
                   onChange={(e) => setDraft((p) => ({ ...p, step2DocNo: e.target.value }))}
-                  placeholder="เช่น อว 6501.38/1311"
+                  placeholder="เช่น อว 6501.38/"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันที่บันทึกขอยืมเงิน
+                  เดือน / พ.ศ. ของบันทึกยืมเงิน (เว้นเลขวัน)
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.step2DocDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, step2DocDate: e.target.value }))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                <MonthYearPicker
+                  valueIso={draft.step2DocDate}
+                  onChangeIso={(iso) => setDraft((p) => ({ ...p, step2DocDate: iso }))}
                 />
               </div>
               <div>
@@ -1069,7 +1482,6 @@ export default function ProcurementRoundWorkspace({
               </div>
             </div>
 
-            {/* Borrower details preview for กง.006 */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs space-y-1">
               <div className="font-black text-slate-800 dark:text-slate-200">
                 ข้อมูลผู้ยืมเงินที่จะปรากฏในแบบ กง.006 และใบสำคัญรับเงิน:
@@ -1082,7 +1494,6 @@ export default function ProcurementRoundWorkspace({
               </div>
             </div>
 
-            {/* Two Document Export Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-4 rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 flex flex-col justify-between gap-3">
                 <div>
@@ -1091,7 +1502,7 @@ export default function ProcurementRoundWorkspace({
                     <span>ไฟล์ 2: บันทึกข้อความขออนุมัติยืมเงิน</span>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-                    อ้างถึงบันทึกอนุมัติหลักการ พร้อมยอดเงินยืมและช่องลงนามครบทั้ง 3 ลำดับ
+                    อ้างถึงบันทึกอนุมัติหลักการ เว้นเลขวันไว้เฉพาะเดือน/พ.ศ. และจัดช่องลงนามไม่ตกบรรทัด
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1199,7 +1610,6 @@ export default function ProcurementRoundWorkspace({
       {/* ================================================================= */}
       {activeStep === 3 && (
         <div className="space-y-5">
-          {/* Financial KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
               <div className="text-[11px] font-bold text-slate-500">วงเงินยืมตามสัญญา ({draft.loanContractNo || '-'})</div>
@@ -1236,7 +1646,6 @@ export default function ProcurementRoundWorkspace({
             </div>
           </div>
 
-          {/* Dates, Vendor Invoices & Cash Return Receipt */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-black text-slate-900 dark:text-white">
@@ -1268,13 +1677,11 @@ export default function ProcurementRoundWorkspace({
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันที่รายงานผล & ส่งใช้คืน
+                  เดือน / พ.ศ. รายงานผล (เว้นเลขวัน)
                 </label>
-                <input
-                  type="date"
-                  value={toInputDate(draft.step3DocDate)}
-                  onChange={(e) => setDraft((p) => ({ ...p, step3DocDate: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                <MonthYearPicker
+                  valueIso={draft.step3DocDate}
+                  onChangeIso={(iso) => setDraft((p) => ({ ...p, step3DocDate: iso }))}
                 />
               </div>
               <div>
@@ -1322,7 +1729,6 @@ export default function ProcurementRoundWorkspace({
               </div>
             </div>
 
-            {/* Vendor Invoices List */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -1361,7 +1767,7 @@ export default function ProcurementRoundWorkspace({
 
               {vendorInvoices.length === 0 ? (
                 <div className="text-[11px] text-slate-400">
-                  กด &ldquo;ดึงร้านค้าจากตารางด้านล่างอัตโนมัติ&rdquo; หรือ &ldquo;เพิ่มร้านค้า&rdquo; เพื่อกรอกเลขที่ใบกำกับภาษีแต่ละร้าน
+                  เมื่อเลือกร้านค้าที่ซื้อจริงในตารางด้านล่างแล้ว กด &ldquo;ดึงร้านค้าจากตารางด้านล่างอัตโนมัติ&rdquo; เพื่อกรอกเลขใบกำกับภาษีแต่ละร้านได้เลย
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1416,10 +1822,10 @@ export default function ProcurementRoundWorkspace({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  บันทึกรายการและราคาที่ซื้อจริง (ติ๊กออกได้หากไม่ได้ซื้อรายการนั้น)
+                  บันทึกรายการ ราคา และร้านค้าที่ซื้อจริงในรอบนี้
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  เมื่อกดบันทึก ระบบจะจำราคาซื้อล่าสุด ชื่อบนใบเสร็จ และร้านค้ากลับเข้าคลัง TOR อัตโนมัติเพื่อซื้อซ้ำรอบหน้า
+                  เลือกร้านค้าที่ซื้อจริงได้อิสระ เมื่อกดบันทึก ระบบจะเก็บราคาล่าสุดและร้านค้าไว้เป็นข้อมูลอ้างอิงในคลัง TOR อัตโนมัติ
                 </p>
               </div>
               <button
@@ -1427,7 +1833,7 @@ export default function ProcurementRoundWorkspace({
                 onClick={async () => {
                   const saved = await persistRound(
                     { syncPurchaseHistory: true, status: 'STEP3_SETTLED', currentStep: 3 },
-                    'บันทึกผลซื้อจริงและอัปเดตราคา/ร้านค้าเข้าคลัง TOR แล้ว!'
+                    'บันทึกผลซื้อจริงและอัปเดตข้อมูลอ้างอิงเข้าคลัง TOR แล้ว!'
                   );
                   if (saved) setIsStockInOpen(true);
                 }}
@@ -1449,13 +1855,14 @@ export default function ProcurementRoundWorkspace({
                     <th className="py-2.5 px-2 w-24 text-center">หน่วย</th>
                     <th className="py-2.5 px-2 w-28 text-right">ราคา/หน่วย</th>
                     <th className="py-2.5 px-2 w-28 text-right">รวม (บาท)</th>
-                    <th className="py-2.5 px-2 w-48">ผู้ประกอบการ/ร้านค้า</th>
+                    <th className="py-2.5 px-2 w-52">ร้านค้าที่ซื้อจริง</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
                   {draft.items.map((item, idx) => {
-                    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 0;
+                    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 1;
                     const calc = computeRoundItemTotals(item);
+                    const refTor = torMaterials.find((t) => t.id === item.torMaterialId);
                     return (
                       <tr
                         key={item.id || `s3-${idx}`}
@@ -1492,7 +1899,7 @@ export default function ProcurementRoundWorkspace({
                                   </span>
                                   <input
                                     type="text"
-                                    value={sub.receiptName || sub.label}
+                                    value={sub.receiptName ?? sub.label}
                                     onChange={(e) => {
                                       const subs = [...item.subItems!];
                                       subs[sIdx] = { ...subs[sIdx], receiptName: e.target.value };
@@ -1546,7 +1953,11 @@ export default function ProcurementRoundWorkspace({
                               disabled={!item.isPurchased}
                               value={item.receiptName || ''}
                               onChange={(e) => updateItem(idx, { receiptName: e.target.value })}
-                              placeholder="ชื่อสินค้า/ยี่ห้อบนใบเสร็จ (ถ้ามี) เช่น (NSS 1000ML OTSUKA)"
+                              placeholder={
+                                refTor?.lastReceiptName
+                                  ? `ชื่อบนใบเสร็จ เช่น ${refTor.lastReceiptName}`
+                                  : 'ชื่อสินค้า/ยี่ห้อบนใบเสร็จ (ถ้ามี)'
+                              }
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-200"
                             />
                           )}
@@ -1600,15 +2011,25 @@ export default function ProcurementRoundWorkspace({
                           {item.isPurchased ? formatMoney(calc.total) : '-'}
                         </td>
 
-                        <td className="py-3 px-2">
+                        <td className="py-3 px-2 space-y-1">
                           <input
                             list="procurement-vendors-datalist"
                             disabled={!item.isPurchased}
                             value={item.vendorName || ''}
                             onChange={(e) => updateItem(idx, { vendorName: e.target.value })}
-                            placeholder="เลือก/พิมพ์ชื่อร้านค้า"
+                            placeholder="เลือก/พิมพ์ร้านค้าที่ซื้อจริง"
                             className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]"
                           />
+                          {refTor?.lastVendor?.name && !item.vendorName && (
+                            <button
+                              type="button"
+                              onClick={() => updateItem(idx, { vendorName: refTor.lastVendor!.name })}
+                              className="text-[10px] text-slate-400 hover:text-teal-600 text-left block truncate max-w-[200px] cursor-pointer"
+                              title={`คลิกเพื่อใช้ร้านที่เคยซื้อล่าสุด: ${refTor.lastVendor.name}`}
+                            >
+                              อ้างอิงเดิม: {refTor.lastVendor.name}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1617,7 +2038,6 @@ export default function ProcurementRoundWorkspace({
               </table>
             </div>
 
-            {/* Step 3 Save + Export Action Bar */}
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
@@ -1625,13 +2045,13 @@ export default function ProcurementRoundWorkspace({
                 onClick={() =>
                   persistRound(
                     { syncPurchaseHistory: true, status: 'STEP3_SETTLED', currentStep: 3 },
-                    'บันทึกผลซื้อจริงและอัปเดตราคาล่าสุด/ร้านค้าเข้าฐานข้อมูล TOR เรียบร้อยแล้ว!'
+                    'บันทึกผลซื้อจริงและเก็บข้อมูลอ้างอิงเข้าฐานข้อมูล TOR เรียบร้อยแล้ว!'
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition cursor-pointer"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>บันทึกผลซื้อจริง & จำราคา/ร้านค้าเข้าคลัง TOR</span>
+                <span>บันทึกผลซื้อจริง & เก็บข้อมูลอ้างอิงเข้าคลัง TOR</span>
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1664,14 +2084,27 @@ export default function ProcurementRoundWorkspace({
         onClose={() => setIsPickerOpen(false)}
         torMaterials={torMaterials}
         alreadySelectedTorIds={draft.items.map((i) => i.torMaterialId).filter(Boolean) as string[]}
-        onConfirmSelect={(selected) => {
-          addMaterialsToRound(selected);
-          showToast('success', `เพิ่ม ${selected.length} รายการลงใบขอซื้อแล้ว`);
+        onConfirmSelect={(pickedList) => {
+          addPickedResultsToRound(pickedList);
+          showToast('success', `เพิ่ม ${pickedList.length} รายการลงใบขอซื้อแล้ว`);
         }}
         onRequestAddNewTor={() => {
           setIsPickerOpen(false);
           onOpenNewTorModal((created) => {
-            addMaterialsToRound([created]);
+            addPickedResultsToRound([
+              {
+                material: created,
+                resolvedName: created.name,
+                resolvedSpecification: created.specification,
+                resolvedUnit: created.defaultUnit || 'ชิ้น',
+                resolvedLinkedItemId: created.linkedItemId || null,
+                requestedQty: 0,
+                resolvedSubItems:
+                  Array.isArray(created.subItems) && created.subItems.length > 1
+                    ? created.subItems
+                    : null,
+              },
+            ]);
             showToast('success', `เพิ่ม "${created.name}" เข้าฐานข้อมูล TOR และใบขอซื้อแล้ว`);
           });
         }}
@@ -1694,8 +2127,8 @@ export default function ProcurementRoundWorkspace({
           const res = await fetch(`/api/admin/procurement/rounds/${draft.id}`);
           if (res.ok) {
             const refreshed = await res.json();
-            setDraft(refreshed);
-            onRoundUpdated(refreshed);
+            setDraft(normalizeUrgency(refreshed));
+            onRoundUpdated(normalizeUrgency(refreshed));
           }
           await onRefreshAll();
         }}

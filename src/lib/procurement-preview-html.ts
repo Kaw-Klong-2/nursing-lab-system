@@ -1,6 +1,7 @@
 import { formatDigits, THAI_MONTHS } from '@/lib/ac-memo-docx';
 import { escapeHtml } from '@/lib/html-escape';
 import {
+  buildKong006Fields,
   cleanSingleSpace,
   formatThaiBlankDayMonthYear,
   formatThaiFullDate,
@@ -88,9 +89,18 @@ const A4_BASE_CSS = `
   table.official { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14pt; }
   table.official th, table.official td { border: 1px solid #000; padding: 5px 6px; vertical-align: top; }
   table.official th { background: #f1f5f9; text-align: center; font-weight: 700; }
-  table.kong { width: 100%; border-collapse: collapse; font-size: 14.5pt; }
-  table.kong td, table.kong th { border: 1px solid #000; padding: 6px 8px; vertical-align: top; }
-  .page-foot { text-align: center; font-size: 13pt; margin-top: 14px; color: #334155; }
+  table.kong { width: 100%; border-collapse: collapse; font-size: 14.5pt; line-height: 1.38; }
+  table.kong td, table.kong th { border: 1px solid #000; padding: 5px 8px; vertical-align: top; }
+  table.kong-back { width: 100%; border-collapse: collapse; font-size: 13.5pt; line-height: 1.25; }
+  table.kong-back th, table.kong-back td { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; }
+  table.kong-back th { text-align: center; font-weight: 700; }
+  .kong-page { padding: 10mm 16mm 10mm 16mm !important; }
+  .kong-indent { text-indent: 1.25cm; }
+  .kong-note { font-size: 13.5pt; line-height: 1.35; margin-top: 8px; }
+  .kong-note-row { padding-left: 2.2cm; text-indent: -2.2cm; }
+  .kong-note-sub { padding-left: 2.2cm; }
+  .page-head { text-align: center; font-size: 14pt; margin-bottom: 4px; color: #000; }
+  .page-foot { text-align: center; font-size: 14pt; margin-top: 10px; color: #000; }
   @media print {
     body { background: #fff; padding: 0; }
     .page { width: auto; min-height: auto; margin: 0; box-shadow: none; page-break-after: always; padding: 12mm 15mm 12mm 22mm; }
@@ -307,63 +317,63 @@ export function renderProcurementPreviewHtml(
   }
 
   if (docType === 'STEP2_KONG006') {
-    const useThai = round.useThaiDigitsStep12;
-    const f = (s: string | number) => escapeHtml(formatDigits(s, useThai));
-    const loanAmount = round.loanAmount ?? round.budgetLimit;
-    const loanMoney = f(formatMoney(loanAmount));
-    const loanText = escapeHtml(numberToThaiBahtText(loanAmount));
+    const k = buildKong006Fields(round);
 
     pages.push(`
-      <div class="page">
-        <div class="center" style="font-size:13pt">- 1 -</div>
-        <div class="right bold">${f('แบบ กง.006')}</div>
+      <div class="page kong-page">
+        <div class="page-head">- ${escapeHtml(k.PAGE_1)} -</div>
+        <div class="right" style="font-size:14pt;margin-bottom:2px">${escapeHtml(k.FORM_CODE)}</div>
         <table class="kong">
           <tr>
-            <td style="width:72%">
-              <div class="center bold" style="font-size:18pt">สัญญาการยืมเงิน</div>
-              <div>${escapeHtml(cleanSingleSpace(`ยื่นต่อ ${borrower.affiliation || 'คณะพยาบาลศาสตร์'}`))}</div>
+            <td style="width:73.6%;padding-top:8px;padding-bottom:8px">
+              <div class="center bold" style="font-size:22pt;line-height:1.15;margin-bottom:10px">สัญญาการยืมเงิน</div>
+              <div class="thai-dist">${escapeHtml(k.LINE_SUBMIT_TO)}</div>
             </td>
-            <td style="width:28%">
-              <div>เลขที่ ${round.loanContractNo ? f(round.loanContractNo) : '....................'}</div>
-              <div>วันครบกำหนด ${round.loanDueDate ? escapeHtml(formatThaiFullDate(round.loanDueDate, useThai)) : '................'}</div>
-            </td>
-          </tr>
-          <tr>
-            <td colspan="2">
-              <div>${escapeHtml(cleanSingleSpace(`ข้าพเจ้า ${borrower.fullName} ตำแหน่ง ${borrower.officialPosition} สังกัด ${borrower.affiliation} จังหวัด ${borrower.province}`))}</div>
-              <div>${escapeHtml(cleanSingleSpace(`เบอร์โทรศัพท์ (ที่ติดต่อได้) ${borrower.phone || '....................'} E-mail ${borrower.email || '....................'}`))}</div>
-              <div class="thai-dist">${escapeHtml(cleanSingleSpace(formatDigits(`มีความประสงค์ขอยืมเงินจาก ${signers.defaultLoanSourceTemplate} ${round.fiscalYear} เพื่อเป็นค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${normalizedItems.length} รายการ ดังรายละเอียดต่อไปนี้`, useThai)))}</div>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <div>ค่าใช้จ่ายในการจัดซื้อ${escapeHtml(round.materialCategory)} จำนวน ${f(normalizedItems.length)} รายการ</div>
-              <div style="margin-top:10px"><span class="bold">(ตัวอักษร)</span> ${loanText} <span style="float:right" class="bold">รวมเงิน (บาท)</span></div>
-            </td>
-            <td class="right bold" style="vertical-align:bottom;font-size:17pt">${loanMoney}</td>
-          </tr>
-          <tr>
-            <td colspan="2">
-              <div class="indent thai-dist" style="font-size:14pt">ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่...................... ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที</div>
-              <div class="center" style="margin-top:20px">ลงชื่อ .................................................... ผู้ยืม &nbsp;&nbsp; วันที่ ............................................</div>
-              <div class="center sig-nowrap">(${escapeHtml(borrower.fullName)})</div>
+            <td style="width:26.4%;text-align:center;vertical-align:middle;padding-top:10px">
+              <div>เลขที่……………………</div>
+              <div>วันครบกำหนด</div>
+              <div>………………………</div>
             </td>
           </tr>
           <tr>
             <td colspan="2">
-              <div class="bold">เสนอ คณบดีคณะพยาบาลศาสตร์</div>
-              <div class="indent">ได้ตรวจสอบแล้วเห็นสมควรอนุมัติให้ยืมตามใบยืมฉบับนี้ได้ จำนวน ${loanMoney} บาท (${loanText})</div>
-              <div class="center" style="margin-top:16px">ลงชื่อ .................................................... &nbsp;&nbsp; วันที่ ............................................</div>
-              <div class="bold" style="margin-top:10px">คำอนุมัติ</div>
-              <div class="indent">อนุมัติให้ยืมตามเงื่อนไขข้างต้นได้ เป็นเงิน ${loanMoney} บาท (${loanText})</div>
-              <div class="center" style="margin-top:16px">ลงชื่อ .................................................... ผู้อนุมัติ &nbsp;&nbsp; วันที่ ............................................</div>
+              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_BORROWER_INFO)}</div>
+              <div class="thai-dist">${escapeHtml(k.LINE_CONTACT_INFO)}</div>
+              <div class="thai-dist">${escapeHtml(k.LINE_LOAN_SOURCE)}</div>
+              <div class="thai-dist">${escapeHtml(k.LINE_LOAN_PURPOSE)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="height:56px;vertical-align:top">
+              <div>${escapeHtml(k.LINE_ITEM_DESC)}</div>
+              <div style="margin-top:8px">${escapeHtml(k.LINE_ITEM_WORDS)}</div>
+            </td>
+            <td class="right" style="vertical-align:top">${escapeHtml(k.LOAN_MONEY)}</td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div class="kong-indent thai-dist">ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา <span class="bold">ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่.............................ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที</span></div>
+              <div class="kong-indent thai-dist" style="margin-top:10px">ลงชื่อ……………………………………….…………………..ผู้ยืม &nbsp; วันที่……………………………………………………………………</div>
             </td>
           </tr>
           <tr>
             <td colspan="2">
-              <div class="center bold">ใบรับเงิน</div>
-              <div class="indent">ได้รับเงินยืมจำนวน ${loanMoney} บาท (${loanText}) ไปเป็นการถูกต้องแล้ว</div>
-              <div class="center" style="margin-top:18px">ลงชื่อ .................................................... ผู้รับเงิน &nbsp;&nbsp; วันที่ ............................................</div>
+              <div>เสนอ คณบดีคณะพยาบาลศาสตร์</div>
+              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_VERIFY_AMOUNT)}</div>
+              <div>${escapeHtml(k.LINE_WORDS_PAREN)}</div>
+              <div style="margin-top:8px">ลงชื่อ…………………………………………..………………………….. &nbsp; วันที่……………………………………………………..………………</div>
+              <div class="center bold" style="margin:8px 0 4px 0">คำอนุมัติ</div>
+              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_APPROVE_AMOUNT)}</div>
+              <div>${escapeHtml(k.LINE_WORDS_PAREN)}</div>
+              <div style="margin-top:8px">ลงชื่อ…………………………………………………………..…..ผู้อนุมัติ &nbsp; วันที่…………………………………………………………..………</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div class="center bold" style="margin:4px 0">ใบรับเงิน</div>
+              <div class="kong-indent thai-dist">${escapeHtml(k.LINE_RECEIPT_AMOUNT)}</div>
+              <div>ไปเป็นการถูกต้องแล้ว</div>
+              <div style="margin-top:8px">ลงชื่อ…………………………………………..…………………..ผู้รับเงิน &nbsp; วันที่…………………………………………………………………</div>
             </td>
           </tr>
         </table>
@@ -371,34 +381,48 @@ export function renderProcurementPreviewHtml(
       </div>
     `);
 
-    const backBlank = Array.from({ length: 18 })
-      .map(() => `<tr><td style="height:24px">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`)
+    const backBlank = Array.from({ length: 24 })
+      .map(
+        () =>
+          `<tr><td style="height:21px">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`
+      )
       .join('');
 
     pages.push(`
-      <div class="page">
-        <div class="center" style="font-size:13pt">- 2 -</div>
-        <div class="center bold" style="font-size:17pt;margin-bottom:8px">รายการส่งใช้เงินยืม</div>
-        <table class="official">
+      <div class="page kong-page">
+        <div class="page-head">- ${escapeHtml(k.PAGE_2)} -</div>
+        <div class="center bold" style="font-size:17pt;margin:4px 0 10px 0">รายการส่งใช้เงินยืม</div>
+        <table class="kong-back">
+          <colgroup>
+            <col style="width:7.3%" />
+            <col style="width:12.7%" />
+            <col style="width:12.7%" />
+            <col style="width:12.7%" />
+            <col style="width:4.6%" />
+            <col style="width:13.6%" />
+            <col style="width:4.6%" />
+            <col style="width:20.0%" />
+            <col style="width:11.8%" />
+          </colgroup>
           <thead>
             <tr>
               <th>ครั้งที่</th>
               <th>วัน เดือน ปี</th>
-              <th>เงินสด หรือใบสำคัญ</th>
-              <th>จำนวนเงิน</th>
-              <th>คงค้าง</th>
+              <th>เงินสด หรือ<br/>ใบสำคัญ</th>
+              <th colspan="2">จำนวนเงิน</th>
+              <th colspan="2">คงค้าง</th>
               <th>ลายมือชื่อผู้รับ</th>
               <th>ใบรับเลขที่</th>
             </tr>
           </thead>
           <tbody>${backBlank}</tbody>
         </table>
-        <div style="font-size:13.5pt;margin-top:10px">
-          <div><span class="bold">หมายเหตุ</span> ${f('(1) ยื่นต่อ ผู้อำนวยการกองคลัง หัวหน้างานคลัง หัวหน้าแผนกคลัง หรือตำแหน่งอื่นใดที่ปฏิบัติงานเช่นเดียวกันแล้วแต่กรณี')}</div>
-          <div style="padding-left:60px">${f('(2) ให้ระบุชื่อส่วนงานหรือหน่วยงานที่จ่ายเงินยืม')}</div>
-          <div style="padding-left:60px">${f('(3) ระบุวัตถุประสงค์ที่จะนำเงินยืมไปใช้จ่าย')}</div>
-          <div style="padding-left:60px">${f('(4) เสนอต่อผู้มีอำนาจอนุมัติ')}</div>
-          <div class="right bold" style="margin-top:6px">${f('พิมพ์ 3 ชุด')}</div>
+        <div class="kong-note">
+          <div class="kong-note-row"><span class="bold">หมายเหตุ</span>${escapeHtml(k.NOTE_1_BODY)}</div>
+          <div class="kong-note-sub">${escapeHtml(k.NOTE_2)}</div>
+          <div class="kong-note-sub">${escapeHtml(k.NOTE_3)}</div>
+          <div class="kong-note-sub">${escapeHtml(k.NOTE_4)}</div>
+          <div class="kong-note-sub" style="margin-top:4px">${escapeHtml(k.PRINT_COPIES)}</div>
         </div>
         <div class="page-foot">(ด้านหลัง)</div>
       </div>

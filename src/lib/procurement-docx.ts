@@ -1,9 +1,8 @@
+import JSZip from 'jszip';
 import {
   AlignmentType,
   BorderStyle,
   Document,
-  Footer,
-  Header,
   ImageRun,
   Packer,
   PageBreak,
@@ -989,406 +988,180 @@ export async function generateStep2LoanMemoDocxBlob(
 }
 
 // ============================================================================
-// FILE 3: สัญญาการยืมเงิน (แบบ กง.๐๐๖ ด้านหน้า - ด้านหลัง)
+// FILE 3: สัญญาการยืมเงิน (แบบ กง.๐๐๖ ด้านหน้า - ด้านหลัง) — จากไฟล์แม่แบบต้นฉบับการเงิน 100%
 // ============================================================================
-export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): Promise<Blob> {
+
+function escapeXmlText(text: string): string {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/**
+ * คำนวณความกว้างตัวอักษรภาษาไทยเชิงสายตา (ไม่นับสระลอย/วรรณยุกต์ด้านบน-ล่าง)
+ * เพื่อปรับความยาวเส้นไข่ปลา (…) ให้พอดีบรรทัดต้นฉบับ ไม่ล้นไปหน้า 2
+ */
+function thaiVisualWidth(text: string): number {
+  let w = 0;
+  for (const ch of String(text || '')) {
+    const code = ch.charCodeAt(0);
+    // Thai combining marks: ั, ิ-ฺ, ็-๎
+    if (
+      code === 0x0e31 ||
+      (code >= 0x0e34 && code <= 0x0e3a) ||
+      (code >= 0x0e47 && code <= 0x0e4e)
+    ) {
+      continue;
+    }
+    if (ch === '…') w += 1.5;
+    else if (ch === '.' || ch === ' ') w += 0.5;
+    else w += 1.0;
+  }
+  return w;
+}
+
+function padEllipsisAround(
+  value: string,
+  targetSlotWidth: number,
+  leftRatio = 0.35,
+  minSide = 2
+): string {
+  const clean = cleanSingleSpace(value);
+  const valW = thaiVisualWidth(clean);
+  const remaining = Math.max(0, targetSlotWidth - valW);
+  const totalDots = Math.max(minSide * 2, Math.round(remaining / 1.5));
+  const leftDots = Math.max(minSide, Math.round(totalDots * leftRatio));
+  const rightDots = Math.max(minSide, totalDots - leftDots);
+  return `${'…'.repeat(leftDots)}${clean}${'…'.repeat(rightDots)}`;
+}
+
+export interface Kong006TemplateFields {
+  FORM_CODE: string;
+  PAGE_1: string;
+  PAGE_2: string;
+  LINE_SUBMIT_TO: string;
+  LINE_BORROWER_INFO: string;
+  LINE_CONTACT_INFO: string;
+  LINE_LOAN_SOURCE: string;
+  LINE_LOAN_PURPOSE: string;
+  LINE_ITEM_DESC: string;
+  LINE_ITEM_WORDS: string;
+  LOAN_MONEY: string;
+  LINE_VERIFY_AMOUNT: string;
+  LINE_WORDS_PAREN: string;
+  LINE_APPROVE_AMOUNT: string;
+  LINE_RECEIPT_AMOUNT: string;
+  NOTE_1_BODY: string;
+  NOTE_2: string;
+  NOTE_3: string;
+  NOTE_4: string;
+  PRINT_COPIES: string;
+}
+
+/**
+ * สร้างข้อความแต่ละบรรทัดของแบบ กง.006 ให้ตรงแพตเทิร์นต้นฉบับการเงิน 100%
+ * - คงเส้นไข่ปลา (…) และปรับความยาวอัตโนมัติให้อยู่ครบ 1 หน้าเสมอ
+ * - ช่อง "เลขที่" และ "วันครบกำหนด" มุมขวาบน และใต้ "ลงชื่อ...ผู้ยืม" คงว่างตามต้นฉบับเสมอ
+ * - แปลงเลขไทย/อารบิกตามสวิตช์รอบจัดซื้อ (ยกเว้นเบอร์โทรศัพท์คงอารบิกตามต้นฉบับ)
+ */
+export function buildKong006Fields(round: ProcurementRoundDTO): Kong006TemplateFields {
   const useThai = round.useThaiDigitsStep12;
   const f = (s: string | number) => formatDigits(s, useThai);
   const signers = getRoundSigners(round);
   const borrower = getRoundBorrower(round);
+  const normalizedCount = round.items.length;
   const loanAmount = round.loanAmount ?? round.budgetLimit;
   const loanMoney = f(formatMoney(loanAmount));
   const loanText = numberToThaiBahtText(loanAmount);
 
-  const contractNoDisplay = round.loanContractNo ? f(round.loanContractNo) : '.................................';
-  const dueDateDisplay = round.loanDueDate ? formatThaiFullDate(round.loanDueDate, useThai) : '...............................';
+  const hasBorrower = Boolean(round.borrowerSnapshot?.fullName?.trim());
+  const nameVal = hasBorrower ? cleanSingleSpace(borrower.fullName) : '…………………';
+  const posVal = hasBorrower
+    ? cleanSingleSpace(borrower.officialPosition || borrower.positionInCenter || '')
+    : '……………………………';
+  const affVal = cleanSingleSpace(borrower.affiliation || 'คณะพยาบาลศาสตร์');
+  const provVal = cleanSingleSpace(borrower.province || 'กรุงเทพมหานคร');
+  // เบอร์โทรศัพท์คงเป็นเลขอารบิกตามต้นฉบับ
+  const phoneVal = cleanSingleSpace(borrower.phone || '') || '………………';
+  const emailVal = cleanSingleSpace(borrower.email || '') || '……………………';
 
-  const frontTable = new Table({
-    width: { size: 9026, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    columnWidths: [6826, 2200],
-    rows: [
-      new TableRow({
-        children: [
-          new TableCell({
-            width: { size: 6826, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run('สัญญาการยืมเงิน', { bold: true, size: 36 })],
-              }),
-              new Paragraph({
-                spacing: { before: 40, line: LINE_SPACING },
-                children: [
-                  run(cleanSingleSpace(`ยื่นต่อ ${borrower.affiliation || 'คณะพยาบาลศาสตร์'}`), { size: 32 }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 2200, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 80, bottom: 80, left: 80, right: 80 },
-            children: [
-              new Paragraph({ children: [run(`เลขที่ ${contractNoDisplay}`, { size: 30 })] }),
-              new Paragraph({
-                spacing: { before: 40 },
-                children: [run(`วันครบกำหนด ${dueDateDisplay}`, { size: 30 })],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 2,
-            width: { size: 9026, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 100, bottom: 100, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                spacing: { before: 20, after: 40, line: LINE_SPACING },
-                children: [
-                  run(
-                    cleanSingleSpace(
-                      f(
-                        `ข้าพเจ้า ${borrower.fullName} ตำแหน่ง ${borrower.officialPosition} สังกัด ${borrower.affiliation} จังหวัด ${borrower.province}`
-                      )
-                    ),
-                    { size: 32 }
-                  ),
-                ],
-              }),
-              new Paragraph({
-                spacing: { before: 20, after: 40, line: LINE_SPACING },
-                children: [
-                  run(
-                    cleanSingleSpace(
-                      `เบอร์โทรศัพท์ (ที่ติดต่อได้) ${borrower.phone || '....................'} E-mail ${borrower.email || '............................'}`
-                    ),
-                    { size: 32 }
-                  ),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.THAI_DISTRIBUTE,
-                spacing: { before: 20, after: 40, line: LINE_SPACING },
-                children: [
-                  run(
-                    cleanSingleSpace(
-                      f(
-                        `มีความประสงค์ขอยืมเงินจาก ${signers.defaultLoanSourceTemplate} ${round.fiscalYear} เพื่อเป็นค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ ดังรายละเอียดต่อไปนี้`
-                      )
-                    ),
-                    { size: 32 }
-                  ),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          new TableCell({
-            width: { size: 6826, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 100, bottom: 100, left: 120, right: 100 },
-            children: [
-              new Paragraph({
-                spacing: { line: LINE_SPACING },
-                children: [
-                  run(f(`ค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${round.items.length} รายการ`), { size: 32 }),
-                ],
-              }),
-              new Paragraph({
-                spacing: { before: 120, line: LINE_SPACING },
-                children: [
-                  run(`(ตัวอักษร) ${loanText}`, { bold: true, size: 32 }),
-                  run('           รวมเงิน (บาท)', { bold: true, size: 32 }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 2200, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.BOTTOM,
-            borders: CELL_BORDERS,
-            margins: { top: 100, bottom: 100, left: 80, right: 100 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [run(loanMoney, { bold: true, size: 34 })],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 2,
-            width: { size: 9026, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 100, bottom: 100, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.THAI_DISTRIBUTE,
-                indent: { firstLine: 500 },
-                spacing: { before: 20, after: 140, line: LINE_SPACING },
-                children: [
-                  run(
-                    cleanSingleSpace(
-                      'ข้าพเจ้าสัญญาว่าจะปฏิบัติตามระเบียบมหาวิทยาลัยเกษตรศาสตร์ว่าด้วยเงินยืมทดรองจ่ายจากเงินรายได้ทุกประการ และจะนำใบสำคัญคู่จ่ายที่ถูกต้องพร้อมทั้งเงินเหลือจ่าย (ถ้ามี) ส่งใช้ภายในระยะเวลาที่กำหนดไว้ตามระเบียบดังกล่าว นับแต่วันครบกำหนดตามสัญญา ถ้าข้าพเจ้าไม่ส่งคืนเงินยืมตามกำหนด วันที่............................. ข้าพเจ้ายินยอมให้หักเงินเดือน ค่าจ้าง บำเหน็จ บำนาญ หรือเงินอื่นใดอันพึงได้จากมหาวิทยาลัยหรือทางราชการ ชดใช้เงินที่ยืมไปจนครบถ้วนได้ทันที'
-                    ),
-                    { size: 30 }
-                  ),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { before: 120, after: 20, line: LINE_SPACING },
-                children: [run('ลงชื่อ ............................................................ ผู้ยืม    วันที่ ..................................................', { size: 32 })],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run(`(${borrower.fullName})`, { size: fitSignerSize(`(${borrower.fullName})`, 52) })],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 2,
-            width: { size: 9026, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 100, bottom: 100, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                children: [run('เสนอ คณบดีคณะพยาบาลศาสตร์', { bold: true, size: 32 })],
-              }),
-              new Paragraph({
-                indent: { firstLine: 500 },
-                spacing: { before: 40, after: 80, line: LINE_SPACING },
-                children: [
-                  run(
-                    f(`ได้ตรวจสอบแล้วเห็นสมควรอนุมัติให้ยืมตามใบยืมฉบับนี้ได้ จำนวน ${loanMoney} บาท (${loanText})`),
-                    { size: 32 }
-                  ),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { before: 100, after: 120, line: LINE_SPACING },
-                children: [run('ลงชื่อ ............................................................    วันที่ ..................................................', { size: 32 })],
-              }),
-              new Paragraph({
-                children: [run('คำอนุมัติ', { bold: true, size: 32 })],
-              }),
-              new Paragraph({
-                indent: { firstLine: 500 },
-                spacing: { before: 40, after: 80, line: LINE_SPACING },
-                children: [
-                  run(
-                    f(`อนุมัติให้ยืมตามเงื่อนไขข้างต้นได้ เป็นเงิน ${loanMoney} บาท (${loanText})`),
-                    { size: 32 }
-                  ),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { before: 100, after: 20, line: LINE_SPACING },
-                children: [run('ลงชื่อ ............................................................ ผู้อนุมัติ    วันที่ ..................................................', { size: 32 })],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 2,
-            width: { size: 9026, type: WidthType.DXA },
-            borders: CELL_BORDERS,
-            margins: { top: 100, bottom: 100, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run('ใบรับเงิน', { bold: true, size: 34 })],
-              }),
-              new Paragraph({
-                indent: { firstLine: 500 },
-                spacing: { before: 40, after: 120, line: LINE_SPACING },
-                children: [
-                  run(
-                    f(`ได้รับเงินยืมจำนวน ${loanMoney} บาท (${loanText}) ไปเป็นการถูกต้องแล้ว`),
-                    { size: 32 }
-                  ),
-                ],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: { before: 80, after: 20, line: LINE_SPACING },
-                children: [run('ลงชื่อ ............................................................ ผู้รับเงิน    วันที่ ..................................................', { size: 32 })],
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
+  // บรรทัด ข้าพเจ้า...ตำแหน่ง... สังกัด...จังหวัด... (ปรับความยาวไข่ปลาให้จบพอดี 2 บรรทัด)
+  const nameSlotW = Math.max(thaiVisualWidth(nameVal) + 3, 20);
+  const line1Used = 6 + nameSlotW + 5 + thaiVisualWidth(posVal);
+  const posDotsLeft = line1Used > 70 ? 1 : 2;
+  const nameDots = line1Used > 70 ? 1 : Math.max(1, Math.round((nameSlotW - thaiVisualWidth(nameVal)) / 3));
+  const line1Str = `ข้าพเจ้า${'…'.repeat(nameDots)}${nameVal}${'…'.repeat(nameDots)}ตำแหน่ง${'…'.repeat(posDotsLeft)}${posVal}`;
 
-  const backCols = [726, 1300, 1900, 1300, 1300, 1400, 1100];
-  const backHeader = new TableRow({
-    tableHeader: true,
-    children: ['ครั้งที่', 'วัน เดือน ปี', 'เงินสด หรือใบสำคัญ', 'จำนวนเงิน', 'คงค้าง', 'ลายมือชื่อผู้รับ', 'ใบรับเลขที่'].map(
-      (h, i) =>
-        new TableCell({
-          width: { size: backCols[i], type: WidthType.DXA },
-          verticalAlign: VerticalAlign.CENTER,
-          borders: CELL_BORDERS,
-          margins: { top: 60, bottom: 60, left: 40, right: 40 },
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [run(h, { bold: true, size: 28 })],
-            }),
-          ],
-        })
+  const affSlot = padEllipsisAround(affVal, 36, 0.18, 2);
+  const provSlot = padEllipsisAround(provVal, 34, 0.2, 2);
+  const line2Str = `สังกัด${affSlot}จังหวัด${provSlot}`;
+  const borrowerInfoLine = `${line1Str} ${line2Str}`;
+
+  const sourceYearText = cleanSingleSpace(f(`${signers.defaultLoanSourceTemplate} ${round.fiscalYear}`));
+  const purposeText = cleanSingleSpace(f(`จัดซื้อ${round.materialCategory} จำนวน ${normalizedCount} รายการ`));
+
+  return {
+    FORM_CODE: f('แบบ กง.006'),
+    PAGE_1: f('1'),
+    PAGE_2: f('2'),
+    LINE_SUBMIT_TO: `ยื่นต่อ${padEllipsisAround(affVal, 52, 0.35, 3)}`,
+    LINE_BORROWER_INFO: borrowerInfoLine,
+    LINE_CONTACT_INFO: `เบอร์โทรศัพท์ (ที่ติดต่อได้) ${padEllipsisAround(phoneVal, 22, 0.25, 2)}E-mail${padEllipsisAround(emailVal, 26, 0.25, 2)}`,
+    LINE_LOAN_SOURCE: `มีความประสงค์ขอยืมเงินจาก${padEllipsisAround(sourceYearText, 62, 0.15, 2)}`,
+    LINE_LOAN_PURPOSE: `เพื่อเป็นค่าใช้จ่ายในการ${padEllipsisAround(purposeText, 48, 0.28, 2)}ดังรายละเอียดต่อไปนี้`,
+    LINE_ITEM_DESC: cleanSingleSpace(
+      f(`ค่าใช้จ่ายในการจัดซื้อ${round.materialCategory} จำนวน ${normalizedCount} รายการ`)
     ),
+    LINE_ITEM_WORDS: `(ตัวอักษร)${padEllipsisAround(loanText, 41, 0.45, 2)}รวมเงิน (บาท)`,
+    LOAN_MONEY: loanMoney,
+    LINE_VERIFY_AMOUNT: `ได้ตรวจสอบแล้วเห็นสมควรอนุมัติให้ยืมตามใบยืมฉบับนี้ได้ จำนวน${padEllipsisAround(loanMoney, 26, 0.45, 2)}บาท`,
+    LINE_WORDS_PAREN: `(${padEllipsisAround(loanText, 37, 0.35, 3)})`,
+    LINE_APPROVE_AMOUNT: `อนุมัติให้ยืมตามเงื่อนไขข้างต้นได้ เป็นเงิน${padEllipsisAround(loanMoney, 40, 0.4, 2)}บาท`,
+    LINE_RECEIPT_AMOUNT: `ได้รับเงินยืมจำนวน${padEllipsisAround(loanMoney, 20, 0.45, 2)}บาท (${padEllipsisAround(loanText, 35, 0.4, 2)})`,
+    NOTE_1_BODY: f('(1) ยื่นต่อ ผู้อำนวยการกองคลัง หัวหน้างานคลัง หัวหน้าแผนกคลัง หรือตำแหน่งอื่นใดที่ปฏิบัติงานเช่นเดียวกันแล้วแต่กรณี'),
+    NOTE_2: f('(2) ให้ระบุชื่อส่วนงานหรือหน่วยงานที่จ่ายเงินยืม'),
+    NOTE_3: f('(3) ระบุวัตถุประสงค์ที่จะนำเงินยืมไปใช้จ่าย'),
+    NOTE_4: f('(4) เสนอต่อผู้มีอำนาจอนุมัติ'),
+    PRINT_COPIES: f('พิมพ์ 3 ชุด'),
+  };
+}
+
+export async function generateStep2Kong006DocxBlob(round: ProcurementRoundDTO): Promise<Blob> {
+  const fields = buildKong006Fields(round);
+  const res = await fetch('/templates/kong006-template.docx');
+  if (!res.ok) {
+    throw new Error('ไม่สามารถโหลดไฟล์แม่แบบสัญญาการยืมเงิน (แบบ กง.006) ได้');
+  }
+  const templateBuffer = await res.arrayBuffer();
+  const zip = await JSZip.loadAsync(templateBuffer);
+
+  const patchXmlFile = async (xmlPath: string) => {
+    const file = zip.file(xmlPath);
+    if (!file) return;
+    let xml = await file.async('string');
+    for (const [key, val] of Object.entries(fields)) {
+      const token = `{{${key}}}`;
+      if (xml.includes(token)) {
+        xml = xml.split(token).join(escapeXmlText(val));
+      }
+    }
+    zip.file(xmlPath, xml);
+  };
+
+  await Promise.all([
+    patchXmlFile('word/document.xml'),
+    patchXmlFile('word/header1.xml'),
+    patchXmlFile('word/header2.xml'),
+  ]);
+
+  return zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    compression: 'DEFLATE',
   });
-
-  const blankRows = Array.from({ length: 20 }).map(
-    () =>
-      new TableRow({
-        height: { value: 420, rule: 'atLeast' },
-        children: backCols.map(
-          (w) =>
-            new TableCell({
-              width: { size: w, type: WidthType.DXA },
-              borders: CELL_BORDERS,
-              children: [new Paragraph({ children: [run('', { size: 28 })] })],
-            })
-        ),
-      })
-  );
-
-  const backTable = new Table({
-    width: { size: 9026, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    columnWidths: backCols,
-    rows: [backHeader, ...blankRows],
-  });
-
-  const doc = new Document({
-    sections: [
-      {
-        properties: {
-          page: {
-            size: { width: 11906, height: 16838 },
-            margin: { top: 540, right: 1440, bottom: 540, left: 1440 },
-          },
-        },
-        headers: {
-          default: new Header({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run('- 1 -', { size: 28 })],
-              }),
-            ],
-          }),
-        },
-        footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run('(ด้านหน้า)', { size: 28 })],
-              }),
-            ],
-          }),
-        },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.RIGHT,
-            spacing: { before: 0, after: 60 },
-            children: [run(f('แบบ กง.006'), { bold: true, size: 32 })],
-          }),
-          frontTable,
-        ],
-      },
-      {
-        properties: {
-          page: {
-            size: { width: 11906, height: 16838 },
-            margin: { top: 540, right: 1440, bottom: 540, left: 1440 },
-          },
-        },
-        headers: {
-          default: new Header({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run('- 2 -', { size: 28 })],
-              }),
-            ],
-          }),
-        },
-        footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [run('(ด้านหลัง)', { size: 28 })],
-              }),
-            ],
-          }),
-        },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 40, after: 120 },
-            children: [run('รายการส่งใช้เงินยืม', { bold: true, size: 34 })],
-          }),
-          backTable,
-          new Paragraph({
-            spacing: { before: 140, after: 20, line: LINE_SPACING },
-            children: [
-              run('หมายเหตุ ', { bold: true, size: 28 }),
-              run(f('(1) ยื่นต่อ ผู้อำนวยการกองคลัง หัวหน้างานคลัง หัวหน้าแผนกคลัง หรือตำแหน่งอื่นใดที่ปฏิบัติงานเช่นเดียวกันแล้วแต่กรณี'), { size: 28 }),
-            ],
-          }),
-          new Paragraph({
-            indent: { left: 960 },
-            spacing: { before: 10, after: 10, line: LINE_SPACING },
-            children: [run(f('(2) ให้ระบุชื่อส่วนงานหรือหน่วยงานที่จ่ายเงินยืม'), { size: 28 })],
-          }),
-          new Paragraph({
-            indent: { left: 960 },
-            spacing: { before: 10, after: 10, line: LINE_SPACING },
-            children: [run(f('(3) ระบุวัตถุประสงค์ที่จะนำเงินยืมไปใช้จ่าย'), { size: 28 })],
-          }),
-          new Paragraph({
-            indent: { left: 960 },
-            spacing: { before: 10, after: 60, line: LINE_SPACING },
-            children: [run(f('(4) เสนอต่อผู้มีอำนาจอนุมัติ'), { size: 28 })],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.RIGHT,
-            children: [run(f('พิมพ์ 3 ชุด'), { bold: true, size: 30 })],
-          }),
-        ],
-      },
-    ],
-  });
-
-  return Packer.toBlob(doc);
 }
 
 // ============================================================================

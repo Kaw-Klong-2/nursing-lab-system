@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797161439.0286636,
-    "seen": 1797161560.8199034,
-    "ast_hash": "f763d05a352eab9109050f0e43577ac7",
+    "mtime": 1797186187.1350367,
+    "seen": 1797186289.5901964,
+    "ast_hash": "3df5dcb381e43c60bb98deffd9799522",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   "src/app/courses/page.tsx": {
-    "mtime": 1797066789.2637844,
-    "seen": 1797069588.1707578,
-    "ast_hash": "5e9f5723b7a57085f3d9933a61011fa1",
+    "mtime": 1797186135.3506904,
+    "seen": 1797186289.5908246,
+    "ast_hash": "2d015da31cf9424430cfa783e09052a4",
     "semantic_hash": ""
   },
   "src/app/dispense/page.tsx": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "src/lib/version.ts": {
-    "mtime": 1797161439.0325694,
-    "seen": 1797161560.8203466,
-    "ast_hash": "ced7b4a139dd67a8e5ba0353537cd7ca",
+    "mtime": 1797186187.138379,
+    "seen": 1797186289.591299,
+    "ast_hash": "539eede49022ea79af17509a2edbf2ae",
     "semantic_hash": ""
   },
   "src/lib/viewer-guard.ts": {
@@ -3240,15 +3240,15 @@
     "semantic_hash": ""
   },
   "LIBRARY_CATALOG.md": {
-    "mtime": 1797153435.9587352,
-    "seen": 1797153631.633963,
-    "ast_hash": "b607dc2d9686b58a960bb4419937e43e",
+    "mtime": 1797186181.6159227,
+    "seen": 1797186289.5920086,
+    "ast_hash": "0a11644cf3ec14442e34fe2c0d6d7a25",
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797161436.967945,
-    "seen": 1797161560.8206348,
-    "ast_hash": "cecf1dd9d910f6295aac18f240a37aa2",
+    "mtime": 1797186198.1438406,
+    "seen": 1797186289.5920112,
+    "ast_hash": "a82382cf18bbf9aec3b14db176306300",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -4143,6 +4143,24 @@
     "mtime": 1797153110.5864878,
     "seen": 1797153631.6341028,
     "ast_hash": "a1aa0d1db10062fcc48937500050862c",
+    "semantic_hash": ""
+  },
+  "src/app/api/courses/consumable-memo-config/route.ts": {
+    "mtime": 1797185982.1478136,
+    "seen": 1797186289.590572,
+    "ast_hash": "ff1b3260d028a81e47229aea94492e67",
+    "semantic_hash": ""
+  },
+  "src/components/courses/CourseConsumableMemoModal.tsx": {
+    "mtime": 1797186111.749161,
+    "seen": 1797186289.5909655,
+    "ast_hash": "da14fb74ef04dddc3e2ae06164f00fd9",
+    "semantic_hash": ""
+  },
+  "src/lib/course-consumable-memo-docx.ts": {
+    "mtime": 1797185953.133067,
+    "seen": 1797186289.5911856,
+    "ast_hash": "0120c8f35b4c9d2c4cd32c23d372f1dc",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -19,6 +19,7 @@ import {
   ChevronRight,
   PieChart,
   FileSpreadsheet,
+  FileText,
   Building,
   ShieldAlert,
   Edit3,
@@ -33,6 +34,7 @@ import ExcelJS from 'exceljs';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import CourseEnrollmentModal from '@/components/courses/CourseEnrollmentModal';
 import CourseBreakdownModal from '@/components/courses/CourseBreakdownModal';
+import CourseConsumableMemoModal from '@/components/courses/CourseConsumableMemoModal';
 import { formatUserName, formatTeacherName, getExporterSignatureInfo } from '@/lib/user-utils';
 import { formatTermName, toLegacySemesterCode } from '@/lib/academicTerm';
 import { escapeHtml } from '@/lib/html-escape';
@@ -104,6 +106,7 @@ export default function CoursesPage() {
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [showEnrollmentModal, setShowEnrollmentModal] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
+  const [showConsumableMemoModal, setShowConsumableMemoModal] = useState(false);
   const [breakdownDefaultTab, setBreakdownDefaultTab] = useState<'subgroups' | 'items' | 'records' | 'manage'>('subgroups');
 
   const fetchCourses = async () => {
@@ -872,6 +875,18 @@ export default function CoursesPage() {
             <BarChart3 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span>รายงานภาพรวมคณะ</span>
           </a>
+          {/* Admin-Only Official Consumable Usage Summary Memo */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowConsumableMemoModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/60 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 text-xs font-bold border border-violet-200 dark:border-violet-800 shadow-sm transition cursor-pointer"
+              title="ออกบันทึกข้อความสรุปการใช้วัสดุสิ้นเปลือง (Word .docx / A4) และเอกสารแนบหลายรายวิชา (เฉพาะแอดมิน)"
+            >
+              <FileText className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+              <span>ออกบันทึกข้อความสรุปวัสดุ</span>
+            </button>
+          )}
           {/* Export Excel (.xlsx) */}
           <button
             onClick={handleExportExcel}
@@ -1953,6 +1968,16 @@ export default function CoursesPage() {
         onClose={() => setShowBreakdownModal(false)}
         onUpdated={fetchCourses}
       />
+
+      {/* Admin-Only Official Consumable Usage Summary Memo Modal */}
+      {isAdmin && (
+        <CourseConsumableMemoModal
+          isOpen={showConsumableMemoModal}
+          onClose={() => setShowConsumableMemoModal(false)}
+          courses={courses}
+          currentTerm={currentTerm}
+        />
+      )}
     </div>
   );
 }

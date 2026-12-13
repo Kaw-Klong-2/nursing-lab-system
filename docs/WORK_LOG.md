@@ -17,6 +17,20 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-14] เพิ่มระบบออกบันทึกข้อความและเอกสารแนบสรุปการใช้วัสดุสิ้นเปลืองรายวิชาเฉพาะแอดมินในหน้าจัดการรายวิชาต้นทุน (`/courses`) (`v2.16.0`)
+- **หมวดหมู่**: Courses Cost Analytics — Admin-Only Consumable Summary Memo & Multi-Course Attachment (`v2.16.0`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.3` -> `v2.16.0`)**: รัน `node scripts/version-bump.mjs minor`
+  - **ไลบรารีสร้างเอกสารทางการ (`src/lib/course-consumable-memo-docx.ts`)**:
+    - บันทึกข้อความ Word (`.docx`) ตามแบบฟอร์มต้นฉบับคณะพยาบาลศาสตร์และระเบียบสารบรรณ A4 (`TH SarabunPSK`, ขอบ `1.0/2.0/0.6/2.5 ซม.`, ตรา มก., หัวเรื่อง `29pt Bold`, หัวข้อ `20pt Bold`, เนื้อความ `16pt`, ย่อหน้า `2.5 ซม.`, จัดกระจาย `Thai Distributed`, ชื่อผู้ลงนาม 4 ขั้นตอนไม่ตกบรรทัด)
+    - พรีวิวกระดาษ A4 จริง (`210×297 มม.`) พร้อมโหมดตรวจทานสีม่วง (`#7c3aed`) และส่งออก/พิมพ์เป็นสีดำล้วน 100%
+    - เอกสารแนบตารางสรุปรายการใช้วัสดุสิ้นเปลืองหลายรายวิชา ทั้ง **A4 Print/PDF** (หัวตารางสะอาดไร้สีพื้นหลัง + ตารางสรุปภาพรวม + แยกรายวิชา + ระบุวัสดุบริจาคไม่คิดมูลค่า) และ **Excel (`.xlsx`)** แยกชีต `สรุปรวมทุกวิชา` + 1 ชีตต่อรายวิชา
+    - แยกสวิตช์รูปแบบตัวเลขอิสระ 2 ส่วนตามข้อตกลง: **บันทึกข้อความ** ค่าเริ่มต้นเป็น **เลขไทย** (สลับอารบิกได้) และ **ตารางเอกสารแนบแต่ละรายวิชา** ค่าเริ่มต้นคงเป็น **เลขอารบิก** (เปลี่ยนเป็นเลขไทยได้)
+  - **API เก็บค่าตั้งต้นเฉพาะแอดมิน (`src/app/api/courses/consumable-memo-config/route.ts`)**: ล็อกสิทธิ์ `ADMIN` ทั้ง `GET` และ `PUT` บันทึกค่าตั้งต้นข้อความ/ผู้ลงนามลง `ActivityLog` (`entityType: 'COURSE_CONSUMABLE_MEMO_CONFIG'`) โดยไม่ต้องแก้ไข Prisma Schema
+  - **UI Modal และปุ่มเฉพาะแอดมิน (`src/components/courses/CourseConsumableMemoModal.tsx`, `src/app/courses/page.tsx`)**: เพิ่มปุ่ม **"ออกบันทึกข้อความสรุปวัสดุ"** เฉพาะ `isAdmin` เลือกภาคเรียน/ปีการศึกษา, ติ๊กเลือกหลายรายวิชาพร้อมกัน (ติ๊กอัตโนมัติเฉพาะวิชาที่มีเบิกใช้จริง), คำนวณยอดรวม + คำอ่านบาท/สตางค์อัตโนมัติ, ตรวจจับวัสดุบริจาค (0 บาท) อัตโนมัติ และเลือกชื่อผู้ลงนามจากฐานข้อมูลบุคลากร (`/api/users?role=APPROVER`) ได้
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/course-consumable-memo-docx.ts`, `src/app/api/courses/consumable-memo-config/route.ts`, `src/components/courses/CourseConsumableMemoModal.tsx`, `src/app/courses/page.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-13] ปรับหัวข้อ "เรื่อง" บันทึกเปิด-ปิดแอร์ให้อยู่แถวเดียวเมื่อเป็นเดือนเดียว และขึ้นบรรทัดใหม่ตรงแนวเมื่อเป็น 2 เดือนขึ้นไป (`v2.15.3`)
 - **หมวดหมู่**: Air Conditioning Memo Subject Layout (`v2.15.3`)
 - **สิ่งที่ดำเนินการ**:

@@ -17,6 +17,14 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] ปรับหัวข้อ "เรื่อง" บันทึกเปิด-ปิดแอร์ให้อยู่แถวเดียวเมื่อเป็นเดือนเดียว และขึ้นบรรทัดใหม่ตรงแนวเมื่อเป็น 2 เดือนขึ้นไป (`v2.15.3`)
+- **หมวดหมู่**: Air Conditioning Memo Subject Layout (`v2.15.3`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.2` -> `v2.15.3`)**: รัน `node scripts/version-bump.mjs patch`
+  - **Smart Subject Line Wrap (`src/lib/ac-memo-docx.ts`)**: เพิ่ม `shouldWrapAcSubjectPeriod()` — หากเลือกเดือนเดียวและยาวไม่เกิน 1 บรรทัด A4 จะต่อ `ประจำเดือน ...` ไว้บนแถวเดียวกับหัวข้อเรื่องทันที แต่หากเป็น 2 เดือนขึ้นไป (มีคำว่า `ถึง`) หรือชื่อเรื่องยาวเกิน 1 บรรทัด จะยกท่อน `ประจำเดือน ...` ลงบรรทัดที่ 2 เยื้องตรงแนวตัวแรกหลังคำว่า `เรื่อง` เป๊ะด้วย Hanging Indent + Tab Stop (ใน Word `.docx`) และ Flex Baseline Layout (ในพรีวิว A4/Print PDF)
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/ac-memo-docx.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-13] ปรับบันทึกข้อความการเปิด-ปิดแอร์ให้เป็นกระดาษ A4 เต็มสัดส่วน (210×297 มม.) ตามระเบียบงานสารบรรณตรงกันทั้ง Word, พรีวิว และ PDF (`v2.15.2`)
 - **หมวดหมู่**: Air Conditioning Memo — Official Saraban A4 Layout Standard (`v2.15.2`)
 - **สิ่งที่ดำเนินการ**:

@@ -236,6 +236,35 @@ function getBorderConfig(showBorder: boolean) {
   return { style: BorderStyle.SINGLE, size: 4, color: '475569' };
 }
 
+/**
+ * นับความกว้างตัวอักษรภาษาไทยเชิงสายตา (ไม่นับสระลอย/วรรณยุกต์) เพื่อตัดสินใจตัดบรรทัดหัวข้อ "เรื่อง"
+ */
+function acThaiVisualLen(text: string): number {
+  let w = 0;
+  for (const ch of String(text || '')) {
+    const code = ch.charCodeAt(0);
+    if (
+      code === 0x0e31 ||
+      (code >= 0x0e34 && code <= 0x0e3a) ||
+      (code >= 0x0e47 && code <= 0x0e4e)
+    ) {
+      continue;
+    }
+    w += ch === ' ' ? 0.5 : 1;
+  }
+  return w;
+}
+
+/**
+ * หากเป็นช่วง 2 เดือนขึ้นไป (มีคำว่า "ถึง") หรือหัวข้อเรื่องยาวเกิน 1 บรรทัด A4
+ * ให้ยกท่อน "ประจำเดือน ..." ลงบรรทัดที่ 2 เยื้องตรงแนวข้อความหลังคำว่า "เรื่อง"
+ * หากเป็นเดือนเดียวและยาวไม่เกิน 1 บรรทัด ให้อยู่แถวเดียวกันเลย
+ */
+function shouldWrapAcSubjectPeriod(subject1: string, periodText: string): boolean {
+  if (periodText.includes('ถึง')) return true;
+  return acThaiVisualLen(`${subject1} ประจำเดือน ${periodText}`) > 74;
+}
+
 function fitAcSignerSize(text: string, maxCharsAt16pt = 42): number {
   const len = (text || '').trim().length;
   if (len <= maxCharsAt16pt) return 32; // 16pt
@@ -534,6 +563,28 @@ export async function generateAcMemoDocxBlob(
     ],
   });
 
+  const wrapSubjectPeriod = shouldWrapAcSubjectPeriod(subject1, periodFormatted);
+
+  const subjectParagraph = wrapSubjectPeriod
+    ? new Paragraph({
+        indent: { left: 720, hanging: 720 },
+        tabStops: [{ type: TabStopType.LEFT, position: 720 }],
+        spacing: { before: 0, after: 140, line: 240 },
+        children: [
+          makeRun('เรื่อง', { bold: true, size: 40 }),
+          new TextRun({ text: '\t', font: TH_SARABUN_FONT, size: 32 }),
+          makeRun(subject1, { size: 32 }),
+          new TextRun({ text: `ประจำเดือน ${periodFormatted}`, break: 1, font: TH_SARABUN_FONT, size: 32 }),
+        ],
+      })
+    : new Paragraph({
+        spacing: { before: 0, after: 140, line: 240 },
+        children: [
+          makeRun('เรื่อง  ', { bold: true, size: 40 }),
+          makeRun(`${subject1} ประจำเดือน ${periodFormatted}`, { size: 32 }),
+        ],
+      });
+
   const provenance = getDocumentProvenanceMeta('AC Operation Memo');
   const doc = new Document({
     creator: provenance.creator,
@@ -583,18 +634,7 @@ export async function generateAcMemoDocxBlob(
               makeRun(formattedDate, { size: 32 }),
             ],
           }),
-          new Paragraph({
-            spacing: { before: 0, after: 0, line: 240 },
-            children: [
-              makeRun('เรื่อง  ', { bold: true, size: 40 }),
-              makeRun(subject1, { size: 32 }),
-            ],
-          }),
-          new Paragraph({
-            indent: { left: 720 }, // เยื้องตรงแนวข้อความหลังคำว่า "เรื่อง  " (20pt)
-            spacing: { before: 0, after: 140, line: 240 },
-            children: [makeRun(`ประจำเดือน ${periodFormatted}`, { size: 32 })],
-          }),
+          subjectParagraph,
           new Paragraph({
             spacing: { before: 60, after: 80, line: 240 },
             children: [
@@ -670,6 +710,9 @@ export function buildAcMemoPrintHtml(
 
   const formattedDate = escapeHtml(formatDigits(docDateText, config.useThaiDigits));
   const periodFormatted = d(periodText);
+  const subject1Clean = cleanAcSingleSpace(formatDigits(config.subjectLine1, config.useThaiDigits));
+  const periodClean = cleanAcSingleSpace(formatDigits(periodText, config.useThaiDigits));
+  const wrapSubjectPeriod = shouldWrapAcSubjectPeriod(subject1Clean, periodClean);
   const docNum = d(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`);
   const step1Label = escapeHtml(formatDigits('๑. เรียน', config.useThaiDigits));
   const step2Label = escapeHtml(formatDigits('๒. เรียน', config.useThaiDigits));
@@ -766,10 +809,19 @@ export function buildAcMemoPrintHtml(
       font-weight: 700;
       font-size: 16pt;
     }
-    .subject-line2 {
-      padding-left: 1.28cm;
+    .meta-subject {
+      display: flex;
+      align-items: baseline;
       margin-bottom: 10px;
       line-height: 1.32;
+    }
+    .meta-subject-label {
+      flex-shrink: 0;
+      white-space: pre;
+    }
+    .meta-subject-body {
+      flex: 1;
+      min-width: 0;
     }
     .memo-recipient {
       margin-bottom: 6px;
@@ -857,10 +909,14 @@ export function buildAcMemoPrintHtml(
       <div><span class="meta-label">ที่</span>&nbsp;&nbsp;${dyn(docNum)}</div>
       <div><span class="meta-label">วันที่</span>&nbsp;&nbsp;<span style="white-space: pre;">${dyn(formattedDate)}</span></div>
     </div>
-    <div class="meta-row">
-      <span class="meta-label">เรื่อง</span>&nbsp;&nbsp;${d(config.subjectLine1)}
+    <div class="meta-subject">
+      <span class="meta-subject-label"><span class="meta-label">เรื่อง</span>&nbsp;&nbsp;</span>
+      <div class="meta-subject-body">${
+        wrapSubjectPeriod
+          ? `<div>${escapeHtml(subject1Clean)}</div><div>ประจำเดือน ${dyn(periodFormatted)}</div>`
+          : `${escapeHtml(subject1Clean)} ประจำเดือน ${dyn(periodFormatted)}`
+      }</div>
     </div>
-    <div class="subject-line2">ประจำเดือน ${dyn(periodFormatted)}</div>
 
     <div class="memo-recipient">
       <span class="step-label">${step1Label}</span>&nbsp;&nbsp;${d(config.recipient1)}

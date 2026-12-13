@@ -22,11 +22,9 @@ import {
   type MonthlyAcApiPayload,
   buildAcMemoPrintHtml,
   buildMultiMonthAcAttachmentPrintHtml,
-  cleanAcSingleSpace,
   DEFAULT_AC_MEMO_CONFIG,
   downloadAcMemoDocx,
   enumerateMonthRange,
-  formatDigits,
   formatMemoDateText,
   formatThaiPeriodText,
   THAI_MONTHS,
@@ -209,6 +207,15 @@ export default function AcMemoModal({
     [startMonth, startYear, endMonth, endYear]
   );
 
+  const previewHtml = useMemo(() => {
+    if (!isOpen) return '';
+    return buildAcMemoPrintHtml(
+      { config, periodText, docDateText },
+      '/images/ku-seal.png',
+      { highlightDynamic, autoPrint: false }
+    );
+  }, [isOpen, config, periodText, docDateText, highlightDynamic]);
+
   const updateField = <K extends keyof AcMemoConfig>(key: K, value: AcMemoConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }));
     setSaveMessage(null);
@@ -303,7 +310,6 @@ export default function AcMemoModal({
   if (!isOpen) return null;
 
   const yearChoices = Array.from({ length: 6 }, (_, idx) => currentYear - 2 + idx);
-  const d = (val: string) => formatDigits(val, config.useThaiDigits);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
@@ -916,15 +922,15 @@ export default function AcMemoModal({
             </div>
           </div>
 
-          {/* Right Side: Live A4 Paper Preview */}
-          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-950 p-3 sm:p-5 overflow-y-auto flex flex-col items-center gap-3">
+          {/* Right Side: Live True A4 Paper Preview (210x297mm Saraban Standard) */}
+          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-950 flex flex-col overflow-hidden">
             {/* Proofreading Mode Toggle Bar */}
-            <div className="w-full max-w-[660px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+            <div className="px-4 py-2.5 border-b border-slate-300/70 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                ตัวอย่างเอกสาร A4{' '}
+                พรีวิวกระดาษ A4 จริง (210×297 มม. ตามระเบียบสารบรรณ){' '}
                 {highlightDynamic && (
                   <span className="text-violet-600 dark:text-violet-400">
-                    • สีม่วงคือจุดที่เปลี่ยนในแต่ละรอบ (ตอนดาวน์โหลด/พิมพ์เป็นสีดำล้วน)
+                    • สีม่วงคือจุดที่เปลี่ยนในแต่ละรอบ
                   </span>
                 )}
               </div>
@@ -948,149 +954,12 @@ export default function AcMemoModal({
               </button>
             </div>
 
-            <div
-              className="w-full max-w-[660px] bg-white text-black shadow-xl border border-slate-300 rounded-sm px-8 py-7 sm:px-11 sm:py-9 select-text"
-              style={{
-                fontFamily: "'TH SarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif",
-                fontSize: '13.5px',
-                lineHeight: 1.48,
-              }}
-            >
-              {/* Top Header Row */}
-              <div className="grid grid-cols-[56px_1fr_56px] items-end mb-2">
-                <div>
-                  <img
-                    src="/images/ku-seal.png"
-                    alt="ตราประจำมหาวิทยาลัยเกษตรศาสตร์"
-                    className="w-14 h-14 object-contain"
-                  />
-                </div>
-                <div className="text-center font-bold text-[24px] leading-none pb-1">
-                  บันทึกข้อความ
-                </div>
-                <div className="text-right text-[13px] font-bold text-red-600 self-start">
-                  {config.urgencyLevel ? d(config.urgencyLevel) : ''}
-                </div>
-              </div>
-
-              {/* Metadata Fields */}
-              <div className="space-y-0.5">
-                <div>
-                  <span className="font-bold">ส่วนงาน</span>&nbsp;&nbsp;{cleanAcSingleSpace(d(config.departmentLine))}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <span className="font-bold">ที่</span>&nbsp;&nbsp;
-                    <span className={highlightDynamic ? 'text-violet-600' : ''}>
-                      {cleanAcSingleSpace(d(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`))}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="font-bold">วันที่</span>&nbsp;&nbsp;
-                    <span className={`whitespace-pre ${highlightDynamic ? 'text-violet-600' : ''}`}>
-                      {d(docDateText)}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <span className="font-bold">เรื่อง</span>&nbsp;&nbsp;{cleanAcSingleSpace(d(config.subjectLine1))}
-                </div>
-                <div className="pl-9 mb-3">
-                  ประจำเดือน{' '}
-                  <span className={highlightDynamic ? 'text-violet-600' : ''}>
-                    {cleanAcSingleSpace(d(periodText))}
-                  </span>
-                </div>
-              </div>
-
-              {/* Body */}
-              <div className="mb-1.5">
-                <span className="font-bold">{d('๑. เรียน')}</span>&nbsp;&nbsp;{cleanAcSingleSpace(d(config.recipient1))}
-              </div>
-              <p
-                className="indent-9 mb-1"
-                style={{ textAlign: 'justify', textJustify: 'inter-character' }}
-              >
-                {cleanAcSingleSpace(d(config.paragraph1))}
-              </p>
-              <p
-                className="indent-9 mb-1"
-                style={{ textAlign: 'justify', textJustify: 'inter-character' }}
-              >
-                {cleanAcSingleSpace(d(config.paragraph2Prefix))}{' '}
-                <span className={highlightDynamic ? 'text-violet-600' : ''}>
-                  {cleanAcSingleSpace(d(periodText))}
-                </span>{' '}
-                {cleanAcSingleSpace(d(config.paragraph2Suffix))}
-              </p>
-              <p className="indent-9 mt-2.5 mb-3">{cleanAcSingleSpace(d(config.closingText))}</p>
-
-              {/* 4-Step Signatory Table */}
-              <table className="w-full border-collapse table-fixed">
-                <colgroup>
-                  <col style={{ width: '47%' }} />
-                  <col style={{ width: '53%' }} />
-                </colgroup>
-                <tbody>
-                  <tr>
-                    <td></td>
-                    <td className="pt-5 pb-3 text-center align-top">
-                      <div className={highlightDynamic ? 'text-violet-600' : ''}>{d(config.signer1Name)}</div>
-                      <div className={highlightDynamic ? 'text-violet-600' : ''}>{d(config.signer1Title)}</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td
-                      className={`p-2 align-top ${
-                        config.showSignatureBorders ? 'border border-slate-600' : ''
-                      }`}
-                    >
-                      <div>
-                        <span className="font-bold">{d('๒. เรียน')}</span>&nbsp;&nbsp;
-                        {d(config.signer2Recipient)}
-                      </div>
-                      <div className="pl-6">{d(config.signer2Through)}</div>
-                      <div className="pl-6">{d(config.signer2Note)}</div>
-                      <div className="mt-7 text-center">
-                        <div>{d(config.signer2Name)}</div>
-                        <div>{d(config.signer2Title)}</div>
-                      </div>
-                    </td>
-                    <td
-                      className={`p-2 align-top ${
-                        config.showSignatureBorders ? 'border border-slate-600' : ''
-                      }`}
-                    >
-                      <div>
-                        <span className="font-bold">{d('๓. เรียน')}</span>&nbsp;&nbsp;
-                        {d(config.signer3Recipient)}
-                      </div>
-                      <div className="pl-6">{d(config.signer3Note)}</div>
-                      <div className="pl-6 select-none">&nbsp;</div>
-                      <div className="mt-7 text-center">
-                        <div>{d(config.signer3Name)}</div>
-                        <div>{d(config.signer3Title)}</div>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td
-                      colSpan={2}
-                      className={`p-2 align-top ${
-                        config.showSignatureBorders ? 'border border-slate-600' : ''
-                      }`}
-                    >
-                      <div className="font-bold">
-                        {d('๔.')} {d(config.signer4Action)}
-                      </div>
-                      <div className="mt-7 w-[47%] text-center whitespace-nowrap">
-                        <div>{d(config.signer4Name)}</div>
-                        <div>{d(config.signer4Title)}</div>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="flex-1 min-h-[420px] overflow-hidden bg-slate-200 dark:bg-slate-950">
+              <iframe
+                title="ตัวอย่างบันทึกข้อความ A4 ตามระเบียบสารบรรณ"
+                srcDoc={previewHtml}
+                className="w-full h-full border-0"
+              />
             </div>
           </div>
         </div>

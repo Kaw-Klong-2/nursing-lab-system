@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] ปรับบันทึกข้อความการเปิด-ปิดแอร์ให้เป็นกระดาษ A4 เต็มสัดส่วน (210×297 มม.) ตามระเบียบงานสารบรรณตรงกันทั้ง Word, พรีวิว และ PDF (`v2.15.2`)
+- **หมวดหมู่**: Air Conditioning Memo — Official Saraban A4 Layout Standard (`v2.15.2`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.1` -> `v2.15.2`)**: รัน `node scripts/version-bump.mjs patch`
+  - **มาตรฐานระเบียบงานสารบรรณครบทุกจุด (`src/lib/ac-memo-docx.ts`)**: คงระยะขอบแบบฟอร์มคณะฯ (ซ้าย `2.5 ซม.` / ขวา `2.0 ซม.` / บน `1.0 ซม.` / ล่าง `0.6 ซม.`), ตรา มก. `1.5 ซม.`, คำว่า `บันทึกข้อความ` **29pt หนา**, หัวข้อ `ส่วนงาน / ที่ / วันที่ / เรื่อง` **20pt หนา** (เยื้องบรรทัด `ประจำเดือน ...` ตรงแนวหลังคำว่า `เรื่อง`), เนื้อความ **16pt** + **ย่อหน้า `2.5 ซม.`** (`1417 DXA`) + `Thai Distributed` และปรับตารางผู้ลงนาม 4 ขั้นตอน (`fitAcSignerSize` + `cantSplit` + `keepLines` + `white-space: nowrap`) ไม่ให้ชื่อผู้ลงนามตกบรรทัด
+  - **รวมพรีวิว A4 กับหน้าพิมพ์เป็นแหล่งเดียว (`src/components/ac/AcMemoModal.tsx`)**: เปลี่ยนพรีวิวใน `AcMemoModal` จากกล่อง JSX แคบมาใช้ `<iframe>` แสดงกระดาษ A4 จริง `210×297 มม.` (ปรับสเกลพอดีจออัตโนมัติ) จาก `buildAcMemoPrintHtml(..., { highlightDynamic, autoPrint: false })` เพื่อให้พรีวิว A4, หน้าสั่งพิมพ์ PDF และไฟล์ Word (`.docx`) จัดวางตรงกัน 100% พร้อมสวิตช์โหมดตรวจทานสีม่วง
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/ac-memo-docx.ts`, `src/components/ac/AcMemoModal.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-13] อัปเกรดบันทึกข้อความการเปิด-ปิดแอร์ด้วยโหมดตรวจทานสีม่วง + จัดแนวกระจายแบบไทย (Thai Distributed) + ยุบช่องว่างซ้ำเหลือ 1 เคาะ (`v2.15.1`)
 - **หมวดหมู่**: Air Conditioning Memo Typography & Proofreading UX (`v2.15.1`)
 - **สิ่งที่ดำเนินการ**:

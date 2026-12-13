@@ -236,6 +236,13 @@ function getBorderConfig(showBorder: boolean) {
   return { style: BorderStyle.SINGLE, size: 4, color: '475569' };
 }
 
+function fitAcSignerSize(text: string, maxCharsAt16pt = 42): number {
+  const len = (text || '').trim().length;
+  if (len <= maxCharsAt16pt) return 32; // 16pt
+  if (len <= 50) return 30; // 15pt
+  return 28; // 14pt
+}
+
 export async function generateAcMemoDocxBlob(
   params: AcMemoRenderParams,
   sealBytes?: Uint8Array | null
@@ -257,6 +264,7 @@ export async function generateAcMemoDocxBlob(
 
   const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const sigCellBorder = getBorderConfig(config.showSignatureBorders);
+  const CONTENT_W = 9354; // 210mm - 25mm (left) - 20mm (right) = 165mm = 9354 DXA
 
   const leftHeaderChildren: Paragraph[] =
     sealBytes && sealBytes.byteLength > 0
@@ -266,7 +274,7 @@ export async function generateAcMemoDocxBlob(
             children: [
               new ImageRun({
                 data: sealBytes,
-                transformation: { width: 61, height: 61 },
+                transformation: { width: 57, height: 57 }, // 1.5 cm ตามระเบียบสารบรรณ
                 type: 'png',
               }),
             ],
@@ -291,9 +299,9 @@ export async function generateAcMemoDocxBlob(
     : [new Paragraph({ text: '' })];
 
   const headerTable = new Table({
-    width: { size: 9345, type: WidthType.DXA },
+    width: { size: CONTENT_W, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    columnWidths: [1450, 6445, 1450],
+    columnWidths: [1450, CONTENT_W - 2900, 1450],
     borders: {
       top: noBorder,
       bottom: noBorder,
@@ -304,6 +312,7 @@ export async function generateAcMemoDocxBlob(
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: 1450, type: WidthType.DXA },
@@ -312,17 +321,17 @@ export async function generateAcMemoDocxBlob(
             children: leftHeaderChildren,
           }),
           new TableCell({
-            width: { size: 6445, type: WidthType.DXA },
+            width: { size: CONTENT_W - 2900, type: WidthType.DXA },
             verticalAlign: VerticalAlign.BOTTOM,
             borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 40 },
+                spacing: { before: 0, after: 20 },
                 children: [
                   makeRun('บันทึกข้อความ', {
                     bold: true,
-                    size: 58, // 29pt official standard
+                    size: 58, // 29pt มาตรฐานระเบียบงานสารบรรณ
                   }),
                 ],
               }),
@@ -343,10 +352,22 @@ export async function generateAcMemoDocxBlob(
   const step3Label = applyDigits('๓. เรียน');
   const step4Label = applyDigits('๔.');
 
+  const s1Name = cleanAcSingleSpace(applyDigits(config.signer1Name));
+  const s1Title = cleanAcSingleSpace(applyDigits(config.signer1Title));
+  const s2Name = cleanAcSingleSpace(applyDigits(config.signer2Name));
+  const s2Title = cleanAcSingleSpace(applyDigits(config.signer2Title));
+  const s3Name = cleanAcSingleSpace(applyDigits(config.signer3Name));
+  const s3Title = cleanAcSingleSpace(applyDigits(config.signer3Title));
+  const s4Name = cleanAcSingleSpace(applyDigits(config.signer4Name));
+  const s4Title = cleanAcSingleSpace(applyDigits(config.signer4Title));
+
+  const leftColW = 4454;
+  const rightColW = CONTENT_W - leftColW; // 4900 DXA
+
   const signatureTable = new Table({
-    width: { size: 9345, type: WidthType.DXA },
+    width: { size: CONTENT_W, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    columnWidths: [4390, 4955],
+    columnWidths: [leftColW, rightColW],
     borders: {
       top: noBorder,
       bottom: noBorder,
@@ -358,25 +379,28 @@ export async function generateAcMemoDocxBlob(
     rows: [
       // Row 0: Signer 1 floating right (always borderless)
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: 4390, type: WidthType.DXA },
+            width: { size: leftColW, type: WidthType.DXA },
             borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
             children: [new Paragraph({ text: '', spacing: { before: 0, after: 0 } })],
           }),
           new TableCell({
-            width: { size: 4955, type: WidthType.DXA },
+            width: { size: rightColW, type: WidthType.DXA },
             borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 320, after: 0, line: 240 },
-                children: [makeRun(applyDigits(config.signer1Name))],
+                keepLines: true,
+                spacing: { before: 280, after: 0, line: 240 },
+                children: [makeRun(s1Name, { size: fitAcSignerSize(s1Name, 44) })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 120, line: 240 },
-                children: [makeRun(applyDigits(config.signer1Title))],
+                keepLines: true,
+                spacing: { before: 0, after: 100, line: 240 },
+                children: [makeRun(s1Title, { size: fitAcSignerSize(s1Title, 44) })],
               }),
             ],
           }),
@@ -384,11 +408,12 @@ export async function generateAcMemoDocxBlob(
       }),
       // Row 1: Step 2 (left) and Step 3 (right)
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: 4390, type: WidthType.DXA },
+            width: { size: leftColW, type: WidthType.DXA },
             verticalAlign: VerticalAlign.TOP,
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
+            margins: { top: 60, bottom: 60, left: 80, right: 80 },
             borders: {
               top: sigCellBorder,
               bottom: sigCellBorder,
@@ -400,35 +425,37 @@ export async function generateAcMemoDocxBlob(
                 spacing: { before: 0, after: 0, line: 240 },
                 children: [
                   makeRun(`${step2Label}  `, { bold: true }),
-                  makeRun(applyDigits(config.signer2Recipient)),
+                  makeRun(cleanAcSingleSpace(applyDigits(config.signer2Recipient))),
                 ],
               }),
               new Paragraph({
                 indent: { left: 560 },
                 spacing: { before: 0, after: 0, line: 240 },
-                children: [makeRun(applyDigits(config.signer2Through))],
+                children: [makeRun(cleanAcSingleSpace(applyDigits(config.signer2Through)))],
               }),
               new Paragraph({
                 indent: { left: 560 },
-                spacing: { before: 0, after: 360, line: 240 },
-                children: [makeRun(applyDigits(config.signer2Note))],
+                spacing: { before: 0, after: 300, line: 240 },
+                children: [makeRun(cleanAcSingleSpace(applyDigits(config.signer2Note)))],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 120, after: 0, line: 240 },
-                children: [makeRun(applyDigits(config.signer2Name))],
+                keepLines: true,
+                spacing: { before: 80, after: 0, line: 240 },
+                children: [makeRun(s2Name, { size: fitAcSignerSize(s2Name, 38) })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 40, line: 240 },
-                children: [makeRun(applyDigits(config.signer2Title))],
+                keepLines: true,
+                spacing: { before: 0, after: 30, line: 240 },
+                children: [makeRun(s2Title, { size: fitAcSignerSize(s2Title, 38) })],
               }),
             ],
           }),
           new TableCell({
-            width: { size: 4955, type: WidthType.DXA },
+            width: { size: rightColW, type: WidthType.DXA },
             verticalAlign: VerticalAlign.TOP,
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
+            margins: { top: 60, bottom: 60, left: 80, right: 80 },
             borders: {
               top: sigCellBorder,
               bottom: sigCellBorder,
@@ -440,36 +467,39 @@ export async function generateAcMemoDocxBlob(
                 spacing: { before: 0, after: 0, line: 240 },
                 children: [
                   makeRun(`${step3Label}  `, { bold: true }),
-                  makeRun(applyDigits(config.signer3Recipient)),
+                  makeRun(cleanAcSingleSpace(applyDigits(config.signer3Recipient))),
                 ],
               }),
               new Paragraph({
                 indent: { left: 560 },
-                spacing: { before: 0, after: 600, line: 240 },
-                children: [makeRun(applyDigits(config.signer3Note))],
+                spacing: { before: 0, after: 540, line: 240 },
+                children: [makeRun(cleanAcSingleSpace(applyDigits(config.signer3Note)))],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 120, after: 0, line: 240 },
-                children: [makeRun(applyDigits(config.signer3Name))],
+                keepLines: true,
+                spacing: { before: 80, after: 0, line: 240 },
+                children: [makeRun(s3Name, { size: fitAcSignerSize(s3Name, 44) })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 40, line: 240 },
-                children: [makeRun(applyDigits(config.signer3Title))],
+                keepLines: true,
+                spacing: { before: 0, after: 30, line: 240 },
+                children: [makeRun(s3Title, { size: fitAcSignerSize(s3Title, 44) })],
               }),
             ],
           }),
         ],
       }),
-      // Row 2: Step 4 spanning 2 columns (Dean signature positioned on left half beneath Step 2)
+      // Row 2: Step 4 spanning 2 columns (Dean signature positioned neatly beneath Step 2 without wrapping)
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             columnSpan: 2,
-            width: { size: 9345, type: WidthType.DXA },
+            width: { size: CONTENT_W, type: WidthType.DXA },
             verticalAlign: VerticalAlign.TOP,
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
+            margins: { top: 60, bottom: 60, left: 80, right: 80 },
             borders: {
               top: sigCellBorder,
               bottom: sigCellBorder,
@@ -478,22 +508,24 @@ export async function generateAcMemoDocxBlob(
             },
             children: [
               new Paragraph({
-                spacing: { before: 20, after: 320, line: 240 },
+                spacing: { before: 20, after: 280, line: 240 },
                 children: [
-                  makeRun(`${step4Label} ${applyDigits(config.signer4Action)}`, { bold: true }),
+                  makeRun(`${step4Label} ${cleanAcSingleSpace(applyDigits(config.signer4Action))}`, { bold: true }),
                 ],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                indent: { right: 4200 },
-                spacing: { before: 80, after: 0, line: 240 },
-                children: [makeRun(applyDigits(config.signer4Name))],
+                keepLines: true,
+                indent: { right: 3400 },
+                spacing: { before: 60, after: 0, line: 240 },
+                children: [makeRun(s4Name, { size: fitAcSignerSize(s4Name, 48) })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                indent: { right: 4200 },
+                keepLines: true,
+                indent: { right: 3400 },
                 spacing: { before: 0, after: 20, line: 240 },
-                children: [makeRun(applyDigits(config.signer4Title))],
+                children: [makeRun(s4Title, { size: fitAcSignerSize(s4Title, 48) })],
               }),
             ],
           }),
@@ -517,10 +549,10 @@ export async function generateAcMemoDocxBlob(
               height: convertMillimetersToTwip(297),
             },
             margin: {
-              top: 568,
-              right: 1134,
-              bottom: 340,
-              left: 1418,
+              top: 568,    // 1.0 cm (ตามแบบฟอร์มคณะพยาบาลศาสตร์)
+              right: 1134, // 2.0 cm (ตามระเบียบสารบรรณ)
+              bottom: 340, // 0.6 cm (ตามแบบฟอร์มคณะฯ เพื่อจบพอดี 1 หน้า A4)
+              left: 1418,  // 2.5 cm (ตามแบบฟอร์มคณะพยาบาลศาสตร์)
               header: 400,
               footer: 0,
             },
@@ -529,10 +561,10 @@ export async function generateAcMemoDocxBlob(
         children: [
           headerTable,
           new Paragraph({
-            spacing: { before: 80, after: 20, line: 240 },
+            spacing: { before: 60, after: 20, line: 240 },
             children: [
-              makeRun('ส่วนงาน  ', { bold: true }),
-              makeRun(deptText),
+              makeRun('ส่วนงาน  ', { bold: true, size: 40 }), // 20pt หนา ตามระเบียบสารบรรณ
+              makeRun(deptText, { size: 32 }),
             ],
           }),
           new Paragraph({
@@ -540,52 +572,52 @@ export async function generateAcMemoDocxBlob(
             tabStops: [
               {
                 type: TabStopType.LEFT,
-                position: 4700,
+                position: 4677, // กึ่งกลางหน้ากระดาษเนื้อหา (9354 / 2)
               },
             ],
             children: [
-              makeRun('ที่  ', { bold: true }),
-              makeRun(docNumText),
+              makeRun('ที่  ', { bold: true, size: 40 }),
+              makeRun(docNumText, { size: 32 }),
               new TextRun({ text: '\t', font: TH_SARABUN_FONT, size: 32 }),
-              makeRun('วันที่  ', { bold: true }),
-              makeRun(formattedDate),
+              makeRun('วันที่  ', { bold: true, size: 40 }),
+              makeRun(formattedDate, { size: 32 }),
             ],
           }),
           new Paragraph({
             spacing: { before: 0, after: 0, line: 240 },
             children: [
-              makeRun('เรื่อง  ', { bold: true }),
-              makeRun(subject1),
+              makeRun('เรื่อง  ', { bold: true, size: 40 }),
+              makeRun(subject1, { size: 32 }),
             ],
           }),
           new Paragraph({
-            indent: { left: 660 },
-            spacing: { before: 0, after: 180, line: 240 },
-            children: [makeRun(`ประจำเดือน ${periodFormatted}`)],
+            indent: { left: 720 }, // เยื้องตรงแนวข้อความหลังคำว่า "เรื่อง  " (20pt)
+            spacing: { before: 0, after: 140, line: 240 },
+            children: [makeRun(`ประจำเดือน ${periodFormatted}`, { size: 32 })],
           }),
           new Paragraph({
-            spacing: { before: 80, after: 80, line: 240 },
+            spacing: { before: 60, after: 80, line: 240 },
             children: [
-              makeRun(applyDigits('๑. เรียน  '), { bold: true }),
-              makeRun(recipient1),
+              makeRun(applyDigits('๑. เรียน  '), { bold: true, size: 32 }),
+              makeRun(recipient1, { size: 32 }),
             ],
           }),
           new Paragraph({
             alignment: AlignmentType.THAI_DISTRIBUTE,
-            indent: { firstLine: 720, right: 96 },
+            indent: { firstLine: 1417 }, // ย่อหน้า 2.5 ซม. ตามระเบียบสารบรรณ
             spacing: { before: 0, after: 60, line: 240 },
-            children: [makeRun(p1)],
+            children: [makeRun(p1, { size: 32 })],
           }),
           new Paragraph({
             alignment: AlignmentType.THAI_DISTRIBUTE,
-            indent: { firstLine: 720, right: 96 },
+            indent: { firstLine: 1417 }, // ย่อหน้า 2.5 ซม. ตามระเบียบสารบรรณ
             spacing: { before: 0, after: 60, line: 240 },
-            children: [makeRun(p2)],
+            children: [makeRun(p2, { size: 32 })],
           }),
           new Paragraph({
-            indent: { firstLine: 720 },
-            spacing: { before: 160, after: 120, line: 240 },
-            children: [makeRun(closing)],
+            indent: { firstLine: 1417 }, // ย่อหน้า 2.5 ซม. ตามระเบียบสารบรรณ
+            spacing: { before: 120, after: 80, line: 240 },
+            children: [makeRun(closing, { size: 32 })],
           }),
           signatureTable,
         ],
@@ -619,19 +651,30 @@ export async function downloadAcMemoDocx(params: AcMemoRenderParams): Promise<vo
   URL.revokeObjectURL(url);
 }
 
+export interface AcMemoHtmlOptions {
+  highlightDynamic?: boolean;
+  autoPrint?: boolean;
+}
+
 export function buildAcMemoPrintHtml(
   params: AcMemoRenderParams,
-  sealSrc = '/images/ku-seal.png'
+  sealSrc = '/images/ku-seal.png',
+  options?: AcMemoHtmlOptions
 ): string {
   const { config, periodText, docDateText } = params;
-  const d = (val: string) => escapeHtml(formatDigits(val, config.useThaiDigits));
+  const highlightDynamic = options?.highlightDynamic ?? false;
+  const autoPrint = options?.autoPrint !== false;
 
-  const formattedDate = d(docDateText);
+  const d = (val: string) => escapeHtml(cleanAcSingleSpace(formatDigits(val, config.useThaiDigits)));
+  const dyn = (html: string) => `<span class="dyn-val">${html}</span>`;
+
+  const formattedDate = escapeHtml(formatDigits(docDateText, config.useThaiDigits));
   const periodFormatted = d(periodText);
-  const step1Label = d('๑. เรียน');
-  const step2Label = d('๒. เรียน');
-  const step3Label = d('๓. เรียน');
-  const step4Label = d('๔.');
+  const docNum = d(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`);
+  const step1Label = escapeHtml(formatDigits('๑. เรียน', config.useThaiDigits));
+  const step2Label = escapeHtml(formatDigits('๒. เรียน', config.useThaiDigits));
+  const step3Label = escapeHtml(formatDigits('๓. เรียน', config.useThaiDigits));
+  const step4Label = escapeHtml(formatDigits('๔.', config.useThaiDigits));
   const borderCss = config.showSignatureBorders ? '1px solid #475569' : 'none';
 
   return `<!DOCTYPE html>
@@ -645,7 +688,7 @@ export function buildAcMemoPrintHtml(
   <style>
     @page {
       size: A4 portrait;
-      margin: 12mm 20mm 10mm 25mm;
+      margin: 10mm 20mm 6mm 25mm;
     }
     * {
       box-sizing: border-box;
@@ -654,56 +697,79 @@ export function buildAcMemoPrintHtml(
     }
     html, body {
       margin: 0;
-      padding: 0;
-      background: #fff;
+      padding: ${autoPrint ? '0' : '14px'};
+      background: ${autoPrint ? '#fff' : '#e2e8f0'};
       color: #000;
       font-family: 'TH SarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif;
-      font-size: 13.5pt;
-      line-height: 1.42;
+      font-size: 16pt;
+      line-height: 1.38;
     }
-    .memo-sheet {
-      width: 100%;
+    .page {
+      width: ${autoPrint ? '100%' : '210mm'};
+      min-height: ${autoPrint ? 'auto' : '297mm'};
+      margin: 0 auto;
+      background: #fff;
+      padding: ${autoPrint ? '0' : '10mm 20mm 6mm 25mm'};
+      box-shadow: ${autoPrint ? 'none' : '0 4px 18px rgba(15, 23, 42, 0.16)'};
+      position: relative;
+    }
+    @media screen and (max-width: 840px) {
+      .page { zoom: 0.84; }
+    }
+    @media screen and (max-width: 720px) {
+      .page { zoom: 0.74; }
+    }
+    @media screen and (max-width: 620px) {
+      .page { zoom: 0.62; }
     }
     .memo-top {
       display: grid;
-      grid-template-columns: 72px 1fr 72px;
+      grid-template-columns: 76px 1fr 76px;
       align-items: end;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
     .memo-seal {
-      width: 60px;
-      height: 60px;
+      width: 57px;
+      height: 57px;
       object-fit: contain;
     }
     .memo-title {
       text-align: center;
-      font-size: 24pt;
+      font-size: 29pt;
       font-weight: 700;
-      line-height: 1.05;
-      letter-spacing: 0.3px;
+      line-height: 1.02;
     }
     .memo-urgency {
       text-align: right;
-      font-size: 14pt;
+      font-size: 18pt;
       font-weight: 700;
       color: #dc2626;
       align-self: start;
     }
     .meta-row {
-      margin-bottom: 2px;
+      margin-bottom: 1px;
+      line-height: 1.32;
     }
     .meta-split {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 2px;
+      grid-template-columns: 50% 50%;
+      gap: 0;
+      margin-bottom: 1px;
+      line-height: 1.32;
     }
     .meta-label {
       font-weight: 700;
+      font-size: 20pt;
+      line-height: 1.15;
+    }
+    .step-label {
+      font-weight: 700;
+      font-size: 16pt;
     }
     .subject-line2 {
-      padding-left: 36px;
+      padding-left: 1.28cm;
       margin-bottom: 10px;
+      line-height: 1.32;
     }
     .memo-recipient {
       margin-bottom: 6px;
@@ -713,11 +779,11 @@ export function buildAcMemoPrintHtml(
       text-justify: inter-character;
       word-break: normal;
       overflow-wrap: break-word;
-      text-indent: 42px;
-      margin: 0 0 4px 0;
+      text-indent: 2.5cm;
+      margin: 0 0 5px 0;
     }
     .memo-closing {
-      text-indent: 42px;
+      text-indent: 2.5cm;
       margin: 10px 0 8px 0;
     }
     .sig-grid {
@@ -727,35 +793,57 @@ export function buildAcMemoPrintHtml(
     }
     .sig-grid td {
       vertical-align: top;
-      padding: 6px 8px;
+      padding: 5px 6px;
     }
     .sig-step1-cell {
       border: none;
-      padding-top: 26px !important;
-      padding-bottom: 12px !important;
+      padding-top: 24px !important;
+      padding-bottom: 10px !important;
     }
     .sig-box-cell {
       border: ${borderCss};
     }
     .sig-name-block {
       text-align: center;
-      margin-top: 34px;
-      line-height: 1.32;
+      margin-top: 32px;
+      line-height: 1.28;
+    }
+    .sig-nowrap {
+      white-space: nowrap;
+      font-size: 15pt;
     }
     .sig-step4-block {
-      width: 47%;
+      width: 56%;
       text-align: center;
-      margin-top: 34px;
-      line-height: 1.32;
-      white-space: nowrap;
+      margin-top: 30px;
+      line-height: 1.28;
     }
     .sig-indent {
-      padding-left: 26px;
+      padding-left: 28px;
+    }
+    body.proof-mode .dyn-val {
+      color: #7c3aed;
+    }
+    @media print {
+      html, body {
+        background: #fff !important;
+        padding: 0 !important;
+      }
+      body.proof-mode .dyn-val {
+        color: #000 !important;
+      }
+      .page {
+        width: 100% !important;
+        min-height: auto !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        zoom: 1 !important;
+      }
     }
   </style>
 </head>
-<body>
-  <div class="memo-sheet">
+<body class="${highlightDynamic ? 'proof-mode' : ''}">
+  <div class="page">
     <div class="memo-top">
       <div><img class="memo-seal" src="${escapeHtml(sealSrc)}" alt="ตรา มก." /></div>
       <div class="memo-title">บันทึกข้อความ</div>
@@ -763,78 +851,72 @@ export function buildAcMemoPrintHtml(
     </div>
 
     <div class="meta-row">
-      <span class="meta-label">ส่วนงาน</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(config.departmentLine, config.useThaiDigits)))}
+      <span class="meta-label">ส่วนงาน</span>&nbsp;&nbsp;${d(config.departmentLine)}
     </div>
     <div class="meta-split">
-      <div><span class="meta-label">ที่</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`, config.useThaiDigits)))}</div>
-      <div><span class="meta-label">วันที่</span>&nbsp;&nbsp;<span style="white-space: pre;">${formattedDate}</span></div>
+      <div><span class="meta-label">ที่</span>&nbsp;&nbsp;${dyn(docNum)}</div>
+      <div><span class="meta-label">วันที่</span>&nbsp;&nbsp;<span style="white-space: pre;">${dyn(formattedDate)}</span></div>
     </div>
     <div class="meta-row">
-      <span class="meta-label">เรื่อง</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(config.subjectLine1, config.useThaiDigits)))}
+      <span class="meta-label">เรื่อง</span>&nbsp;&nbsp;${d(config.subjectLine1)}
     </div>
-    <div class="subject-line2">ประจำเดือน ${escapeHtml(cleanAcSingleSpace(formatDigits(periodText, config.useThaiDigits)))}</div>
+    <div class="subject-line2">ประจำเดือน ${dyn(periodFormatted)}</div>
 
     <div class="memo-recipient">
-      <span class="meta-label">${step1Label}</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(config.recipient1, config.useThaiDigits)))}
+      <span class="step-label">${step1Label}</span>&nbsp;&nbsp;${d(config.recipient1)}
     </div>
-    <p class="memo-paragraph">${escapeHtml(cleanAcSingleSpace(formatDigits(config.paragraph1, config.useThaiDigits)))}</p>
-    <p class="memo-paragraph">${escapeHtml(
-      cleanAcSingleSpace(
-        `${formatDigits(config.paragraph2Prefix, config.useThaiDigits).trimEnd()} ${formatDigits(periodText, config.useThaiDigits)} ${formatDigits(config.paragraph2Suffix, config.useThaiDigits).trimStart()}`
-      )
-    )}</p>
-    <p class="memo-closing">${escapeHtml(cleanAcSingleSpace(formatDigits(config.closingText, config.useThaiDigits)))}</p>
+    <p class="memo-paragraph">${d(config.paragraph1)}</p>
+    <p class="memo-paragraph">${d(config.paragraph2Prefix)} ${dyn(periodFormatted)} ${d(config.paragraph2Suffix)}</p>
+    <p class="memo-closing">${d(config.closingText)}</p>
 
     <table class="sig-grid">
       <colgroup>
-        <col style="width: 47%;" />
-        <col style="width: 53%;" />
+        <col style="width: 47.6%;" />
+        <col style="width: 52.4%;" />
       </colgroup>
       <tbody>
         <tr>
           <td style="border: none;"></td>
           <td class="sig-step1-cell">
-            <div style="text-align: center; line-height: 1.32;">
-              <div>${d(config.signer1Name)}</div>
-              <div>${d(config.signer1Title)}</div>
+            <div style="text-align: center; line-height: 1.28;">
+              <div class="sig-nowrap">${dyn(d(config.signer1Name))}</div>
+              <div class="sig-nowrap">${dyn(d(config.signer1Title))}</div>
             </div>
           </td>
         </tr>
         <tr>
           <td class="sig-box-cell">
-            <div><span class="meta-label">${step2Label}</span>&nbsp;&nbsp;${d(config.signer2Recipient)}</div>
+            <div><span class="step-label">${step2Label}</span>&nbsp;&nbsp;${d(config.signer2Recipient)}</div>
             <div class="sig-indent">${d(config.signer2Through)}</div>
             <div class="sig-indent">${d(config.signer2Note)}</div>
             <div class="sig-name-block">
-              <div>${d(config.signer2Name)}</div>
-              <div>${d(config.signer2Title)}</div>
+              <div class="sig-nowrap">${d(config.signer2Name)}</div>
+              <div class="sig-nowrap">${d(config.signer2Title)}</div>
             </div>
           </td>
           <td class="sig-box-cell">
-            <div><span class="meta-label">${step3Label}</span>&nbsp;&nbsp;${d(config.signer3Recipient)}</div>
+            <div><span class="step-label">${step3Label}</span>&nbsp;&nbsp;${d(config.signer3Recipient)}</div>
             <div class="sig-indent">${d(config.signer3Note)}</div>
             <div class="sig-indent">&nbsp;</div>
             <div class="sig-name-block">
-              <div>${d(config.signer3Name)}</div>
-              <div>${d(config.signer3Title)}</div>
+              <div class="sig-nowrap">${d(config.signer3Name)}</div>
+              <div class="sig-nowrap">${d(config.signer3Title)}</div>
             </div>
           </td>
         </tr>
         <tr>
           <td colspan="2" class="sig-box-cell">
-            <div><span class="meta-label">${step4Label} ${d(config.signer4Action)}</span></div>
+            <div><span class="step-label">${step4Label} ${d(config.signer4Action)}</span></div>
             <div class="sig-step4-block">
-              <div>${d(config.signer4Name)}</div>
-              <div>${d(config.signer4Title)}</div>
+              <div class="sig-nowrap">${d(config.signer4Name)}</div>
+              <div class="sig-nowrap">${d(config.signer4Title)}</div>
             </div>
           </td>
         </tr>
       </tbody>
     </table>
   </div>
-  <script>
-    window.onload = () => { window.print(); };
-  </script>
+  ${autoPrint ? '<script>window.onload = () => { window.print(); };</script>' : ''}
 </body>
 </html>`;
 }

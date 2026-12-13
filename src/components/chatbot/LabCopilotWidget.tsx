@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import {
   Bot,
@@ -55,6 +56,7 @@ interface ChatMessage {
 }
 
 export default function LabCopilotWidget() {
+  const pathname = usePathname();
   const { currentUser } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [canUseCopilot, setCanUseCopilot] = useState(false);
@@ -87,9 +89,33 @@ export default function LabCopilotWidget() {
 
   useEffect(() => {
     const handleOpenEvent = () => setIsOpen(true);
+    const handleToggleEvent = () => setIsOpen((prev) => !prev);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     window.addEventListener('open-lab-copilot', handleOpenEvent);
-    return () => window.removeEventListener('open-lab-copilot', handleOpenEvent);
+    window.addEventListener('toggle-lab-copilot', handleToggleEvent);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('open-lab-copilot', handleOpenEvent);
+      window.removeEventListener('toggle-lab-copilot', handleToggleEvent);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('lab-copilot-availability', { detail: { canUseCopilot } })
+      );
+    }
+  }, [canUseCopilot]);
+
+  useEffect(() => {
+    if (pathname === '/admin/chatbot' && isOpen) {
+      setIsOpen(false);
+    }
+  }, [pathname, isOpen]);
 
   useEffect(() => {
     if (currentUser && currentUser.role !== 'VIEWER') {
@@ -251,7 +277,7 @@ export default function LabCopilotWidget() {
     }
   };
 
-  if (!currentUser || !canUseCopilot) return null;
+  if (!currentUser || !canUseCopilot || pathname === '/admin/chatbot') return null;
 
   const activePendingActionId = sessionState?.pendingAdminAction?.actionId;
   const roleLabel =
@@ -265,28 +291,10 @@ export default function LabCopilotWidget() {
       ? 'ผู้บริหาร'
       : 'นิสิต';
 
+  if (!isOpen) return null;
+
   return (
     <>
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-teal-600 to-indigo-600 text-white shadow-xl shadow-teal-700/30 hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer group border border-white/20"
-          title="เปิดผู้ช่วยอัจฉริยะ KUNurse+ Lab AI Copilot"
-        >
-          <div className="relative">
-            <Bot className="w-6 h-6 animate-pulse" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 border-2 border-white dark:border-slate-900 rounded-full"></span>
-          </div>
-          <div className="hidden sm:flex flex-col text-left">
-            <span className="text-xs font-bold leading-tight flex items-center gap-1">
-              AI ผู้ช่วยแล็บ <Sparkles className="w-3 h-3 text-amber-300" />
-            </span>
-            <span className="text-[10px] text-teal-100 font-medium">ถาม-ตอบและสั่งงานได้</span>
-          </div>
-        </button>
-      )}
-
       {isOpen && (
         <div className="fixed bottom-16 md:bottom-6 right-2 sm:right-6 z-50 w-[95vw] sm:w-[440px] max-w-[460px] h-[84vh] max-h-[680px] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
           {/* Header */}

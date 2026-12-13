@@ -30,9 +30,9 @@
     "semantic_hash": "37b1cb4e6f6620c52c02fc48ea4a206f"
   },
   "package.json": {
-    "mtime": 1796825006.4522145,
-    "seen": 1796825107.4916885,
-    "ast_hash": "66f0565464c4c1aea5c706269d49f62a",
+    "mtime": 1797147919.3397977,
+    "seen": 1797147980.7058427,
+    "ast_hash": "1fefb5e5f8fece359ac94b0a8864525a",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "src/components/chatbot/LabCopilotWidget.tsx": {
-    "mtime": 1796009202.0237923,
-    "seen": 1796009439.257746,
-    "ast_hash": "84b6a816e1900b2a4c7e6c5118fbb660",
+    "mtime": 1797147900.3832457,
+    "seen": 1797147980.7061148,
+    "ast_hash": "c0b017310dcb35874da6ce86e7b15e32",
     "semantic_hash": ""
   },
   "src/components/common/LoadingSpinner.tsx": {
@@ -1392,15 +1392,15 @@
     "semantic_hash": "1a99c8ab22977ab21d768db054fa2a40"
   },
   "src/components/layout/AppLayout.tsx": {
-    "mtime": 1797068648.965988,
-    "seen": 1797068807.557419,
-    "ast_hash": "54d3dfa2cc26a85e6584e83a3dd24116",
+    "mtime": 1797147901.1057851,
+    "seen": 1797147980.706133,
+    "ast_hash": "cdc506d159324c959c8c79c8580c16df",
     "semantic_hash": ""
   },
   "src/components/layout/Navbar.tsx": {
-    "mtime": 1797056257.2432098,
-    "seen": 1797056941.6316879,
-    "ast_hash": "f36c970febd5a5d5f4d35ac9d34e0b2a",
+    "mtime": 1797147900.9466796,
+    "seen": 1797147980.706134,
+    "ast_hash": "79f948e65add737e1aa0cf1e2e5037ba",
     "semantic_hash": ""
   },
   "src/components/layout/Sidebar.tsx": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": "a8b668e029736aa62066645f2b9c85a1"
   },
   "src/lib/version.ts": {
-    "mtime": 1796797934.605057,
-    "seen": 1796798162.8282578,
-    "ast_hash": "b62dfd6698c0aec55a1c83caaceb45ae",
+    "mtime": 1797147919.3397977,
+    "seen": 1797147980.7062292,
+    "ast_hash": "00c49fd1f056e3a4f15beefbd4960d28",
     "semantic_hash": ""
   },
   "src/lib/viewer-guard.ts": {
@@ -3240,15 +3240,15 @@
     "semantic_hash": ""
   },
   "LIBRARY_CATALOG.md": {
-    "mtime": 1796887716.7395923,
-    "seen": 1796887759.0176907,
-    "ast_hash": "f6be74fef7db48a3518d1a5c3e76de07",
+    "mtime": 1797147919.595667,
+    "seen": 1797147980.7064807,
+    "ast_hash": "265a28767c874bc54551d1b3546590e4",
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797068732.4072838,
-    "seen": 1797068807.5589879,
-    "ast_hash": "582290d247e9a0625ace1185f33c6745",
+    "mtime": 1797147939.1837249,
+    "seen": 1797147980.7064817,
+    "ast_hash": "5103c3aede02eab35ccd9e2d80e35cc2",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {

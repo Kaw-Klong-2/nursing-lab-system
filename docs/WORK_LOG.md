@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] ย้ายปุ่มเรียก AI ผู้ช่วยแล็บขึ้นแถบ Navbar ด้านบนเพื่อไม่ให้บังปุ่มเนื้อหา (`v2.14.2`)
+- **หมวดหมู่**: AI Copilot UI & Navigation Layout (`v2.14.2`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.1` -> `v2.14.2`)**: รัน `node scripts/version-bump.mjs patch`
+  - **นำปุ่มลอยมุมขวาล่างออก (`src/components/chatbot/LabCopilotWidget.tsx`)**: ลบปุ่ม Floating Action Button มุมขวาล่างที่ทับปุ่มดำเนินการด้านล่างของหน้า (เช่น ปุ่มบันทึกผลอนุมัติ) พร้อมรองรับ `toggle-lab-copilot`, ปุ่ม `Esc` ปิดหน้าต่างแชท, ซ่อนอัตโนมัติเมื่ออยู่บนหน้า `/admin/chatbot` และส่งอีเวนต์ `lab-copilot-availability` ไปยัง Navbar
+  - **รวมปุ่มเรียกใช้งานไว้บนแถบ Navbar ด้านบน (`src/components/layout/Navbar.tsx`, `src/components/layout/AppLayout.tsx`)**: ปรับปุ่ม **AI ผู้ช่วยแล็บ ✨** บนแถบ Navbar (Sticky Top ทุกหน้าทั้ง Desktop/Mobile) ให้แสดงอัตโนมัติตามสิทธิ์ `AiCopilotConfig` ของทุกบทบาทโดยไม่บังเนื้อหาใดๆ ในหน้าเว็บ
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/chatbot/LabCopilotWidget.tsx`, `src/components/layout/Navbar.tsx`, `src/components/layout/AppLayout.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
 ### [2026-12-12] ย้ายปุ่มเข้าถึงคู่มือนิสิตจากหน้า `/login` และ `Navbar` ไปไว้ใน `Sidebar` ด้านล่าง
 - **หมวดหมู่**: Navigation & Student Manual UX
 - **สิ่งที่ดำเนินการ**:

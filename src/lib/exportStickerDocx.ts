@@ -12,6 +12,7 @@ import {
   convertMillimetersToTwip,
   BorderStyle,
 } from 'docx';
+import { getDocumentProvenanceMeta } from '@/lib/platform-integrity';
 
 export interface DocxCardItem {
   qrBase64: string;
@@ -282,7 +283,12 @@ export async function generateStickerDocxBlob(
     });
   }
 
+  const provenance = getDocumentProvenanceMeta('QR Sticker Sheet');
   const doc = new Document({
+    creator: provenance.creator,
+    lastModifiedBy: provenance.lastModifiedBy,
+    subject: provenance.subject,
+    description: provenance.description,
     sections,
   });
 

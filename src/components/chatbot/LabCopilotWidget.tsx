@@ -2,20 +2,23 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import {
-  Bot,
   Send,
   Mic,
   MicOff,
   RotateCcw,
   Sparkles,
   ChevronDown,
+  ChevronRight,
+  ChevronLeft,
   CheckCircle2,
   ExternalLink,
   Database,
   Zap,
   Brain,
+  GripHorizontal,
 } from 'lucide-react';
 import ChatMarkdown from '@/components/chatbot/ChatMarkdown';
 import DailyBriefingCard from '@/components/chatbot/DailyBriefingCard';
@@ -54,9 +57,23 @@ interface ChatMessage {
   };
 }
 
+const STORAGE_KEY_COLLAPSED = 'kunurse-lab-copilot-collapsed';
+const STORAGE_KEY_BOTTOM = 'kunurse-lab-copilot-bottom';
+
+function clampLauncherBottom(val: number): number {
+  if (typeof window === 'undefined') return 24;
+  const minBottom = window.innerWidth < 768 ? 78 : 16;
+  const maxBottom = Math.max(minBottom, window.innerHeight - 150);
+  return Math.min(Math.max(Math.round(val), minBottom), maxBottom);
+}
+
 export default function LabCopilotWidget() {
+  const pathname = usePathname();
   const { currentUser } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [bottomPx, setBottomPx] = useState<number>(24);
+  const [isDragging, setIsDragging] = useState(false);
   const [canUseCopilot, setCanUseCopilot] = useState(false);
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -74,6 +91,111 @@ export default function LabCopilotWidget() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  const dragStateRef = useRef<{
+    pointerId: number | null;
+    startY: number;
+    startBottom: number;
+    moved: boolean;
+  }>({ pointerId: null, startY: 0, startBottom: 24, moved: false });
+  const suppressNextClickRef = useRef(false);
+
+  // โหลดสถานะย่อ/ตำแหน่งแนวตั้งจาก localStorage และจัดให้อยู่ในกรอบหน้าจอเมื่อ resize
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedCollapsed = window.localStorage.getItem(STORAGE_KEY_COLLAPSED);
+      if (savedCollapsed === '1') setIsCollapsed(true);
+
+      const savedBottom = window.localStorage.getItem(STORAGE_KEY_BOTTOM);
+      const defaultBottom = window.innerWidth < 768 ? 84 : 24;
+      const parsedBottom = savedBottom ? Number(savedBottom) : defaultBottom;
+      setBottomPx(clampLauncherBottom(Number.isFinite(parsedBottom) ? parsedBottom : defaultBottom));
+    } catch {
+      setBottomPx(window.innerWidth < 768 ? 84 : 24);
+    }
+
+    const handleResize = () => {
+      setBottomPx((prev) => clampLauncherBottom(prev));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const updateCollapsedState = (next: boolean) => {
+    setIsCollapsed(next);
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(STORAGE_KEY_COLLAPSED, next ? '1' : '0');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleLauncherPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-no-drag="true"]')) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startBottom: bottomPx,
+      moved: false,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore capture failure
+    }
+  };
+
+  const handleLauncherPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ds = dragStateRef.current;
+    if (ds.pointerId !== e.pointerId) return;
+    const deltaY = e.clientY - ds.startY;
+    if (!ds.moved && Math.abs(deltaY) > 6) {
+      ds.moved = true;
+      setIsDragging(true);
+    }
+    if (ds.moved) {
+      setBottomPx(clampLauncherBottom(ds.startBottom - deltaY));
+    }
+  };
+
+  const handleLauncherPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ds = dragStateRef.current;
+    if (ds.pointerId !== e.pointerId) return;
+    const wasMoved = ds.moved;
+    const finalBottom = clampLauncherBottom(ds.startBottom - (e.clientY - ds.startY));
+    dragStateRef.current = { pointerId: null, startY: 0, startBottom: finalBottom, moved: false };
+    setIsDragging(false);
+
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore release failure
+    }
+
+    if (wasMoved) {
+      suppressNextClickRef.current = true;
+      setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 80);
+      try {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(STORAGE_KEY_BOTTOM, String(finalBottom));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const handleOpenChatFromLauncher = () => {
+    if (suppressNextClickRef.current) return;
+    setIsOpen(true);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -87,9 +209,33 @@ export default function LabCopilotWidget() {
 
   useEffect(() => {
     const handleOpenEvent = () => setIsOpen(true);
+    const handleToggleEvent = () => setIsOpen((prev) => !prev);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     window.addEventListener('open-lab-copilot', handleOpenEvent);
-    return () => window.removeEventListener('open-lab-copilot', handleOpenEvent);
+    window.addEventListener('toggle-lab-copilot', handleToggleEvent);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('open-lab-copilot', handleOpenEvent);
+      window.removeEventListener('toggle-lab-copilot', handleToggleEvent);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('lab-copilot-availability', { detail: { canUseCopilot } })
+      );
+    }
+  }, [canUseCopilot]);
+
+  useEffect(() => {
+    if (pathname === '/admin/chatbot' && isOpen) {
+      setIsOpen(false);
+    }
+  }, [pathname, isOpen]);
 
   useEffect(() => {
     if (currentUser && currentUser.role !== 'VIEWER') {
@@ -251,7 +397,7 @@ export default function LabCopilotWidget() {
     }
   };
 
-  if (!currentUser || !canUseCopilot) return null;
+  if (!currentUser || !canUseCopilot || pathname === '/admin/chatbot') return null;
 
   const activePendingActionId = sessionState?.pendingAdminAction?.actionId;
   const roleLabel =
@@ -267,24 +413,99 @@ export default function LabCopilotWidget() {
 
   return (
     <>
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-teal-600 to-indigo-600 text-white shadow-xl shadow-teal-700/30 hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer group border border-white/20"
-          title="เปิดผู้ช่วยอัจฉริยะ KUNurse+ Lab AI Copilot"
+      {/* 1. ปุ่มลอยน้องพยาบาล (โหมดเต็ม — ย่อชิดขอบขวาและลากขึ้น-ลงหลบปุ่มได้) */}
+      {!isOpen && !isCollapsed && (
+        <div
+          onPointerDown={handleLauncherPointerDown}
+          onPointerMove={handleLauncherPointerMove}
+          onPointerUp={handleLauncherPointerEnd}
+          onPointerCancel={handleLauncherPointerEnd}
+          style={{ bottom: `${bottomPx}px` }}
+          className={`fixed right-3 sm:right-5 z-40 flex items-center gap-1.5 pl-1.5 pr-2 py-1.5 rounded-full bg-gradient-to-r from-teal-600 to-indigo-600 text-white shadow-xl shadow-teal-700/30 border border-white/25 select-none touch-none ${
+            isDragging ? 'cursor-grabbing scale-[1.02] shadow-2xl' : 'cursor-grab hover:shadow-2xl transition-shadow'
+          }`}
+          title="คลิกเพื่อเปิดแชท หรือลากขึ้น-ลงเพื่อหลบปุ่ม"
         >
-          <div className="relative">
-            <Bot className="w-6 h-6 animate-pulse" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 border-2 border-white dark:border-slate-900 rounded-full"></span>
-          </div>
-          <div className="hidden sm:flex flex-col text-left">
-            <span className="text-xs font-bold leading-tight flex items-center gap-1">
-              AI ผู้ช่วยแล็บ <Sparkles className="w-3 h-3 text-amber-300" />
-            </span>
-            <span className="text-[10px] text-teal-100 font-medium">ถาม-ตอบและสั่งงานได้</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            onClick={handleOpenChatFromLauncher}
+            className="flex items-center gap-2.5 cursor-pointer group focus:outline-none"
+          >
+            <div className="relative w-11 h-11 rounded-full bg-white/95 shadow-sm ring-2 ring-white/60 flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-105 transition-transform">
+              <img
+                src="/images/nurse-mascot.png"
+                alt="น้องพยาบาล AI ผู้ช่วยแล็บ"
+                draggable={false}
+                className="w-10 h-10 object-contain translate-y-0.5 pointer-events-none"
+              />
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border-2 border-white rounded-full"></span>
+            </div>
+            <div className="hidden sm:flex flex-col text-left pr-1">
+              <span className="text-xs font-bold leading-tight flex items-center gap-1">
+                AI ผู้ช่วยแล็บ <Sparkles className="w-3 h-3 text-amber-300" />
+              </span>
+              <span className="text-[10px] text-teal-100 font-medium">ถาม-ตอบและสั่งงานได้</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-no-drag="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              updateCollapsedState(true);
+            }}
+            title="ย่อปุ่มชิดขอบขวา"
+            aria-label="ย่อปุ่ม AI ผู้ช่วยแล็บชิดขอบขวา"
+            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/30 active:scale-95 text-white flex items-center justify-center transition cursor-pointer shrink-0"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 2. แท็บเล็กน้องพยาบาลชิดขอบขวา (Edge Peek Tab — ไม่บังปุ่ม ลากขึ้น-ลงได้) */}
+      {!isOpen && isCollapsed && (
+        <div
+          onPointerDown={handleLauncherPointerDown}
+          onPointerMove={handleLauncherPointerMove}
+          onPointerUp={handleLauncherPointerEnd}
+          onPointerCancel={handleLauncherPointerEnd}
+          style={{ bottom: `${bottomPx}px` }}
+          className={`fixed right-0 z-40 flex flex-col items-center gap-1 pl-1.5 pr-1 py-1.5 rounded-l-2xl bg-gradient-to-b from-teal-600 to-indigo-600 text-white shadow-lg shadow-teal-900/25 border border-r-0 border-white/25 select-none touch-none ${
+            isDragging ? 'cursor-grabbing shadow-2xl' : 'cursor-grab hover:pl-2 transition-all'
+          }`}
+          title="แตะน้องพยาบาลเพื่อเปิดแชท หรือลากขึ้น-ลงเพื่อย้ายตำแหน่ง"
+        >
+          <GripHorizontal className="w-3.5 h-3 text-white/60 pointer-events-none" />
+          <button
+            type="button"
+            onClick={handleOpenChatFromLauncher}
+            className="relative w-9 h-9 rounded-full bg-white/95 shadow-xs ring-2 ring-white/50 flex items-center justify-center overflow-hidden cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+            aria-label="เปิดผู้ช่วยอัจฉริยะ AI ผู้ช่วยแล็บ"
+          >
+            <img
+              src="/images/nurse-mascot.png"
+              alt="น้องพยาบาล AI"
+              draggable={false}
+              className="w-8 h-8 object-contain translate-y-0.5 pointer-events-none"
+            />
+            <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-400 border border-white rounded-full"></span>
+          </button>
+          <button
+            type="button"
+            data-no-drag="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              updateCollapsedState(false);
+            }}
+            title="ขยายปุ่มลอยกลับ"
+            aria-label="ขยายปุ่ม AI ผู้ช่วยแล็บ"
+            className="p-0.5 rounded-md bg-white/15 hover:bg-white/30 text-white/90 transition cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
 
       {isOpen && (
@@ -292,8 +513,12 @@ export default function LabCopilotWidget() {
           {/* Header */}
           <div className="px-4 py-3 bg-gradient-to-r from-teal-600 via-teal-700 to-indigo-700 text-white flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-white/10 rounded-xl backdrop-blur-sm border border-white/20">
-                <Bot className="w-5 h-5 text-white" />
+              <div className="w-10 h-10 p-0.5 bg-white/95 rounded-xl shadow-sm border border-white/40 flex items-center justify-center overflow-hidden shrink-0">
+                <img
+                  src="/images/nurse-mascot.png"
+                  alt="น้องพยาบาล AI Copilot"
+                  className="w-9 h-9 object-contain translate-y-0.5"
+                />
               </div>
               <div>
                 <h3 className="font-bold text-sm leading-tight flex items-center gap-1.5">

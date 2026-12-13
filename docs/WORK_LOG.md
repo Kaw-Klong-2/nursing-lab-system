@@ -89,6 +89,62 @@
 - **ไฟล์สำคัญที่สร้าง/แก้ไข**: `prisma/schema.prisma`, `src/lib/procurement-types.ts`, `src/lib/procurement-seed-data.ts`, `src/lib/procurement-server.ts`, `src/lib/procurement-docx.ts`, `src/lib/procurement-preview-html.ts`, `src/app/api/admin/procurement/{tor/route,tor/[id]/route,tor/ai-draft/route,vendors/route,profiles/route,rounds/route,rounds/[id]/route,rounds/[id]/stock-in/route,inventory-items/route}.ts`, `src/components/procurement/{TorMaterialModal,TorPickerModal,BatchStockInModal,ProcurementPreviewModal,ProcurementRoundWorkspace}.tsx`, `src/app/admin/procurement/page.tsx`, `src/lib/sub-apps.ts`, `src/app/admin/page.tsx`, `src/components/layout/SubAppBreadcrumbBar.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน, `tsc --noEmit` 0 error ในไฟล์ระบบจัดซื้อและ TOR ทั้งหมด, `next build` คอมไพล์สำเร็จ, `prisma db push` ซิงก์ 5 ตารางใหม่เรียบร้อย และ `graphify update` อัปเดต 2,105 nodes)
 
+### [2026-12-13] ปรับปุ่มลอย AI ผู้ช่วยแล็บเป็นน้องพยาบาล + ย่อเป็นแท็บชิดขอบขวา + ลากขึ้น-ลงได้ (`v2.14.3`)
+- **หมวดหมู่**: AI Copilot Launcher UX & Mascot Branding (`v2.14.3`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.2` -> `v2.14.3`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ปุ่มลอยน้องพยาบาลที่ย่อ-ขยายและลากขึ้น-ลงได้ (`src/components/chatbot/LabCopilotWidget.tsx`)**: เปลี่ยนไอคอนหุ่นยนต์เป็นมาสคอตน้องพยาบาล (`/images/nurse-mascot.png`) ทั้งบนปุ่มลอย แท็บขอบขวา และหัวหน้าต่างแชท เพิ่มปุ่มย่อ (`ChevronRight`) ให้หดเป็น **Edge Peek Tab** ชิดขอบขวาไม่บังปุ่มดำเนินการ พร้อมลากเลื่อนขึ้น-ลงได้ทั้งเมาส์และทัช และจดจำสถานะการย่อกับระดับความสูงใน `localStorage` ข้ามหน้าได้
+  - **นำปุ่ม AI ที่ซ้ำซ้อนออกจากแถบ Navbar ด้านบน (`src/components/layout/Navbar.tsx`)**: เหลือจุดเข้าใช้งานหลักที่ปุ่มลอยน้องพยาบาลเพียงจุดเดียวเพื่อความสะอาดตาของแถบหัวเว็บ
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/chatbot/LabCopilotWidget.tsx`, `src/components/layout/Navbar.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
+### [2026-12-13] ย้ายปุ่มเรียก AI ผู้ช่วยแล็บขึ้นแถบ Navbar ด้านบนเพื่อไม่ให้บังปุ่มเนื้อหา (`v2.14.2`)
+- **หมวดหมู่**: AI Copilot UI & Navigation Layout (`v2.14.2`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.1` -> `v2.14.2`)**: รัน `node scripts/version-bump.mjs patch`
+  - **นำปุ่มลอยมุมขวาล่างออก (`src/components/chatbot/LabCopilotWidget.tsx`)**: ลบปุ่ม Floating Action Button มุมขวาล่างที่ทับปุ่มดำเนินการด้านล่างของหน้า (เช่น ปุ่มบันทึกผลอนุมัติ) พร้อมรองรับ `toggle-lab-copilot`, ปุ่ม `Esc` ปิดหน้าต่างแชท, ซ่อนอัตโนมัติเมื่ออยู่บนหน้า `/admin/chatbot` และส่งอีเวนต์ `lab-copilot-availability` ไปยัง Navbar
+  - **รวมปุ่มเรียกใช้งานไว้บนแถบ Navbar ด้านบน (`src/components/layout/Navbar.tsx`, `src/components/layout/AppLayout.tsx`)**: ปรับปุ่ม **AI ผู้ช่วยแล็บ ✨** บนแถบ Navbar (Sticky Top ทุกหน้าทั้ง Desktop/Mobile) ให้แสดงอัตโนมัติตามสิทธิ์ `AiCopilotConfig` ของทุกบทบาทโดยไม่บังเนื้อหาใดๆ ในหน้าเว็บ
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/chatbot/LabCopilotWidget.tsx`, `src/components/layout/Navbar.tsx`, `src/components/layout/AppLayout.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
+### [2026-12-12] ย้ายปุ่มเข้าถึงคู่มือนิสิตจากหน้า `/login` และ `Navbar` ไปไว้ใน `Sidebar` ด้านล่าง
+- **หมวดหมู่**: Navigation & Student Manual UX
+- **สิ่งที่ดำเนินการ**:
+  - นำการ์ดคู่มือนิสิตออกจากหน้าเข้าสู่ระบบ (`src/app/login/page.tsx`) และนำปุ่ม "คู่มือใช้งาน" ออกจากแถบบน (`src/components/layout/Navbar.tsx`) โดยยังคงปุ่มและการ์ดคู่มือในหน้าหลักนิสิต (`StudentDashboard.tsx`) และยังคงเปิดลิงก์ `/help` โดยตรงได้
+  - เพิ่มเมนูลิงก์ถาวร **"คู่มือการใช้งานสำหรับนิสิต"** (`/help`) ด้านล่างของ `src/components/layout/Sidebar.tsx` (เหนือกล่องโปรไฟล์ผู้ใช้/ออกจากระบบ) แสดงให้ทุกบทบาททั้งเดสก์ท็อปและ Drawer บนมือถือ
+  - แคปภาพหน้า `/login` (`focus_01_login.png`), หน้าหลัก Desktop พร้อมแถบ Sidebar (`focus_02_dashboard.png`) และหน้าหลักมือถือ (`focus_03_mobile_nav.png`) ใหม่ทั้งหมดให้ตรงกับตำแหน่งปุ่มคู่มือใหม่ใน Sidebar, อัปเดตข้อความอ้างอิงปุ่มคู่มือเป็น Sidebar ในคู่มือทุกชุด และสร้าง PDF ฉบับสมบูรณ์ 14 หน้า, Word `.docx`, และฉบับย่อ 5 หน้าใหม่ทั้งหมด
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/login/page.tsx`, `src/components/layout/Navbar.tsx`, `src/components/layout/Sidebar.tsx`, `scripts/capture-student-manual-v214.mjs`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/images/student_v214_focus/focus_01_login.png`, `public/manuals/*`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, `node scripts/librarian-audit.mjs`, `node scripts/graphify.mjs update .`)
+
+### [2026-12-10] เพิ่มช่องเลือกหัวข้อแล็บ/กลุ่มย่อย & หมู่เรียน (Sec) ในตะกร้าแถบข้างขวา (`BorrowCheckoutDrawer`) + อัปเดตภาพและเนื้อหาคู่มือนิสิตครบ 3 ช่องทาง
+- **หมวดหมู่**: Borrow Visual Catalog Cart Drawer & Student Manual (`v2.14.1`)
+- **สิ่งที่ดำเนินการ**:
+  1. **ตะกร้าแถบข้างขวา (`src/components/borrow/BorrowCheckoutDrawer.tsx` & `src/app/borrow/request/page.tsx`)**: เพิ่มคอมโพเนนต์ `CourseSubGroupSelector` (`compact`) ลงใน Stage 2 (`CHECKOUT_FORM`) ของตะกร้าแถบข้างขวา พร้อมส่งค่า `courseSubGroupId` และ `sectionLabel` เข้า `/api/requests/unified` เพื่อให้โหมดแคตตาล็อกภาพและโหมดฟอร์มตารางทำงานได้เหมือนกัน 100% (รีเซ็ตค่าอัตโนมัติเมื่อเปลี่ยนรายวิชา และดึงชื่ออาจารย์กลุ่มย่อยอัตโนมัติหากตั้งค่าไว้)
+  2. **แคปภาพแถบข้างขวาจริง & อัปเดตคู่มือนิสิต**: อัปเดต `scripts/capture-student-manual-v214.mjs` (Shot 5) และ `scripts/crop-student-manual-v214.py` แคปภาพตะกร้าแถบข้างขวาจริง (`focus_05_borrow_form.png`), ปรับคำเรียก "ภารกิจ" เป็น **"หัวข้อ"** ครบทุกช่องทาง (86 จุด), อัปเดตคำบรรยาย `รูปที่ 2.2` และสร้างแผนภาพสรุป 1 หน้า, PDF ฉบับสมบูรณ์ 14 หน้า, Word `.docx` และฉบับย่อพกพา 5 หน้าใหม่ทั้งหมด
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/borrow/BorrowCheckoutDrawer.tsx`, `src/app/borrow/request/page.tsx`, `src/lib/student-manual-data.ts`, `scripts/capture-student-manual-v214.mjs`, `scripts/crop-student-manual-v214.py`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/images/student_v214_focus/focus_05_borrow_form.png`, `public/manuals/*`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, `node scripts/librarian-audit.mjs`, `node scripts/graphify.mjs update .`)
+
+### [2026-12-10] ปรับโฉมคู่มือนิสิตทั้ง 3 ช่องทางเป็นแบบ Task-First อ่านง่าย เน้น 5 ภารกิจที่ใช้บ่อย + แก้การตัดคำภาษาไทย
+- **หมวดหมู่**: Student Documentation, UX & Thai Typography (`v2.14.0`)
+- **สิ่งที่ดำเนินการ**:
+  1. **ครอบขยายภาพหน้าจอเจาะจุดสำคัญ (`focus_*.png`)**: สร้าง `scripts/crop-student-manual-v214.py` ครอบภาพหน้าจอจริง 13 ภาพตัดขอบข้างที่ไม่จำเป็นและลบป๊อปอัปติดตั้งแอป เพื่อให้ปุ่มและข้อความใหญ่ชัดเจนบนทั้งมือถือและกระดาษ A4 (`manual/images/student_v214_focus/` และ `public/manuals/images/`)
+  2. **แผนภาพสรุป 1 หน้า (`flowchart_summary_1page_v214.{svg,png}`)**: สร้าง `scripts/generate-student-summary-flow-v214.mjs` ยุบผังงานเทคนิคหลายหน้าเป็นแผนภาพสรุป 5 ภารกิจหลักในหน้าเดียว อ่านจบใน 10 วินาที ปลอด URL และศัพท์เทคนิค
+  3. **ปรับโฉมหน้า `/help` แบบ Task-First**: ปรับ `src/lib/student-manual-data.ts` และ `src/app/help/page.tsx` นำด้วยการ์ด 5 ภารกิจที่ใช้บ่อย (เข้าสู่ระบบ/หน้าหลัก, ยืม-เบิกรวมคำขอเดียว, ติดตามสถานะ/แก้ไข/รับ-คืน, จองห้องฝึก/E-Ticket, ชุดฝึกสำเร็จรูป) เลือกอ่านทีละเรื่องพร้อมปุ่มก่อนหน้า/ถัดไป, ปุ่มแผนภาพสรุป 1 หน้า/เพิ่มเติม/10 FAQ, ค้นหาเรียลไทม์, Lightbox ซูมภาพ และปรับ Responsive ให้พอดีจอมือถือ 390px (`0px overflow`)
+  4. **ปรับปรุง PDF ฉบับสมบูรณ์ 14 หน้า, Word `.docx` และฉบับย่อพกพา 5 หน้า + แก้การตัดคำภาษาไทย**: ปรับ `scripts/build-student-manual-v214.mjs` และ `scripts/generate-student-manual-docx-v214.py` ใช้ชิดซ้าย (`text-align: left`) + เครื่องมือตัดคำภาษาไทย `Intl.Segmenter('th')` คู่กับรายชื่อคำประสมป้องกันการฉีกกลางคำและวงเล็บตกบรรทัด ตัด URL/ศัพท์เทคนิคออกทั้งหมด ปรับคำเรียกเป็น **"วัสดุสิ้นเปลือง"**, ปรับกำหนดส่งคืนเป็น **"ภายในวันและเวลาที่กำหนดส่งคืน"**, และปรับกรณีลืมรหัสผ่านเป็น **"ติดต่อผู้ดูแลระบบ"** ตรงกันทุกช่องทาง (รวมภาพป้ายหน้าเข้าสู่ระบบและ FAQ) พร้อมตรวจภาพครบทุกหน้า (14 + 5 หน้า) ให้ไม่มีข้อความทับขอบล่าง
+- **ไฟล์สำคัญที่แก้ไข/เพิ่ม**: `src/lib/student-manual-data.ts`, `src/app/help/page.tsx`, `scripts/crop-student-manual-v214.py`, `scripts/generate-student-summary-flow-v214.mjs`, `scripts/build-student-manual-v214.mjs`, `scripts/generate-student-manual-docx-v214.py`, `manual/images/student_v214_focus/*`, `manual/flowcharts/student_v214/flowchart_summary_1page_v214.{svg,png}`, `manual/STUDENT_USER_MANUAL.{md,html}`, `manual/STUDENT_QUICK_START.html`, `manual/คู่มือการใช้งานระบบสำหรับนิสิตพยาบาล_ฉบับสมบูรณ์_v2.14.{pdf,docx}`, `manual/คู่มือฉบับย่อสำหรับนิสิต_QuickStart_v2.14.pdf`, `public/manuals/*`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run build`, ตรวจภาพ PDF ครบ 19 หน้า, ตรวจ `/help` Desktop 1440px + Mobile 390px `scrollWidth=390`, `node scripts/librarian-audit.mjs`, และ `node scripts/graphify.mjs update .`)
+
+### [2026-12-09] ปิดช่องโหว่ Supabase `rls_disabled_in_public` ครบทั้ง 40 ตาราง + ป้องกัน 2 ชั้น (Defense-in-Depth) และผูกอัตโนมัติใน `prisma:push`
+- **หมวดหมู่**: Database Security / Supabase RLS & Privilege Hardening
+- **สิ่งที่ดำเนินการ**:
+  - แก้ไขแจ้งเตือนวิกฤต `rls_disabled_in_public` บนโปรเจกต์ Supabase `galzjfuixuunkfamzczo` ผ่าน migration `harden_rls_and_revoke_public_api_grants`:
+    - เปิด Row Level Security (RLS) แบบ Default-Deny (0 Policy สำหรับ Prisma Server-side) ให้ครบ 5 ตารางใหม่ที่ยังไม่ได้เปิด ได้แก่ `CourseEnrollment`, `SystemFeedback`, `SystemFeedbackConfig`, `AiCopilotConfig`, `CourseSubGroup` (รวมครบทั้ง 40/40 ตารางใน `public`)
+    - เพิกถอนสิทธิ์ `ALL` บนทุกตาราง ลำดับ และฟังก์ชันใน `public` จาก role `anon` และ `authenticated` พร้อมตั้งค่า `ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public` เพื่อไม่ให้ตารางใหม่ที่สร้างผ่าน Prisma แจกสิทธิ์ให้ `anon`/`authenticated` อัตโนมัติอีก
+  - ตรวจสอบ PostgREST/Edge logs ย้อนหลังช่วงวันที่ 6–9 ธ.ค. 2026 (0 request) และตรวจข้อมูลทั้ง 5 ตาราง (ไม่พบการดัดแปลงหรือเข้าถึงผิดปกติ)
+  - อัปเกรด `scripts/enable-rls.mjs` ให้เปิด RLS + เพิกถอนสิทธิ์ `anon`/`authenticated` + ตั้งค่า default privileges + ตรวจ sanity check ผ่าน Prisma และผูกเข้ากับ `npm run prisma:push` พร้อมเพิ่ม `npm run db:secure` ใน `package.json`
+- **ไฟล์สำคัญที่แก้ไข**: `scripts/enable-rls.mjs`, `package.json`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/enable-rls.mjs`, Supabase Security Advisor `rls_disabled_in_public = 0`, `node scripts/librarian-audit.mjs`, `node scripts/graphify.mjs update .`)
+
 ### [2026-12-09] เพิ่มปุ่ม "ย้อนกลับ" แบบ In-App History บนแถบ Breadcrumb ด้านบน (`v2.14.1`)
 - **หมวดหมู่**: Navigation & UX (`v2.14.1`)
 - **สิ่งที่ดำเนินการ**:
@@ -155,6 +211,38 @@
   - **ปรับหน้า Login (`src/app/login/page.tsx`) และหน้าเกี่ยวกับระบบ (`src/components/profile/ProfileModal.tsx`)**: เปลี่ยนมาดึงข้อมูลลิขสิทธิ์และสัญญาอนุญาตจาก `SYSTEM_INFO` ทั้งหมด และลบข้อความที่อาจสื่อถึงความเป็นเจ้าของร่วมออกจากส่วน Copyright/License Notice
 - **ไฟล์สำคัญที่แก้ไข**: `LICENSE`, `src/lib/system-info.ts`, `src/components/profile/ProfileModal.tsx`, `src/app/login/page.tsx`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน และ `graphify update` อัปเดต 1,939 nodes)
+
+### [2026-12-02] รองรับการฝังระบบผ่าน Fullscreen `<iframe>` ข้ามโดเมนอย่างปลอดภัย (CSP `frame-ancestors`, CHIPS Cookie, CSRF Guard & Iframe UX)
+- **หมวดหมู่**: Security Headers, Session Cookie (CHIPS), Cross-Origin Iframe Embedding & Auth UX
+- **สิ่งที่ดำเนินการ**:
+  - **ปลดล็อก Header ให้ฝังผ่าน `<iframe>` ได้อย่างปลอดภัย (`next.config.mjs`, `.env.example`)**: เปลี่ยนจาก `X-Frame-Options: SAMEORIGIN` (ซึ่งบล็อกการฝังข้ามโดเมนทั้งหมด) เป็น `Content-Security-Policy: frame-ancestors ...` ที่รองรับตัวแปรสภาพแวดล้อม `ALLOWED_FRAME_ANCESTORS` (ค่าเริ่มต้น `'self' https: http://localhost:* http://127.0.0.1:*` เพื่อรองรับเว็บ HTTPS ของคณะ/มหาวิทยาลัยและสามารถจำกัดโดเมนเฉพาะเพิ่มเติมได้ทันที)
+  - **รองรับ Session Cookie ภายใน `<iframe>` ข้ามโดเมนพร้อมป้องกัน CSRF (`src/lib/session.ts`, `src/middleware.ts`)**: ปรับ `kunurse_session` บน HTTPS เป็น `SameSite=None; Secure; Partitioned` (มาตรฐาน CHIPS แยก Cookie Jar ตามเว็บแม่) เพื่อให้ล็อกอินและเรียก API ภายใน `<iframe>` ได้แม้เบราว์เซอร์ปิด Third-Party Cookies พร้อมล้างทั้งคุกกี้แบบ Partitioned และแบบเดิมตอนออกจากระบบ และเพิ่มการตรวจ `Origin` เทียบ `Host`/`X-Forwarded-Host` ใน `middleware.ts` สำหรับคำขอเปลี่ยนแปลงข้อมูล (`POST/PUT/PATCH/DELETE`) ที่ยืนยันตัวตนแล้ว
+  - **ป้องกัน Storage Error และปรับ UX ภายใน `<iframe>` (`src/lib/auth-context.tsx`, `src/components/auth/SessionActivityWatcher.tsx`, `src/components/pwa/PwaInstallPrompt.tsx`, `src/app/login/page.tsx`, `src/components/layout/AppLayout.tsx`, `src/lib/theme-context.tsx`)**: หุ้มการเข้าถึง `localStorage`/`sessionStorage` ด้วย Safe Wrapper ป้องกัน `SecurityError` บนเบราว์เซอร์ที่เข้มงวด, ซ่อนแบนเนอร์ติดตั้ง PWA เมื่ออยู่ใน `<iframe>`, ป้องกัน Google Sign-In สลับเป็นโหมด Redirect ภายในกรอบ, และปรับความสูง App Shell ให้รองรับ `100dvh` สำหรับจอมือถือ (นำลิงก์เปิดหน้าต่างใหม่ออกจากหน้า `/login` ตามความต้องการผู้ใช้งาน)
+- **ไฟล์สำคัญที่แก้ไข**: `next.config.mjs`, `.env.example`, `src/lib/session.ts`, `src/middleware.ts`, `src/lib/auth-context.tsx`, `src/components/auth/SessionActivityWatcher.tsx`, `src/components/pwa/PwaInstallPrompt.tsx`, `src/app/login/page.tsx`, `src/components/layout/AppLayout.tsx`, `src/lib/theme-context.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน)
+
+### [2026-12-02] ปรับการเปลี่ยนเดือน/ปีในหน้า `/executive` ให้อัปเดตแบบนุ่มนวลในหน้าเดิมโดยไม่ล้างจอเป็นหน้าโหลดเต็มจอ
+- **หมวดหมู่**: Executive Dashboard UX & State Stability
+- **สิ่งที่ดำเนินการ**:
+  - ปรับ `fetchStats` ใน `src/app/executive/page.tsx` ให้แสดงหน้าโหลดเต็มจอ (`LoadingSpinner`) เฉพาะการโหลดครั้งแรกเท่านั้น เมื่อเปลี่ยนเดือน/ปีจะใช้โหมด `refreshing` อัปเดตข้อมูลในหน้าเดิมทันทีพร้อมแสดงสถานะ `"กำลังอัปเดต..."` ขนาดกะทัดรัดข้างตัวเลือกเดือน/ปี และป้องกัน Race Condition ด้วย `fetchSeqRef` เมื่อเปลี่ยนเดือนติดกันอย่างรวดเร็ว
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/executive/page.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
+
+### [2026-12-02] ย้ายเมนูแดชบอร์ดผู้บริหารขึ้นบนสุดของ Sidebar และรายการแอปสำหรับบทบาท `EXECUTIVE`
+- **หมวดหมู่**: Navigation & Executive UX
+- **สิ่งที่ดำเนินการ**:
+  - ปักหมุดปุ่มลัด **แดชบอร์ดผู้บริหาร (Cockpit 360°)** (`/executive`) ไว้ด้านบนสุดของ `Sidebar` สำหรับผู้ใช้งานบทบาท `EXECUTIVE` (อยู่เหนือปุ่มภาพรวมห้องแล็บ เข้าถึงได้ในคลิกเดียวจากทุกหน้า)
+  - จัดเรียงลำดับ Sub-Apps ใน `getSubAppsForUser` (`src/lib/sub-apps.ts`) ให้กลุ่ม **รายงานและแดชบอร์ดผู้บริหาร (`executive-analytics`)** อยู่ลำดับที่ 1 เสมอสำหรับบทบาท `EXECUTIVE` ทั้งใน Sidebar Launcher, ตัวสลับระบบ และหน้า Home Hub
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/layout/Sidebar.tsx`, `src/lib/sub-apps.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
+
+### [2026-12-02] ปรับส่วนหัว Executive Cockpit Banner ให้กะทัดรัดและปรับข้อความ AI Executive Strategic Advisor
+- **หมวดหมู่**: Executive Dashboard UI & Responsive Layout
+- **สิ่งที่ดำเนินการ**:
+  - แยกเลเอาต์ส่วนหัวหน้า `/executive` ออกเป็น 2 แถวสมดุล (แถวบน: Badge `whitespace-nowrap` + หัวข้อหลัก + การ์ดผู้เข้าใช้งานและปุ่มรีเฟรชด้านขวา, แถวล่าง: ตัวกรองเดือน/ปี + ปุ่ม Excel/พิมพ์/โหมดนำเสนอ) พร้อมลด Padding แนวตั้ง ทำให้ไม่ถูกปุ่มฝั่งขวาที่มี `shrink-0` บีบจนหัวข้อตก 4–5 บรรทัดและลดความสูงการ์ดลงเกือบครึ่ง
+  - ลบข้อความ `(ไม่ส่งข้อมูลส่วนบุคคลออกนอกระบบ 100%)` ออกจากคำอธิบายใต้หัวข้อ `AI Executive Strategic Advisor (Zero-PII Insight Cockpit)` ตามความต้องการผู้ใช้งาน
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/executive/page.tsx`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `node scripts/librarian-audit.mjs`)
 
 ### [2026-12-01] จัดกลุ่มครุภัณฑ์แดชบอร์ดผู้บริหารเป็น 6 กลุ่มหลักพร้อม Donut Chart ซูมเจาะหมวดย่อย
 - **หมวดหมู่**: Executive Dashboard Analytics & Data Visualization

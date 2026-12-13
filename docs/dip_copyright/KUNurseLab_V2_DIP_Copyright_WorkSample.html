@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ — KUNurse+Lab V 2</title>
+  <style>
+    
+        @font-face {
+          font-family: 'THSarabunFormal';
+          src: url('file:///C:/Users/Nurse2/AppData/Local/Microsoft/Windows/Fonts/THSarabunNew.ttf') format('truetype');
+          font-weight: 400;
+          font-style: normal;
+        }
+
+        @font-face {
+          font-family: 'THSarabunFormal';
+          src: url('file:///C:/Users/Nurse2/AppData/Local/Microsoft/Windows/Fonts/THSarabunNew%20Bold.ttf') format('truetype');
+          font-weight: 700;
+          font-style: normal;
+        }
+
+        @font-face {
+          font-family: 'THSarabunFormal';
+          src: url('file:///C:/Users/Nurse2/AppData/Local/Microsoft/Windows/Fonts/THSarabunNew%20Italic.ttf') format('truetype');
+          font-weight: 400;
+          font-style: italic;
+        }
+
+        @font-face {
+          font-family: 'THSarabunFormal';
+          src: url('file:///C:/Users/Nurse2/AppData/Local/Microsoft/Windows/Fonts/THSarabunNew%20BoldItalic.ttf') format('truetype');
+          font-weight: 700;
+          font-style: italic;
+        }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'THSarabunFormal', 'TH Sarabun New', 'Angsana New', 'Tahoma', sans-serif;
+      color: #000000;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .mono-inline {
+      font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace;
+      font-size: 11.5pt;
+      font-weight: 700;
+    }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      padding: 13mm 17mm 11mm 19mm;
+      page-break-after: always;
+      break-after: page;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .page.spec-page {
+      padding: 12mm 16mm 10mm 18mm;
+    }
+    .page.code-page {
+      padding: 12mm 13mm 10.5mm 13mm;
+    }
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* ==================== PAGE 1: OFFICIAL FORMAL COVER ==================== */
+    .cover-page {
+      justify-content: space-between;
+    }
+    .official-top {
+      text-align: center;
+      padding-bottom: 3.5mm;
+      border-bottom: 3px double #000000;
+    }
+    .official-doc-heading {
+      font-size: 19pt;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #000000;
+    }
+    .official-doc-sub {
+      font-size: 15.5pt;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #111827;
+      margin-top: 1px;
+    }
+    .official-doc-cat {
+      font-size: 14.5pt;
+      font-weight: 400;
+      color: #1f2937;
+      margin-top: 1px;
+    }
+
+    .work-title-block {
+      text-align: center;
+      margin: 4mm 0 3.5mm 0;
+      padding: 3.2mm 5mm;
+      border-top: 1px solid #111827;
+      border-bottom: 1px solid #111827;
+      background: #fafafa;
+    }
+    .work-title-th {
+      font-size: 20.5pt;
+      font-weight: 700;
+      line-height: 1.22;
+      color: #000000;
+    }
+    .work-title-en {
+      font-size: 15pt;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #111827;
+      margin-top: 1px;
+    }
+
+    .formal-section-label {
+      font-size: 15pt;
+      font-weight: 700;
+      margin-bottom: 2mm;
+      color: #000000;
+    }
+
+    .formal-meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.2px solid #000000;
+      font-size: 13.8pt;
+      line-height: 1.24;
+    }
+    .formal-meta-table th,
+    .formal-meta-table td {
+      border: 1px solid #374151;
+      padding: 3.5px 9px;
+      vertical-align: top;
+    }
+    .formal-meta-table th {
+      background: #f3f4f6;
+      font-weight: 700;
+      text-align: left;
+      width: 32%;
+      color: #000000;
+    }
+    .formal-meta-table td {
+      color: #000000;
+    }
+
+    .declaration-box {
+      margin-top: 3.5mm;
+      border: 1px solid #111827;
+      padding: 3mm 4.5mm;
+      font-size: 13.2pt;
+      line-height: 1.28;
+      text-align: justify;
+    }
+    .declaration-title {
+      font-weight: 700;
+      font-size: 14.2pt;
+      margin-bottom: 1px;
+      text-decoration: underline;
+    }
+
+    .signature-section {
+      margin-top: 5mm;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .signature-box {
+      width: 78mm;
+      text-align: center;
+      font-size: 13.8pt;
+      line-height: 1.35;
+    }
+    .signature-line {
+      margin-bottom: 1px;
+    }
+
+    /* ==================== PAGE 2: FORMAL SPECIFICATION ==================== */
+    .spec-heading {
+      font-size: 16pt;
+      font-weight: 700;
+      text-align: center;
+      padding-bottom: 1.5mm;
+      border-bottom: 2px double #000000;
+      margin-bottom: 2mm;
+    }
+    .spec-h2 {
+      font-size: 13.5pt;
+      font-weight: 700;
+      margin-top: 1.5mm;
+      margin-bottom: 0.8mm;
+      color: #000000;
+    }
+    .spec-para {
+      font-size: 12.2pt;
+      line-height: 1.2;
+      text-indent: 10mm;
+      text-align: justify;
+      margin-bottom: 1.2mm;
+    }
+
+    .formal-mod-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #000000;
+      font-size: 11.2pt;
+      line-height: 1.14;
+      margin-bottom: 1.5mm;
+    }
+    .formal-mod-table th {
+      background: #f3f4f6;
+      color: #000000;
+      font-weight: 700;
+      border: 1px solid #374151;
+      padding: 2px 5px;
+      text-align: center;
+    }
+    .formal-mod-table td {
+      border: 1px solid #4b5563;
+      padding: 1.5px 5px;
+      vertical-align: top;
+    }
+    .col-num {
+      width: 6%;
+      text-align: center;
+      font-weight: 700;
+    }
+    .col-title {
+      width: 32%;
+      font-weight: 700;
+    }
+    .col-desc {
+      width: 62%;
+    }
+
+    .spec-list {
+      font-size: 11.4pt;
+      line-height: 1.18;
+      margin-left: 5mm;
+      margin-bottom: 0.5mm;
+    }
+    .spec-list li {
+      margin-bottom: 1.5px;
+    }
+    .code-ref {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 8pt;
+    }
+
+    /* ==================== PAGES 3–22: CODE APPENDICES ==================== */
+    .code-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1.5px solid #000000;
+      padding-bottom: 3px;
+      margin-bottom: 7px;
+      flex-shrink: 0;
+    }
+    .code-header-left {
+      font-size: 14pt;
+      font-weight: 700;
+      color: #000000;
+    }
+    .code-header-right {
+      font-size: 12.5pt;
+      font-weight: 700;
+      color: #1f2937;
+    }
+    .code-frame {
+      flex: 1;
+      border: 1px solid #1f2937;
+      background: #ffffff;
+      padding: 6px 7px;
+      font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace;
+      font-size: 7.5pt;
+      line-height: 1.38;
+      overflow: hidden;
+    }
+    .code-file-bar {
+      font-family: 'THSarabunFormal', 'TH Sarabun New', 'Tahoma', sans-serif;
+      background: #f3f4f6;
+      color: #000000;
+      font-weight: 700;
+      font-size: 11.8pt;
+      height: 24px;
+      line-height: 22px;
+      padding: 0 7px;
+      margin: 2px 0 3px 0;
+      border-top: 1px solid #6b7280;
+      border-bottom: 1px solid #6b7280;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .code-row {
+      display: flex;
+      white-space: pre;
+      height: 14.3px;
+      align-items: baseline;
+    }
+    .ln {
+      width: 32px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 7px;
+      margin-right: 7px;
+      color: #4b5563;
+      border-right: 1px solid #d1d5db;
+      font-size: 7pt;
+    }
+    .cd {
+      color: #000000;
+      white-space: pre;
+      overflow: hidden;
+    }
+
+    /* ==================== RUNNING FOOTER ==================== */
+    .page-footer {
+      margin-top: 8px;
+      padding-top: 4px;
+      border-top: 1px solid #374151;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5pt;
+      color: #1f2937;
+      flex-shrink: 0;
+    }
+    .footer-page-num {
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <!-- PAGE 1: OFFICIAL COVER & CREATOR DECLARATION -->
+  <section class="page cover-page">
+    <div>
+      <div class="official-top">
+        <div class="official-doc-heading">เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ (แบบ ลข.01)</div>
+        <div class="official-doc-sub">ยื่นต่อกรมทรัพย์สินทางปัญญา กระทรวงพาณิชย์</div>
+        <div class="official-doc-cat">ประเภทงานวรรณกรรม : โปรแกรมคอมพิวเตอร์ (Computer Program)</div>
+      </div>
+
+      <div class="work-title-block">
+        <div class="work-title-th">ระบบบริหารจัดการห้องปฏิบัติการพยาบาล (KUNurse+Lab V 2)</div>
+        <div class="work-title-en">KUNurse+Lab V 2</div>
+      </div>
+
+      <div class="formal-section-label">รายละเอียดผลงานและข้อมูลเจ้าของลิขสิทธิ์</div>
+      <table class="formal-meta-table">
+        <tr>
+          <th>ชื่อผลงาน (ภาษาไทย)</th>
+          <td>ระบบบริหารจัดการห้องปฏิบัติการพยาบาล (KUNurse+Lab)</td>
+        </tr>
+        <tr>
+          <th>ชื่อผลงาน (ภาษาอังกฤษ)</th>
+          <td>KUNurse+Lab</td>
+        </tr>
+        <tr>
+          <th>รุ่นซอฟต์แวร์ (Version)</th>
+          <td>V 2</td>
+        </tr>
+        <tr>
+          <th>ประเภทและลักษณะงาน</th>
+          <td>งานวรรณกรรม — โปรแกรมคอมพิวเตอร์ (Web Application / Progressive Web App)</td>
+        </tr>
+        <tr>
+          <th>เจ้าของลิขสิทธิ์ / ผู้สร้างสรรค์</th>
+          <td>ณัฐกุล บำรุงราษฎร์ (นามแฝง: <span class="mono-inline">KIy{d6]K</span>)</td>
+        </tr>
+        <tr>
+          <th>ความเป็นเจ้าของลิขสิทธิ์</th>
+          <td>ผู้สร้างสรรค์แต่เพียงผู้เดียว (Sole &amp; Exclusive Ownership)</td>
+        </tr>
+        <tr>
+          <th>ปีที่สร้างสรรค์ผลงาน</th>
+          <td>พ.ศ. 2569 (ค.ศ. 2026)</td>
+        </tr>
+        <tr>
+          <th>ส่วนประกอบของเอกสารชุดนี้</th>
+          <td>รวมทั้งสิ้น 22 หน้า ประกอบด้วย หน้าปกและคำรับรอง (หน้า 1), สรุปลักษณะงานและโครงสร้างระบบ (หน้า 2), ภาคผนวก ก : ชุดคำสั่ง 10 หน้าแรก (หน้า 3–12) และ ภาคผนวก ข : ชุดคำสั่ง 10 หน้าสุดท้าย (หน้า 13–22)</td>
+        </tr>
+        <tr>
+          <th>วันที่จัดทำเอกสาร</th>
+          <td>8 ธันวาคม พ.ศ. 2569</td>
+        </tr>
+      </table>
+
+      <div class="declaration-box">
+        <div class="declaration-title">คำรับรองและคำประกาศสงวนลิขสิทธิ์</div>
+        ข้าพเจ้าขอรับรองว่าชุดคำสั่งโปรแกรมคอมพิวเตอร์ (Source Code) โครงสร้างฐานข้อมูล ตรรกะการประมวลผล และองค์ประกอบส่วนติดต่อผู้ใช้งานตามเอกสารฉบับนี้ เป็นผลงานอันมีลิขสิทธิ์ของ <strong>ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</strong> แต่เพียงผู้เดียว สงวนลิขสิทธิ์ตามพระราชบัญญัติลิขสิทธิ์ (All Rights Reserved) โดยเอกสารชุดนี้ได้คัดเลือกตัวอย่างชุดคำสั่งเฉพาะส่วนที่สร้างสรรค์ขึ้นเองจำนวน 10 หน้าแรกและ 10 หน้าสุดท้าย ไม่รวมไลบรารีโอเพนซอร์ส (Open-Source Libraries) ของบุคคลภายนอก และได้ตัดทอนข้อมูลความลับเชิงระบบรวมถึงข้อมูลส่วนบุคคลออกทั้งหมดแล้ว
+      </div>
+
+      <div class="signature-section">
+        <div class="signature-box">
+          <div class="signature-line">ลงชื่อ ......................................................................</div>
+          <div>( ณัฐกุล บำรุงราษฎร์ )</div>
+          <div>เจ้าของลิขสิทธิ์ / ผู้สร้างสรรค์</div>
+          <div>วันที่ 8 ธันวาคม พ.ศ. 2569</div>
+        </div>
+      </div>
+    </div>
+
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 1 / 22</span>
+    </div>
+  </section>
+
+  <!-- PAGE 2: FORMAL TECHNICAL SPECIFICATION -->
+  <section class="page spec-page">
+    <div style="flex: 1;">
+      <div class="spec-heading">เอกสารสรุปลักษณะงานและโครงสร้างโปรแกรมคอมพิวเตอร์</div>
+
+      <div class="spec-h2">1. วัตถุประสงค์และลักษณะงานโดยย่อ</div>
+      <p class="spec-para">
+        โปรแกรมคอมพิวเตอร์ <strong>ระบบบริหารจัดการห้องปฏิบัติการพยาบาล (KUNurse+Lab V 2)</strong> เป็นเว็บแอปพลิเคชันสำหรับบริหารจัดการทรัพยากรและการเรียนการสอนภาคปฏิบัติของห้องปฏิบัติการพยาบาลอย่างครบวงจร ประกอบด้วย 13 โมดูลการทำงานหลัก ครอบคลุมหน้าจอการใช้งานจำนวน 38 หน้าจอ จุดเชื่อมต่อประมวลผลข้อมูล (API Routes) จำนวน 118 รายการ ตารางโครงสร้างฐานข้อมูลเชิงสัมพันธ์จำนวน 40 ตาราง (Models) และคอมโพเนนต์รวมทั้งไลบรารีที่พัฒนาขึ้นจำนวน 121 แฟ้ม เพื่อสนับสนุนการควบคุมคลังครุภัณฑ์และวัสดุสิ้นเปลือง การยืม-คืน การเบิกจ่าย การจองห้องฝึกปฏิบัติการของนิสิต การซ่อมบำรุง ตลอดจนการวิเคราะห์ข้อมูลต้นทุนและสถิติการใช้งานสำหรับผู้ปฏิบัติงานและผู้บริหาร
+      </p>
+
+      <div class="spec-h2">2. โครงสร้างการทำงานหลักของโปรแกรม (13 โมดูล)</div>
+      <table class="formal-mod-table">
+        <thead>
+          <tr>
+            <th>ที่</th>
+            <th>ชื่อโมดูลการทำงาน</th>
+            <th>หน้าที่การทำงานและตรรกะหลักที่พัฒนาขึ้น</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+    <tr>
+      <td class="col-num">1</td>
+      <td class="col-title">แดชบอร์ดและภาพรวมผู้บริหาร</td>
+      <td class="col-desc">วิเคราะห์ตัวชี้วัดเชิงกลยุทธ์ 3 ระดับ จัดกลุ่มครุภัณฑ์ 6 กลุ่มหลัก กราฟแนวโน้มรายเดือน และส่งออกรายงาน Excel</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">2</td>
+      <td class="col-title">คลังพัสดุ ครุภัณฑ์ และล็อตเวชภัณฑ์</td>
+      <td class="col-desc">ทะเบียนครุภัณฑ์รายชิ้น ควบคุมสต็อกวัสดุสิ้นเปลืองตามวันหมดอายุ (FEFO) ตรวจนับยอดคงเหลือ และสร้างสติกเกอร์ QR Code</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">3</td>
+      <td class="col-title">ตู้เก็บพัสดุและสถานที่จัดเก็บ</td>
+      <td class="col-desc">ระบุพิกัดตู้และชั้นเก็บพัสดุ สร้าง QR Code ประจำตู้และห้องปฏิบัติการ พร้อมระบบตรวจเช็กสต็อกบนอุปกรณ์พกพา</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">4</td>
+      <td class="col-title">การแบ่งบรรจุและชุดสเตอร์ไรด์</td>
+      <td class="col-desc">บันทึกการแบ่งบรรจุวัสดุปลอดเชื้อ ควบคุมวันหมดอายุของชุดสเตอร์ไรด์ และพิมพ์ฉลาก QR Code ประจำชุด</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">5</td>
+      <td class="col-title">ชุดอุปกรณ์ฝึกปฏิบัติและกลุ่มย่อยรายวิชา</td>
+      <td class="col-desc">จัดชุดอุปกรณ์ฝึกหัตถการตามรายวิชา เชื่อมโยงรายชื่อนิสิตที่ลงทะเบียนเรียน และติดตามต้นทุนแยกกลุ่มย่อยและหมู่เรียน</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">6</td>
+      <td class="col-title">การยืม-คืน การเบิก และศูนย์จ่ายพัสดุ</td>
+      <td class="col-desc">ระบบยืม-คืนครุภัณฑ์ เบิกวัสดุสิ้นเปลือง อนุมัติหลายระดับ ออกใบพิมพ์ทางการ A4/80mm และรับคืนวัสดุคงเหลือเข้าคลัง</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">7</td>
+      <td class="col-title">จุดจ่าย-รับคืนด่วนด้วยสแกนเนอร์ (POS)</td>
+      <td class="col-desc">สแกน QR Code เพื่อจ่ายและรับคืนอุปกรณ์ ณ เคาน์เตอร์ห้องปฏิบัติการ พร้อมออกใบยืนยันการทำรายการ</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">8</td>
+      <td class="col-title">จองห้องฝึกปฏิบัติการนิสิตและตารางห้อง</td>
+      <td class="col-desc">ระบบจองเวลาฝึกปฏิบัติการด้วยตนเองของนิสิต ปฏิทินรวมการใช้ห้อง บันทึกชั่วโมงฝึกปฏิบัติ และ API ซิงก์ตารางห้องภายนอก</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">9</td>
+      <td class="col-title">ซ่อมบำรุงและตรวจเช็กสภาพครุภัณฑ์</td>
+      <td class="col-desc">แจ้งซ่อมผ่าน QR Code ทะเบียนประวัติการซ่อมแซม แผนตรวจเช็กสภาพประจำปี และการจัดเก็บเอกสารหลักฐาน</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">10</td>
+      <td class="col-title">ผู้ใช้งาน สิทธิ์การเข้าถึง และความปลอดภัย</td>
+      <td class="col-desc">ควบคุมสิทธิ์หลายบทบาท (RBAC), Signed Session HMAC-SHA256, Google OAuth, Audit Log และระบบตรวจสอบความสมบูรณ์</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">11</td>
+      <td class="col-title">ระบบแจ้งเตือนและ Web Push PWA</td>
+      <td class="col-desc">แจ้งเตือนกำหนดคืนอุปกรณ์และสถานะคำขออัตโนมัติ ผ่านอีเมลและ Web Push Notification บนเบราว์เซอร์และมือถือ</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">12</td>
+      <td class="col-title">รายงานราชการและบันทึกการใช้พลังงาน</td>
+      <td class="col-desc">สรุปรายงานคลังพัสดุ/ครุภัณฑ์ วิเคราะห์ต้นทุนการเรียนการสอน และจัดทำบันทึกข้อความ Word (.docx) การใช้เครื่องปรับอากาศ</td>
+    </tr>
+
+    <tr>
+      <td class="col-num">13</td>
+      <td class="col-title">ผู้ช่วยวิเคราะห์ข้อมูลอัจฉริยะ (AI Copilot)</td>
+      <td class="col-desc">ระบบผู้ช่วยสืบค้นข้อมูลและสรุปสถานะห้องปฏิบัติการแบบ Read-Only ภายใต้ขอบเขตสิทธิ์ RBAC ของผู้ใช้งานแต่ละบทบาท</td>
+    </tr>
+        </tbody>
+      </table>
+
+      <div class="spec-h2">3. สภาพแวดล้อมและเทคโนโลยีการพัฒนา</div>
+      <p class="spec-para" style="text-indent: 0;">
+        พัฒนาด้วยภาษา TypeScript 5.x บนสถาปัตยกรรม Next.js 15 (App Router และ Edge Middleware), React 19, Tailwind CSS, ระบบจัดการฐานข้อมูลเชิงสัมพันธ์ PostgreSQL ผ่าน Prisma ORM (40 Models), กลไกยืนยันตัวตน HMAC-SHA256 ผ่าน Web Crypto API, ระบบ Progressive Web App (Web Push Notification), ระบบสร้างและอ่านรหัส QR Code และชุดส่งออกเอกสารมาตรฐาน PDF, Microsoft Word (.docx) และ Microsoft Excel (.xlsx)
+      </p>
+
+      <div class="spec-h2">4. สารบัญตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์แนบท้ายเอกสาร</div>
+      <ul class="spec-list">
+        <li><strong>ภาคผนวก ก : ตัวอย่างชุดคำสั่งส่วนที่ 1 (หน้า 3–12 : 10 หน้าแรก)</strong> — ประกอบด้วย ข้อมูลระบบและลิขสิทธิ์ (<span class="code-ref">src/lib/system-info.ts</span>), ระบบควบคุมสิทธิ์และความปลอดภัยระดับ Edge (<span class="code-ref">src/middleware.ts</span>), กลไกเข้ารหัสและตรวจสอบเซสชัน HMAC-SHA256 (<span class="code-ref">src/lib/session.ts</span>), โครงสร้างฐานข้อมูลเชิงสัมพันธ์หลัก (<span class="code-ref">prisma/schema.prisma</span>)</li>
+        <li><strong>ภาคผนวก ข : ตัวอย่างชุดคำสั่งส่วนที่ 2 (หน้า 13–22 : 10 หน้าสุดท้าย)</strong> — ประกอบด้วย ตรรกะขอบเขตสิทธิ์การอนุมัติหลายระดับ (<span class="code-ref">src/lib/approval-scope.ts</span>), การจัดกลุ่มครุภัณฑ์เชิงกลยุทธ์ผู้บริหาร (<span class="code-ref">src/lib/constants/executive-category-groups.ts</span>), ตรรกะการตัดสต็อกล็อต FEFO และจ่าย-รับคืนพัสดุ (<span class="code-ref">src/lib/dispense-helpers.ts</span>), เอนจินวิเคราะห์ข้อมูล SQL ภายใต้สิทธิ์ RBAC (<span class="code-ref">src/lib/chatbot-sql-engine.ts</span>)</li>
+      </ul>
+    </div>
+
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 2 / 22</span>
+    </div>
+  </section>
+
+  
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 1 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/lib/system-info.ts  [บรรทัดที่ 1–35 จากทั้งหมด 35 บรรทัด]</div>
+<div class="code-row"><span class="ln">1</span><span class="cd">import { APP_VERSION, APP_BUILD_DATE } from &#39;./version&#39;;</span></div>
+<div class="code-row"><span class="ln">2</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">3</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">4</span><span class="cd"> * System Information &amp; Branding Constants</span></div>
+<div class="code-row"><span class="ln">5</span><span class="cd"> * KUNurse+Lab Platform</span></div>
+<div class="code-row"><span class="ln">6</span><span class="cd"> * Copyright (c) 2026 KIy{d6]K. All rights reserved.</span></div>
+<div class="code-row"><span class="ln">7</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">8</span><span class="cd">export const SYSTEM_INFO = {</span></div>
+<div class="code-row"><span class="ln">9</span><span class="cd">  brandName: &#39;KUNurse+Lab&#39;,</span></div>
+<div class="code-row"><span class="ln">10</span><span class="cd">  brandPrefix: &#39;KUNurse&#39;,</span></div>
+<div class="code-row"><span class="ln">11</span><span class="cd">  brandSuffix: &#39;Lab&#39;,</span></div>
+<div class="code-row"><span class="ln">12</span><span class="cd">  fullName: &#39;KUNurse+Lab | ระบบบริหารจัดการห้องปฏิบัติการพยาบาล&#39;,</span></div>
+<div class="code-row"><span class="ln">13</span><span class="cd">  thaiTitle: &#39;ระบบบริหารจัดการห้องปฏิบัติการพยาบาล&#39;,</span></div>
+<div class="code-row"><span class="ln">14</span><span class="cd">  thaiSub: &#39;ระบบบริหารจัดการห้องปฏิบัติการพยาบาลและคลังพัสดุ คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์&#39;,</span></div>
+<div class="code-row"><span class="ln">15</span><span class="cd">  englishSub: &#39;Nursing Simulation Lab &amp; Resource Management Platform&#39;,</span></div>
+<div class="code-row"><span class="ln">16</span><span class="cd">  version: APP_VERSION,</span></div>
+<div class="code-row"><span class="ln">17</span><span class="cd">  build: `Production (v${APP_VERSION} • ${APP_BUILD_DATE})`,</span></div>
+<div class="code-row"><span class="ln">18</span><span class="cd">  copyrightYear: &#39;2026&#39;,</span></div>
+<div class="code-row"><span class="ln">19</span><span class="cd">  copyrightOwner: &#39;KIy{d6]K&#39;,</span></div>
+<div class="code-row"><span class="ln">20</span><span class="cd">  developerPseudonym: &#39;KIy{d6]K&#39;,</span></div>
+<div class="code-row"><span class="ln">21</span><span class="cd">  developerCredit: &#39;Developed by KIy{d6]K&#39;,</span></div>
+<div class="code-row"><span class="ln">22</span><span class="cd">  fullCreditText: &#39;© 2026 KIy{d6]K. All rights reserved.&#39;,</span></div>
+<div class="code-row"><span class="ln">23</span><span class="cd">  licenseNoticeTh:</span></div>
+<div class="code-row"><span class="ln">24</span><span class="cd">    &#39;สงวนลิขสิทธิ์ © 2026 KIy{d6]K แต่เพียงผู้เดียว ห้ามคัดลอก ดัดแปลง แจกจ่าย หรือทำซ้ำส่วนหนึ่งส่วนใดของซอฟต์แวร์นี้โดยไม่ได้รับอนุญาตเป็น</span></div>
+<div class="code-row"><span class="ln">↪</span><span class="cd">ลายลักษณ์อักษรจากเจ้าของลิขสิทธิ์&#39;,</span></div>
+<div class="code-row"><span class="ln">25</span><span class="cd">  institution: &#39;คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์&#39;,</span></div>
+<div class="code-row"><span class="ln">26</span><span class="cd">  facultyShort: &#39;KU Nursing&#39;,</span></div>
+<div class="code-row"><span class="ln">27</span><span class="cd">  techStack: [</span></div>
+<div class="code-row"><span class="ln">28</span><span class="cd">    &#39;Next.js 15 (App Router)&#39;,</span></div>
+<div class="code-row"><span class="ln">29</span><span class="cd">    &#39;TypeScript 5.x&#39;,</span></div>
+<div class="code-row"><span class="ln">30</span><span class="cd">    &#39;Tailwind CSS&#39;,</span></div>
+<div class="code-row"><span class="ln">31</span><span class="cd">    &#39;Supabase Cloud (PostgreSQL)&#39;,</span></div>
+<div class="code-row"><span class="ln">32</span><span class="cd">    &#39;Prisma ORM&#39;,</span></div>
+<div class="code-row"><span class="ln">33</span><span class="cd">    &#39;Web Push &amp; Service Worker PWA&#39;,</span></div>
+<div class="code-row"><span class="ln">34</span><span class="cd">  ],</span></div>
+<div class="code-row"><span class="ln">35</span><span class="cd">} as const;</span></div>
+<div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/middleware.ts  [บรรทัดที่ 1–142 จากทั้งหมด 142 บรรทัด]</div>
+<div class="code-row"><span class="ln">1</span><span class="cd">import { NextRequest, NextResponse } from &#39;next/server&#39;;</span></div>
+<div class="code-row"><span class="ln">2</span><span class="cd">import {</span></div>
+<div class="code-row"><span class="ln">3</span><span class="cd">  SESSION_COOKIE_NAME,</span></div>
+<div class="code-row"><span class="ln">4</span><span class="cd">  VIEWER_READ_ONLY_API_MESSAGE,</span></div>
+<div class="code-row"><span class="ln">5</span><span class="cd">  verifySessionToken,</span></div>
+<div class="code-row"><span class="ln">6</span><span class="cd">} from &#39;@/lib/session&#39;;</span></div>
+<div class="code-row"><span class="ln">7</span><span class="cd">import {</span></div>
+<div class="code-row"><span class="ln">8</span><span class="cd">  INTEGRITY_ERROR_CODE,</span></div>
+<div class="code-row"><span class="ln">9</span><span class="cd">  PLATFORM_SIGNATURE_HEADER,</span></div>
+<div class="code-row"><span class="ln">10</span><span class="cd">  getPlatformWatermarkSignature,</span></div>
+<div class="code-row"><span class="ln">11</span><span class="cd">  verifyPlatformIntegrity,</span></div>
+<div class="code-row"><span class="ln">12</span><span class="cd">} from &#39;@/lib/platform-integrity&#39;;</span></div>
+<div class="code-row"><span class="ln">13</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">14</span><span class="cd">export const config = {</span></div>
+<div class="code-row"><span class="ln">15</span><span class="cd">  matcher: [&#39;/api/:path*&#39;],</span></div>
+<div class="code-row"><span class="ln">16</span><span class="cd">};</span></div>
+<div class="code-row"><span class="ln">17</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">18</span><span class="cd">const PUBLIC_EXACT_API_PATHS = new Set&lt;string&gt;([</span></div>
+<div class="code-row"><span class="ln">19</span><span class="cd">  &#39;/api/health&#39;,</span></div>
+<div class="code-row"><span class="ln">20</span><span class="cd">  &#39;/api/version&#39;,</span></div>
+<div class="code-row"><span class="ln">21</span><span class="cd">  &#39;/api/auth/login&#39;,</span></div>
+<div class="code-row"><span class="ln">22</span><span class="cd">  &#39;/api/auth/logout&#39;,</span></div>
+<div class="code-row"><span class="ln">23</span><span class="cd">  &#39;/api/auth/me&#39;,</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 3 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 2 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">24</span><span class="cd">  &#39;/api/auth/google&#39;,</span></div>
+<div class="code-row"><span class="ln">25</span><span class="cd">  &#39;/api/auth/google/callback&#39;,</span></div>
+<div class="code-row"><span class="ln">26</span><span class="cd">  &#39;/api/auth/forgot-password&#39;,</span></div>
+<div class="code-row"><span class="ln">27</span><span class="cd">  &#39;/api/auth/reset-password&#39;,</span></div>
+<div class="code-row"><span class="ln">28</span><span class="cd">  &#39;/api/auth/portal-handoff&#39;,</span></div>
+<div class="code-row"><span class="ln">29</span><span class="cd">  &#39;/api/approvals/quick-action&#39;,</span></div>
+<div class="code-row"><span class="ln">30</span><span class="cd">  &#39;/api/cron/reminders&#39;,</span></div>
+<div class="code-row"><span class="ln">31</span><span class="cd">  &#39;/api/external/room-schedules&#39;,</span></div>
+<div class="code-row"><span class="ln">32</span><span class="cd">]);</span></div>
+<div class="code-row"><span class="ln">33</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">34</span><span class="cd">const PUBLIC_GET_API_PREFIXES = [</span></div>
+<div class="code-row"><span class="ln">35</span><span class="cd">  &#39;/api/assets/public/&#39;,</span></div>
+<div class="code-row"><span class="ln">36</span><span class="cd">  &#39;/api/consumables/public/&#39;,</span></div>
+<div class="code-row"><span class="ln">37</span><span class="cd">  &#39;/api/storage/public/&#39;,</span></div>
+<div class="code-row"><span class="ln">38</span><span class="cd">  &#39;/api/storage/rooms/&#39;,</span></div>
+<div class="code-row"><span class="ln">39</span><span class="cd">];</span></div>
+<div class="code-row"><span class="ln">40</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">41</span><span class="cd">const MUTATING_METHODS = new Set&lt;string&gt;([&#39;POST&#39;, &#39;PUT&#39;, &#39;PATCH&#39;, &#39;DELETE&#39;]);</span></div>
+<div class="code-row"><span class="ln">42</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">43</span><span class="cd">export async function middleware(req: NextRequest) {</span></div>
+<div class="code-row"><span class="ln">44</span><span class="cd">  const { pathname } = req.nextUrl;</span></div>
+<div class="code-row"><span class="ln">45</span><span class="cd">  const method = req.method.toUpperCase();</span></div>
+<div class="code-row"><span class="ln">46</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">47</span><span class="cd">  if (method === &#39;OPTIONS&#39;) {</span></div>
+<div class="code-row"><span class="ln">48</span><span class="cd">    return NextResponse.next();</span></div>
+<div class="code-row"><span class="ln">49</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">50</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">51</span><span class="cd">  const integrity = verifyPlatformIntegrity();</span></div>
+<div class="code-row"><span class="ln">52</span><span class="cd">  if (!integrity.ok) {</span></div>
+<div class="code-row"><span class="ln">53</span><span class="cd">    return NextResponse.json(</span></div>
+<div class="code-row"><span class="ln">54</span><span class="cd">      {</span></div>
+<div class="code-row"><span class="ln">55</span><span class="cd">        error: &#39;System integrity verification failed.&#39;,</span></div>
+<div class="code-row"><span class="ln">56</span><span class="cd">        code: INTEGRITY_ERROR_CODE,</span></div>
+<div class="code-row"><span class="ln">57</span><span class="cd">        ref: integrity.code,</span></div>
+<div class="code-row"><span class="ln">58</span><span class="cd">      },</span></div>
+<div class="code-row"><span class="ln">59</span><span class="cd">      { status: 503 }</span></div>
+<div class="code-row"><span class="ln">60</span><span class="cd">    );</span></div>
+<div class="code-row"><span class="ln">61</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">62</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">63</span><span class="cd">  const watermarkSig = getPlatformWatermarkSignature();</span></div>
+<div class="code-row"><span class="ln">64</span><span class="cd">  const withPlatformSignature = (res: NextResponse) =&gt; {</span></div>
+<div class="code-row"><span class="ln">65</span><span class="cd">    res.headers.set(PLATFORM_SIGNATURE_HEADER, watermarkSig);</span></div>
+<div class="code-row"><span class="ln">66</span><span class="cd">    return res;</span></div>
+<div class="code-row"><span class="ln">67</span><span class="cd">  };</span></div>
+<div class="code-row"><span class="ln">68</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">69</span><span class="cd">  const rawCookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;</span></div>
+<div class="code-row"><span class="ln">70</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">71</span><span class="cd">  // Special public QR issue reporter routes:</span></div>
+<div class="code-row"><span class="ln">72</span><span class="cd">  // - POST /api/maintenance/issues</span></div>
+<div class="code-row"><span class="ln">73</span><span class="cd">  // - GET/POST /api/maintenance/attachments (status check &amp; evidence upload validated by assetId/assetCode)</span></div>
+<div class="code-row"><span class="ln">74</span><span class="cd">  // Allows unauthenticated QR reporters, but still blocks signed-in VIEWER accounts.</span></div>
+<div class="code-row"><span class="ln">75</span><span class="cd">  if (</span></div>
+<div class="code-row"><span class="ln">76</span><span class="cd">    (pathname === &#39;/api/maintenance/issues&#39; &amp;&amp; method === &#39;POST&#39;) ||</span></div>
+<div class="code-row"><span class="ln">77</span><span class="cd">    (pathname === &#39;/api/maintenance/attachments&#39; &amp;&amp; (method === &#39;GET&#39; || method === &#39;POST&#39;))</span></div>
+<div class="code-row"><span class="ln">78</span><span class="cd">  ) {</span></div>
+<div class="code-row"><span class="ln">79</span><span class="cd">    if (method === &#39;POST&#39; &amp;&amp; rawCookieToken) {</span></div>
+<div class="code-row"><span class="ln">80</span><span class="cd">      const session = await verifySessionToken(rawCookieToken);</span></div>
+<div class="code-row"><span class="ln">81</span><span class="cd">      if (session?.role === &#39;VIEWER&#39;) {</span></div>
+<div class="code-row"><span class="ln">82</span><span class="cd">        return withPlatformSignature(</span></div>
+<div class="code-row"><span class="ln">83</span><span class="cd">          NextResponse.json(</span></div>
+<div class="code-row"><span class="ln">84</span><span class="cd">            { error: VIEWER_READ_ONLY_API_MESSAGE, code: &#39;VIEWER_READ_ONLY&#39; },</span></div>
+<div class="code-row"><span class="ln">85</span><span class="cd">            { status: 403 }</span></div>
+<div class="code-row"><span class="ln">86</span><span class="cd">          )</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 4 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 3 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">87</span><span class="cd">        );</span></div>
+<div class="code-row"><span class="ln">88</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">89</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">90</span><span class="cd">    return withPlatformSignature(NextResponse.next());</span></div>
+<div class="code-row"><span class="ln">91</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">92</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">93</span><span class="cd">  // Exact public endpoints (auth, health, version, external cron/sync, signed quick-action)</span></div>
+<div class="code-row"><span class="ln">94</span><span class="cd">  if (PUBLIC_EXACT_API_PATHS.has(pathname)) {</span></div>
+<div class="code-row"><span class="ln">95</span><span class="cd">    return withPlatformSignature(NextResponse.next());</span></div>
+<div class="code-row"><span class="ln">96</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">97</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">98</span><span class="cd">  // Public GET lookup prefixes (QR asset/consumable/storage public info)</span></div>
+<div class="code-row"><span class="ln">99</span><span class="cd">  if (method === &#39;GET&#39; &amp;&amp; PUBLIC_GET_API_PREFIXES.some((prefix) =&gt; pathname.startsWith(prefix))) {</span></div>
+<div class="code-row"><span class="ln">100</span><span class="cd">    return withPlatformSignature(NextResponse.next());</span></div>
+<div class="code-row"><span class="ln">101</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">102</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">103</span><span class="cd">  // Require valid signed session cookie for all other /api/* requests</span></div>
+<div class="code-row"><span class="ln">104</span><span class="cd">  const session = await verifySessionToken(rawCookieToken);</span></div>
+<div class="code-row"><span class="ln">105</span><span class="cd">  if (!session) {</span></div>
+<div class="code-row"><span class="ln">106</span><span class="cd">    return withPlatformSignature(</span></div>
+<div class="code-row"><span class="ln">107</span><span class="cd">      NextResponse.json(</span></div>
+<div class="code-row"><span class="ln">108</span><span class="cd">        { error: &#39;กรุณาเข้าสู่ระบบก่อนใช้งาน&#39;, code: &#39;UNAUTHORIZED&#39; },</span></div>
+<div class="code-row"><span class="ln">109</span><span class="cd">        { status: 401 }</span></div>
+<div class="code-row"><span class="ln">110</span><span class="cd">      )</span></div>
+<div class="code-row"><span class="ln">111</span><span class="cd">    );</span></div>
+<div class="code-row"><span class="ln">112</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">113</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">114</span><span class="cd">  // Global server-side VIEWER read-only mutation guard</span></div>
+<div class="code-row"><span class="ln">115</span><span class="cd">  if (</span></div>
+<div class="code-row"><span class="ln">116</span><span class="cd">    session.role === &#39;VIEWER&#39; &amp;&amp;</span></div>
+<div class="code-row"><span class="ln">117</span><span class="cd">    MUTATING_METHODS.has(method) &amp;&amp;</span></div>
+<div class="code-row"><span class="ln">118</span><span class="cd">    pathname !== &#39;/api/auth/heartbeat&#39;</span></div>
+<div class="code-row"><span class="ln">119</span><span class="cd">  ) {</span></div>
+<div class="code-row"><span class="ln">120</span><span class="cd">    return withPlatformSignature(</span></div>
+<div class="code-row"><span class="ln">121</span><span class="cd">      NextResponse.json(</span></div>
+<div class="code-row"><span class="ln">122</span><span class="cd">        { error: VIEWER_READ_ONLY_API_MESSAGE, code: &#39;VIEWER_READ_ONLY&#39; },</span></div>
+<div class="code-row"><span class="ln">123</span><span class="cd">        { status: 403 }</span></div>
+<div class="code-row"><span class="ln">124</span><span class="cd">      )</span></div>
+<div class="code-row"><span class="ln">125</span><span class="cd">    );</span></div>
+<div class="code-row"><span class="ln">126</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">127</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">128</span><span class="cd">  // Strip any spoofed headers from client and inject verified session context</span></div>
+<div class="code-row"><span class="ln">129</span><span class="cd">  const requestHeaders = new Headers(req.headers);</span></div>
+<div class="code-row"><span class="ln">130</span><span class="cd">  requestHeaders.delete(&#39;x-session-user-id&#39;);</span></div>
+<div class="code-row"><span class="ln">131</span><span class="cd">  requestHeaders.delete(&#39;x-session-user-role&#39;);</span></div>
+<div class="code-row"><span class="ln">132</span><span class="cd">  requestHeaders.set(&#39;x-session-user-id&#39;, session.uid);</span></div>
+<div class="code-row"><span class="ln">133</span><span class="cd">  requestHeaders.set(&#39;x-session-user-role&#39;, session.role);</span></div>
+<div class="code-row"><span class="ln">134</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">135</span><span class="cd">  return withPlatformSignature(</span></div>
+<div class="code-row"><span class="ln">136</span><span class="cd">    NextResponse.next({</span></div>
+<div class="code-row"><span class="ln">137</span><span class="cd">      request: {</span></div>
+<div class="code-row"><span class="ln">138</span><span class="cd">        headers: requestHeaders,</span></div>
+<div class="code-row"><span class="ln">139</span><span class="cd">      },</span></div>
+<div class="code-row"><span class="ln">140</span><span class="cd">    })</span></div>
+<div class="code-row"><span class="ln">141</span><span class="cd">  );</span></div>
+<div class="code-row"><span class="ln">142</span><span class="cd">}</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 5 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 4 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/lib/session.ts  [บรรทัดที่ 1–283 จากทั้งหมด 283 บรรทัด]</div>
+<div class="code-row"><span class="ln">1</span><span class="cd">import { NextResponse } from &#39;next/server&#39;;</span></div>
+<div class="code-row"><span class="ln">2</span><span class="cd">import { INTEGRITY_ERROR_CODE, verifyPlatformIntegrity } from &#39;@/lib/platform-integrity&#39;;</span></div>
+<div class="code-row"><span class="ln">3</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">4</span><span class="cd">export const SESSION_COOKIE_NAME = &#39;kunurse_session&#39;;</span></div>
+<div class="code-row"><span class="ln">5</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">6</span><span class="cd">export const VIEWER_READ_ONLY_API_MESSAGE =</span></div>
+<div class="code-row"><span class="ln">7</span><span class="cd">  &#39;บัญชีผู้เข้าชม (Viewer) มีสิทธิ์เข้าดูข้อมูลเท่านั้น ไม่สามารถส่งคำร้องหรือบันทึกแก้ไขข้อมูลได้&#39;;</span></div>
+<div class="code-row"><span class="ln">8</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">9</span><span class="cd">export interface SessionPayload {</span></div>
+<div class="code-row"><span class="ln">10</span><span class="cd">  uid: string;</span></div>
+<div class="code-row"><span class="ln">11</span><span class="cd">  role: string;</span></div>
+<div class="code-row"><span class="ln">12</span><span class="cd">  iat: number;</span></div>
+<div class="code-row"><span class="ln">13</span><span class="cd">  exp: number;</span></div>
+<div class="code-row"><span class="ln">14</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">15</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">16</span><span class="cd">const textEncoder = new TextEncoder();</span></div>
+<div class="code-row"><span class="ln">17</span><span class="cd">const textDecoder = new TextDecoder();</span></div>
+<div class="code-row"><span class="ln">18</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">19</span><span class="cd">function readStaticProcessEnv(key: string): string | undefined {</span></div>
+<div class="code-row"><span class="ln">20</span><span class="cd">  if (typeof process === &#39;undefined&#39; || !process.env) return undefined;</span></div>
+<div class="code-row"><span class="ln">21</span><span class="cd">  switch (key) {</span></div>
+<div class="code-row"><span class="ln">22</span><span class="cd">    case &#39;SESSION_SECRET&#39;:</span></div>
+<div class="code-row"><span class="ln">23</span><span class="cd">      return process.env.SESSION_SECRET;</span></div>
+<div class="code-row"><span class="ln">24</span><span class="cd">    case &#39;APPROVAL_SECRET&#39;:</span></div>
+<div class="code-row"><span class="ln">25</span><span class="cd">      return process.env.APPROVAL_SECRET;</span></div>
+<div class="code-row"><span class="ln">26</span><span class="cd">    case &#39;VAPID_PRIVATE_KEY&#39;:</span></div>
+<div class="code-row"><span class="ln">27</span><span class="cd">      return process.env.VAPID_PRIVATE_KEY;</span></div>
+<div class="code-row"><span class="ln">28</span><span class="cd">    case &#39;DATABASE_URL&#39;:</span></div>
+<div class="code-row"><span class="ln">29</span><span class="cd">      return process.env.DATABASE_URL;</span></div>
+<div class="code-row"><span class="ln">30</span><span class="cd">    case &#39;DIRECT_URL&#39;:</span></div>
+<div class="code-row"><span class="ln">31</span><span class="cd">      return process.env.DIRECT_URL;</span></div>
+<div class="code-row"><span class="ln">32</span><span class="cd">    default:</span></div>
+<div class="code-row"><span class="ln">33</span><span class="cd">      return undefined;</span></div>
+<div class="code-row"><span class="ln">34</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">35</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">36</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">37</span><span class="cd">function readEnvVar(key: string): string | undefined {</span></div>
+<div class="code-row"><span class="ln">38</span><span class="cd">  const processVal = readStaticProcessEnv(key);</span></div>
+<div class="code-row"><span class="ln">39</span><span class="cd">  if (processVal &amp;&amp; processVal.trim()) {</span></div>
+<div class="code-row"><span class="ln">40</span><span class="cd">    return processVal.trim();</span></div>
+<div class="code-row"><span class="ln">41</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">42</span><span class="cd">  try {</span></div>
+<div class="code-row"><span class="ln">43</span><span class="cd">    const cfGlobal = (globalThis as unknown as Record&lt;symbol, unknown&gt;)[</span></div>
+<div class="code-row"><span class="ln">44</span><span class="cd">      Symbol.for(&#39;__cloudflare-context__&#39;)</span></div>
+<div class="code-row"><span class="ln">45</span><span class="cd">    ] as { env?: Record&lt;string, unknown&gt; } | undefined;</span></div>
+<div class="code-row"><span class="ln">46</span><span class="cd">    const cfVal = cfGlobal?.env?.[key];</span></div>
+<div class="code-row"><span class="ln">47</span><span class="cd">    if (typeof cfVal === &#39;string&#39; &amp;&amp; cfVal.trim()) {</span></div>
+<div class="code-row"><span class="ln">48</span><span class="cd">      return cfVal.trim();</span></div>
+<div class="code-row"><span class="ln">49</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">50</span><span class="cd">  } catch {</span></div>
+<div class="code-row"><span class="ln">51</span><span class="cd">    // ignore missing Cloudflare runtime global context</span></div>
+<div class="code-row"><span class="ln">52</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">53</span><span class="cd">  return undefined;</span></div>
+<div class="code-row"><span class="ln">54</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">55</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">56</span><span class="cd">function getSessionSecret(): string | null {</span></div>
+<div class="code-row"><span class="ln">57</span><span class="cd">  const candidates: Array&lt;[string, string]&gt; = [</span></div>
+<div class="code-row"><span class="ln">58</span><span class="cd">    [&#39;explicit&#39;, &#39;SESSION_SECRET&#39;],</span></div>
+<div class="code-row"><span class="ln">59</span><span class="cd">    [&#39;approval&#39;, &#39;APPROVAL_SECRET&#39;],</span></div>
+<div class="code-row"><span class="ln">60</span><span class="cd">    [&#39;vapid&#39;, &#39;VAPID_PRIVATE_KEY&#39;],</span></div>
+<div class="code-row"><span class="ln">61</span><span class="cd">    [&#39;db&#39;, &#39;DATABASE_URL&#39;],</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 6 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 5 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">62</span><span class="cd">    [&#39;direct&#39;, &#39;DIRECT_URL&#39;],</span></div>
+<div class="code-row"><span class="ln">63</span><span class="cd">  ];</span></div>
+<div class="code-row"><span class="ln">64</span><span class="cd">  for (const [prefix, envKey] of candidates) {</span></div>
+<div class="code-row"><span class="ln">65</span><span class="cd">    const val = readEnvVar(envKey);</span></div>
+<div class="code-row"><span class="ln">66</span><span class="cd">    if (val) {</span></div>
+<div class="code-row"><span class="ln">67</span><span class="cd">      return `${prefix}:${val}`;</span></div>
+<div class="code-row"><span class="ln">68</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">69</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">70</span><span class="cd">  if (typeof process !== &#39;undefined&#39; &amp;&amp; process.env?.NODE_ENV !== &#39;production&#39;) {</span></div>
+<div class="code-row"><span class="ln">71</span><span class="cd">    return &#39;dev-only-kunurse-session-secret-not-for-prod&#39;;</span></div>
+<div class="code-row"><span class="ln">72</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">73</span><span class="cd">  return null;</span></div>
+<div class="code-row"><span class="ln">74</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">75</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">76</span><span class="cd">function bytesToBase64Url(bytes: Uint8Array): string {</span></div>
+<div class="code-row"><span class="ln">77</span><span class="cd">  let binary = &#39;&#39;;</span></div>
+<div class="code-row"><span class="ln">78</span><span class="cd">  for (let i = 0; i &lt; bytes.length; i++) {</span></div>
+<div class="code-row"><span class="ln">79</span><span class="cd">    binary += String.fromCharCode(bytes[i]);</span></div>
+<div class="code-row"><span class="ln">80</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">81</span><span class="cd">  return btoa(binary).replace(/\+/g, &#39;-&#39;).replace(/\//g, &#39;_&#39;).replace(/=+$/, &#39;&#39;);</span></div>
+<div class="code-row"><span class="ln">82</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">83</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">84</span><span class="cd">function base64UrlToBytes(b64url: string): Uint8Array {</span></div>
+<div class="code-row"><span class="ln">85</span><span class="cd">  const b64 = b64url.replace(/-/g, &#39;+&#39;).replace(/_/g, &#39;/&#39;);</span></div>
+<div class="code-row"><span class="ln">86</span><span class="cd">  const pad = b64.length % 4 === 0 ? &#39;&#39; : &#39;=&#39;.repeat(4 - (b64.length % 4));</span></div>
+<div class="code-row"><span class="ln">87</span><span class="cd">  const binary = atob(b64 + pad);</span></div>
+<div class="code-row"><span class="ln">88</span><span class="cd">  const bytes = new Uint8Array(binary.length);</span></div>
+<div class="code-row"><span class="ln">89</span><span class="cd">  for (let i = 0; i &lt; binary.length; i++) {</span></div>
+<div class="code-row"><span class="ln">90</span><span class="cd">    bytes[i] = binary.charCodeAt(i);</span></div>
+<div class="code-row"><span class="ln">91</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">92</span><span class="cd">  return bytes;</span></div>
+<div class="code-row"><span class="ln">93</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">94</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">95</span><span class="cd">async function importHmacKey(secretMaterial: string, usage: &#39;sign&#39; | &#39;verify&#39;): Promise&lt;CryptoKey&gt; {</span></div>
+<div class="code-row"><span class="ln">96</span><span class="cd">  const derivedKeyBytes = await globalThis.crypto.subtle.digest(</span></div>
+<div class="code-row"><span class="ln">97</span><span class="cd">    &#39;SHA-256&#39;,</span></div>
+<div class="code-row"><span class="ln">98</span><span class="cd">    textEncoder.encode(`kunurse-session-hmac-v1:${secretMaterial}`) as BufferSource</span></div>
+<div class="code-row"><span class="ln">99</span><span class="cd">  );</span></div>
+<div class="code-row"><span class="ln">100</span><span class="cd">  return globalThis.crypto.subtle.importKey(</span></div>
+<div class="code-row"><span class="ln">101</span><span class="cd">    &#39;raw&#39;,</span></div>
+<div class="code-row"><span class="ln">102</span><span class="cd">    derivedKeyBytes,</span></div>
+<div class="code-row"><span class="ln">103</span><span class="cd">    { name: &#39;HMAC&#39;, hash: &#39;SHA-256&#39; },</span></div>
+<div class="code-row"><span class="ln">104</span><span class="cd">    false,</span></div>
+<div class="code-row"><span class="ln">105</span><span class="cd">    [usage]</span></div>
+<div class="code-row"><span class="ln">106</span><span class="cd">  );</span></div>
+<div class="code-row"><span class="ln">107</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">108</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">109</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">110</span><span class="cd"> * Signs a short/long-lived HMAC-SHA256 session token using Web Crypto API (Edge &amp; Node compatible).</span></div>
+<div class="code-row"><span class="ln">111</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">112</span><span class="cd">export async function signSessionToken(</span></div>
+<div class="code-row"><span class="ln">113</span><span class="cd">  input: { uid: string; role: string },</span></div>
+<div class="code-row"><span class="ln">114</span><span class="cd">  ttlMs: number</span></div>
+<div class="code-row"><span class="ln">115</span><span class="cd">): Promise&lt;string&gt; {</span></div>
+<div class="code-row"><span class="ln">116</span><span class="cd">  if (!verifyPlatformIntegrity().ok) {</span></div>
+<div class="code-row"><span class="ln">117</span><span class="cd">    throw new Error(`Service integrity verification failed (${INTEGRITY_ERROR_CODE})`);</span></div>
+<div class="code-row"><span class="ln">118</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">119</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">120</span><span class="cd">  const secret = getSessionSecret();</span></div>
+<div class="code-row"><span class="ln">121</span><span class="cd">  if (!secret) {</span></div>
+<div class="code-row"><span class="ln">122</span><span class="cd">    throw new Error(&#39;SESSION_SECRET (or APPROVAL_SECRET) must be configured in production&#39;);</span></div>
+<div class="code-row"><span class="ln">123</span><span class="cd">  }</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 7 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 6 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">125</span><span class="cd">  const now = Date.now();</span></div>
+<div class="code-row"><span class="ln">126</span><span class="cd">  const payload: SessionPayload = {</span></div>
+<div class="code-row"><span class="ln">127</span><span class="cd">    uid: input.uid,</span></div>
+<div class="code-row"><span class="ln">128</span><span class="cd">    role: input.role,</span></div>
+<div class="code-row"><span class="ln">129</span><span class="cd">    iat: now,</span></div>
+<div class="code-row"><span class="ln">130</span><span class="cd">    exp: now + ttlMs,</span></div>
+<div class="code-row"><span class="ln">131</span><span class="cd">  };</span></div>
+<div class="code-row"><span class="ln">132</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">133</span><span class="cd">  const payloadB64 = bytesToBase64Url(textEncoder.encode(JSON.stringify(payload)));</span></div>
+<div class="code-row"><span class="ln">134</span><span class="cd">  const key = await importHmacKey(secret, &#39;sign&#39;);</span></div>
+<div class="code-row"><span class="ln">135</span><span class="cd">  const sigBuf = await globalThis.crypto.subtle.sign(</span></div>
+<div class="code-row"><span class="ln">136</span><span class="cd">    &#39;HMAC&#39;,</span></div>
+<div class="code-row"><span class="ln">137</span><span class="cd">    key,</span></div>
+<div class="code-row"><span class="ln">138</span><span class="cd">    textEncoder.encode(payloadB64) as BufferSource</span></div>
+<div class="code-row"><span class="ln">139</span><span class="cd">  );</span></div>
+<div class="code-row"><span class="ln">140</span><span class="cd">  const sigB64 = bytesToBase64Url(new Uint8Array(sigBuf));</span></div>
+<div class="code-row"><span class="ln">141</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">142</span><span class="cd">  return `${payloadB64}.${sigB64}`;</span></div>
+<div class="code-row"><span class="ln">143</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">144</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">145</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">146</span><span class="cd"> * Verifies an HMAC-SHA256 session token and checks its expiration timestamp.</span></div>
+<div class="code-row"><span class="ln">147</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">148</span><span class="cd">export async function verifySessionToken(token?: string | null): Promise&lt;SessionPayload | null&gt; {</span></div>
+<div class="code-row"><span class="ln">149</span><span class="cd">  if (!verifyPlatformIntegrity().ok) return null;</span></div>
+<div class="code-row"><span class="ln">150</span><span class="cd">  if (!token || typeof token !== &#39;string&#39;) return null;</span></div>
+<div class="code-row"><span class="ln">151</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">152</span><span class="cd">  const secret = getSessionSecret();</span></div>
+<div class="code-row"><span class="ln">153</span><span class="cd">  if (!secret) return null;</span></div>
+<div class="code-row"><span class="ln">154</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">155</span><span class="cd">  const dotIdx = token.indexOf(&#39;.&#39;);</span></div>
+<div class="code-row"><span class="ln">156</span><span class="cd">  if (dotIdx &lt;= 0 || dotIdx === token.length - 1) return null;</span></div>
+<div class="code-row"><span class="ln">157</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">158</span><span class="cd">  const payloadB64 = token.slice(0, dotIdx);</span></div>
+<div class="code-row"><span class="ln">159</span><span class="cd">  const sigB64 = token.slice(dotIdx + 1);</span></div>
+<div class="code-row"><span class="ln">160</span><span class="cd">  if (!payloadB64 || !sigB64 || sigB64.includes(&#39;.&#39;)) return null;</span></div>
+<div class="code-row"><span class="ln">161</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">162</span><span class="cd">  try {</span></div>
+<div class="code-row"><span class="ln">163</span><span class="cd">    const key = await importHmacKey(secret, &#39;verify&#39;);</span></div>
+<div class="code-row"><span class="ln">164</span><span class="cd">    const sigBytes = base64UrlToBytes(sigB64);</span></div>
+<div class="code-row"><span class="ln">165</span><span class="cd">    const isValid = await globalThis.crypto.subtle.verify(</span></div>
+<div class="code-row"><span class="ln">166</span><span class="cd">      &#39;HMAC&#39;,</span></div>
+<div class="code-row"><span class="ln">167</span><span class="cd">      key,</span></div>
+<div class="code-row"><span class="ln">168</span><span class="cd">      sigBytes as BufferSource,</span></div>
+<div class="code-row"><span class="ln">169</span><span class="cd">      textEncoder.encode(payloadB64) as BufferSource</span></div>
+<div class="code-row"><span class="ln">170</span><span class="cd">    );</span></div>
+<div class="code-row"><span class="ln">171</span><span class="cd">    if (!isValid) return null;</span></div>
+<div class="code-row"><span class="ln">172</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">173</span><span class="cd">    const payloadBytes = base64UrlToBytes(payloadB64);</span></div>
+<div class="code-row"><span class="ln">174</span><span class="cd">    const parsed = JSON.parse(textDecoder.decode(payloadBytes)) as Partial&lt;SessionPayload&gt;;</span></div>
+<div class="code-row"><span class="ln">175</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">176</span><span class="cd">    if (</span></div>
+<div class="code-row"><span class="ln">177</span><span class="cd">      !parsed ||</span></div>
+<div class="code-row"><span class="ln">178</span><span class="cd">      typeof parsed.uid !== &#39;string&#39; ||</span></div>
+<div class="code-row"><span class="ln">179</span><span class="cd">      !parsed.uid ||</span></div>
+<div class="code-row"><span class="ln">180</span><span class="cd">      typeof parsed.role !== &#39;string&#39; ||</span></div>
+<div class="code-row"><span class="ln">181</span><span class="cd">      !parsed.role ||</span></div>
+<div class="code-row"><span class="ln">182</span><span class="cd">      typeof parsed.iat !== &#39;number&#39; ||</span></div>
+<div class="code-row"><span class="ln">183</span><span class="cd">      typeof parsed.exp !== &#39;number&#39;</span></div>
+<div class="code-row"><span class="ln">184</span><span class="cd">    ) {</span></div>
+<div class="code-row"><span class="ln">185</span><span class="cd">      return null;</span></div>
+<div class="code-row"><span class="ln">186</span><span class="cd">    }</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 8 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 7 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">188</span><span class="cd">    if (Date.now() &gt; parsed.exp) {</span></div>
+<div class="code-row"><span class="ln">189</span><span class="cd">      return null;</span></div>
+<div class="code-row"><span class="ln">190</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">191</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">192</span><span class="cd">    return {</span></div>
+<div class="code-row"><span class="ln">193</span><span class="cd">      uid: parsed.uid,</span></div>
+<div class="code-row"><span class="ln">194</span><span class="cd">      role: parsed.role,</span></div>
+<div class="code-row"><span class="ln">195</span><span class="cd">      iat: parsed.iat,</span></div>
+<div class="code-row"><span class="ln">196</span><span class="cd">      exp: parsed.exp,</span></div>
+<div class="code-row"><span class="ln">197</span><span class="cd">    };</span></div>
+<div class="code-row"><span class="ln">198</span><span class="cd">  } catch {</span></div>
+<div class="code-row"><span class="ln">199</span><span class="cd">    return null;</span></div>
+<div class="code-row"><span class="ln">200</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">201</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">202</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">203</span><span class="cd">export function extractCookieValue(cookieHeader: string | null, name: string): string | null {</span></div>
+<div class="code-row"><span class="ln">204</span><span class="cd">  if (!cookieHeader) return null;</span></div>
+<div class="code-row"><span class="ln">205</span><span class="cd">  const parts = cookieHeader.split(&#39;;&#39;);</span></div>
+<div class="code-row"><span class="ln">206</span><span class="cd">  for (const part of parts) {</span></div>
+<div class="code-row"><span class="ln">207</span><span class="cd">    const eqIdx = part.indexOf(&#39;=&#39;);</span></div>
+<div class="code-row"><span class="ln">208</span><span class="cd">    if (eqIdx === -1) continue;</span></div>
+<div class="code-row"><span class="ln">209</span><span class="cd">    const key = part.slice(0, eqIdx).trim();</span></div>
+<div class="code-row"><span class="ln">210</span><span class="cd">    if (key === name) {</span></div>
+<div class="code-row"><span class="ln">211</span><span class="cd">      const rawVal = part.slice(eqIdx + 1).trim();</span></div>
+<div class="code-row"><span class="ln">212</span><span class="cd">      try {</span></div>
+<div class="code-row"><span class="ln">213</span><span class="cd">        return decodeURIComponent(rawVal);</span></div>
+<div class="code-row"><span class="ln">214</span><span class="cd">      } catch {</span></div>
+<div class="code-row"><span class="ln">215</span><span class="cd">        return rawVal;</span></div>
+<div class="code-row"><span class="ln">216</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">217</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">218</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">219</span><span class="cd">  return null;</span></div>
+<div class="code-row"><span class="ln">220</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">221</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">222</span><span class="cd">export async function getSessionFromRequest(req: Request): Promise&lt;SessionPayload | null&gt; {</span></div>
+<div class="code-row"><span class="ln">223</span><span class="cd">  const token = extractCookieValue(req.headers.get(&#39;cookie&#39;), SESSION_COOKIE_NAME);</span></div>
+<div class="code-row"><span class="ln">224</span><span class="cd">  return verifySessionToken(token);</span></div>
+<div class="code-row"><span class="ln">225</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">226</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">227</span><span class="cd">export function isHttpsRequest(req?: Request): boolean {</span></div>
+<div class="code-row"><span class="ln">228</span><span class="cd">  if (!req) {</span></div>
+<div class="code-row"><span class="ln">229</span><span class="cd">    return typeof process !== &#39;undefined&#39; &amp;&amp; process.env?.NODE_ENV === &#39;production&#39;;</span></div>
+<div class="code-row"><span class="ln">230</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">231</span><span class="cd">  const forwardedProto = req.headers.get(&#39;x-forwarded-proto&#39;);</span></div>
+<div class="code-row"><span class="ln">232</span><span class="cd">  if (forwardedProto) {</span></div>
+<div class="code-row"><span class="ln">233</span><span class="cd">    return forwardedProto.split(&#39;,&#39;)[0].trim().toLowerCase() === &#39;https&#39;;</span></div>
+<div class="code-row"><span class="ln">234</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">235</span><span class="cd">  try {</span></div>
+<div class="code-row"><span class="ln">236</span><span class="cd">    return new URL(req.url).protocol === &#39;https:&#39;;</span></div>
+<div class="code-row"><span class="ln">237</span><span class="cd">  } catch {</span></div>
+<div class="code-row"><span class="ln">238</span><span class="cd">    return typeof process !== &#39;undefined&#39; &amp;&amp; process.env?.NODE_ENV === &#39;production&#39;;</span></div>
+<div class="code-row"><span class="ln">239</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">240</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">241</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">242</span><span class="cd">export function attachSessionCookie(</span></div>
+<div class="code-row"><span class="ln">243</span><span class="cd">  res: NextResponse,</span></div>
+<div class="code-row"><span class="ln">244</span><span class="cd">  token: string,</span></div>
+<div class="code-row"><span class="ln">245</span><span class="cd">  opts?: { rememberMe?: boolean; isRootAdmin?: boolean; req?: Request }</span></div>
+<div class="code-row"><span class="ln">246</span><span class="cd">): NextResponse {</span></div>
+<div class="code-row"><span class="ln">247</span><span class="cd">  const baseOptions: {</span></div>
+<div class="code-row"><span class="ln">248</span><span class="cd">    name: string;</span></div>
+<div class="code-row"><span class="ln">249</span><span class="cd">    value: string;</span></div>
+<div class="code-row"><span class="ln">250</span><span class="cd">    httpOnly: boolean;</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 9 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 8 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">251</span><span class="cd">    sameSite: &#39;lax&#39;;</span></div>
+<div class="code-row"><span class="ln">252</span><span class="cd">    secure: boolean;</span></div>
+<div class="code-row"><span class="ln">253</span><span class="cd">    path: string;</span></div>
+<div class="code-row"><span class="ln">254</span><span class="cd">    maxAge?: number;</span></div>
+<div class="code-row"><span class="ln">255</span><span class="cd">  } = {</span></div>
+<div class="code-row"><span class="ln">256</span><span class="cd">    name: SESSION_COOKIE_NAME,</span></div>
+<div class="code-row"><span class="ln">257</span><span class="cd">    value: token,</span></div>
+<div class="code-row"><span class="ln">258</span><span class="cd">    httpOnly: true,</span></div>
+<div class="code-row"><span class="ln">259</span><span class="cd">    sameSite: &#39;lax&#39;,</span></div>
+<div class="code-row"><span class="ln">260</span><span class="cd">    secure: isHttpsRequest(opts?.req),</span></div>
+<div class="code-row"><span class="ln">261</span><span class="cd">    path: &#39;/&#39;,</span></div>
+<div class="code-row"><span class="ln">262</span><span class="cd">  };</span></div>
+<div class="code-row"><span class="ln">263</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">264</span><span class="cd">  if (!opts?.isRootAdmin) {</span></div>
+<div class="code-row"><span class="ln">265</span><span class="cd">    baseOptions.maxAge = opts?.rememberMe !== false ? 30 * 24 * 60 * 60 : 8 * 60 * 60;</span></div>
+<div class="code-row"><span class="ln">266</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">267</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">268</span><span class="cd">  res.cookies.set(baseOptions);</span></div>
+<div class="code-row"><span class="ln">269</span><span class="cd">  return res;</span></div>
+<div class="code-row"><span class="ln">270</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">271</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">272</span><span class="cd">export function clearSessionCookie(res: NextResponse, req?: Request): NextResponse {</span></div>
+<div class="code-row"><span class="ln">273</span><span class="cd">  res.cookies.set({</span></div>
+<div class="code-row"><span class="ln">274</span><span class="cd">    name: SESSION_COOKIE_NAME,</span></div>
+<div class="code-row"><span class="ln">275</span><span class="cd">    value: &#39;&#39;,</span></div>
+<div class="code-row"><span class="ln">276</span><span class="cd">    httpOnly: true,</span></div>
+<div class="code-row"><span class="ln">277</span><span class="cd">    sameSite: &#39;lax&#39;,</span></div>
+<div class="code-row"><span class="ln">278</span><span class="cd">    secure: isHttpsRequest(req),</span></div>
+<div class="code-row"><span class="ln">279</span><span class="cd">    path: &#39;/&#39;,</span></div>
+<div class="code-row"><span class="ln">280</span><span class="cd">    maxAge: 0,</span></div>
+<div class="code-row"><span class="ln">281</span><span class="cd">  });</span></div>
+<div class="code-row"><span class="ln">282</span><span class="cd">  return res;</span></div>
+<div class="code-row"><span class="ln">283</span><span class="cd">}</span></div>
+<div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : prisma/schema.prisma  [บรรทัดที่ 1–154 จากทั้งหมด 983 บรรทัด]</div>
+<div class="code-row"><span class="ln">1</span><span class="cd">datasource db {</span></div>
+<div class="code-row"><span class="ln">2</span><span class="cd">  provider  = &quot;postgresql&quot;</span></div>
+<div class="code-row"><span class="ln">3</span><span class="cd">  url       = env(&quot;DATABASE_URL&quot;)</span></div>
+<div class="code-row"><span class="ln">4</span><span class="cd">  directUrl = env(&quot;DIRECT_URL&quot;)</span></div>
+<div class="code-row"><span class="ln">5</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">6</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">7</span><span class="cd">generator client {</span></div>
+<div class="code-row"><span class="ln">8</span><span class="cd">  provider        = &quot;prisma-client-js&quot;</span></div>
+<div class="code-row"><span class="ln">9</span><span class="cd">  previewFeatures = [&quot;driverAdapters&quot;]</span></div>
+<div class="code-row"><span class="ln">10</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">11</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">12</span><span class="cd">model User {</span></div>
+<div class="code-row"><span class="ln">13</span><span class="cd">  id          String   @id @default(cuid())</span></div>
+<div class="code-row"><span class="ln">14</span><span class="cd">  prefix      String?  // คำนำหน้า เช่น นาย, นาง, นางสาว, อ., ผศ., รศ., ศ., ดร.</span></div>
+<div class="code-row"><span class="ln">15</span><span class="cd">  name        String</span></div>
+<div class="code-row"><span class="ln">16</span><span class="cd">  email       String   @unique</span></div>
+<div class="code-row"><span class="ln">17</span><span class="cd">  password    String   @default(&quot;123456&quot;)</span></div>
+<div class="code-row"><span class="ln">18</span><span class="cd">  role        String   // &quot;ADMIN&quot;, &quot;OFFICER&quot;, &quot;APPROVER&quot;, &quot;USER&quot;</span></div>
+<div class="code-row"><span class="ln">19</span><span class="cd">  department  String?</span></div>
+<div class="code-row"><span class="ln">20</span><span class="cd">  studentId   String?</span></div>
+<div class="code-row"><span class="ln">21</span><span class="cd">  phone       String?</span></div>
+<div class="code-row"><span class="ln">22</span><span class="cd">  avatar      String?</span></div>
+<div class="code-row"><span class="ln">23</span><span class="cd">  status      String   @default(&quot;ACTIVE&quot;)</span></div>
+<div class="code-row"><span class="ln">24</span><span class="cd">  approvalScopes String? // &quot;ALL&quot; or comma-separated: &quot;BORROW,REQUISITION,PRACTICE,ROOM&quot;</span></div>
+<div class="code-row"><span class="ln">25</span><span class="cd">  isExecutive    Boolean  @default(false)</span></div>
+<div class="code-row"><span class="ln">26</span><span class="cd">  executiveRole  String?  // ตำแหน่งบริหาร เช่น คณบดี, รองคณบดีฝ่ายวิชาการ (ถ้าเว้นว่างจะแสดงค่าเริ่มต้น &quot;ผู้บริหาร&quot;)</span></div>
+<div class="code-row"><span class="ln">27</span><span class="cd">  resetToken  String?</span></div>
+<div class="code-row"><span class="ln">28</span><span class="cd">  resetTokenExpiry DateTime?</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 10 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 9 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">29</span><span class="cd">  pendingEmail    String?</span></div>
+<div class="code-row"><span class="ln">30</span><span class="cd">  emailOtp        String?</span></div>
+<div class="code-row"><span class="ln">31</span><span class="cd">  emailOtpExpiry  DateTime?</span></div>
+<div class="code-row"><span class="ln">32</span><span class="cd">  createdAt   DateTime @default(now())</span></div>
+<div class="code-row"><span class="ln">33</span><span class="cd">  updatedAt   DateTime @updatedAt</span></div>
+<div class="code-row"><span class="ln">34</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">35</span><span class="cd">  lastActiveAt      DateTime? // เวลาที่มีสัญญาณชีพ/ใช้งานล่าสุด</span></div>
+<div class="code-row"><span class="ln">36</span><span class="cd">  lastActiveDevice  String?   // &quot;DESKTOP&quot; | &quot;MOBILE&quot;</span></div>
+<div class="code-row"><span class="ln">37</span><span class="cd">  forceLoggedOutAt  DateTime? // เวลาที่ถูกผู้ดูแลระบบสั่งตัดเซสชัน</span></div>
+<div class="code-row"><span class="ln">38</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">39</span><span class="cd">  borrowRequests      BorrowRequest[]      @relation(&quot;UserBorrowRequests&quot;)</span></div>
+<div class="code-row"><span class="ln">40</span><span class="cd">  approvedBorrows     BorrowRequest[]      @relation(&quot;ApproverBorrowRequests&quot;)</span></div>
+<div class="code-row"><span class="ln">41</span><span class="cd">  requisitionRequests RequisitionRequest[] @relation(&quot;UserRequisitions&quot;)</span></div>
+<div class="code-row"><span class="ln">42</span><span class="cd">  approvedRequisitions RequisitionRequest[] @relation(&quot;ApproverRequisitions&quot;)</span></div>
+<div class="code-row"><span class="ln">43</span><span class="cd">  stockTransactions   StockTransaction[]</span></div>
+<div class="code-row"><span class="ln">44</span><span class="cd">  maintenanceLogs     MaintenanceLog[]</span></div>
+<div class="code-row"><span class="ln">45</span><span class="cd">  repackRecords       RepackRecord[]</span></div>
+<div class="code-row"><span class="ln">46</span><span class="cd">  practiceBookings    PracticeBooking[]    @relation(&quot;UserPracticeBookings&quot;)</span></div>
+<div class="code-row"><span class="ln">47</span><span class="cd">  approvedBookings    PracticeBooking[]    @relation(&quot;ApproverPracticeBookings&quot;)</span></div>
+<div class="code-row"><span class="ln">48</span><span class="cd">  roomBookings        RoomBooking[]        @relation(&quot;UserRoomBookings&quot;)</span></div>
+<div class="code-row"><span class="ln">49</span><span class="cd">  approvedRoomBookings RoomBooking[]       @relation(&quot;ApproverRoomBookings&quot;)</span></div>
+<div class="code-row"><span class="ln">50</span><span class="cd">  notifications       Notification[]       @relation(&quot;UserNotifications&quot;)</span></div>
+<div class="code-row"><span class="ln">51</span><span class="cd">  pushSubscriptions   PushSubscription[]   @relation(&quot;UserPushSubscriptions&quot;)</span></div>
+<div class="code-row"><span class="ln">52</span><span class="cd">  acOperationLogs     AcOperationLog[]</span></div>
+<div class="code-row"><span class="ln">53</span><span class="cd">  inspections         InspectionLog[]      @relation(&quot;InspectorLogs&quot;)</span></div>
+<div class="code-row"><span class="ln">54</span><span class="cd">  resolvedIssues      EquipmentIssueReport[] @relation(&quot;ResolvedIssues&quot;)</span></div>
+<div class="code-row"><span class="ln">55</span><span class="cd">  createdInspectionPlans InspectionPlan[]  @relation(&quot;CreatedInspectionPlans&quot;)</span></div>
+<div class="code-row"><span class="ln">56</span><span class="cd">  checkedPlanItems    InspectionPlanItem[] @relation(&quot;CheckedPlanItems&quot;)</span></div>
+<div class="code-row"><span class="ln">57</span><span class="cd">  activityLogs        ActivityLog[]</span></div>
+<div class="code-row"><span class="ln">58</span><span class="cd">  systemFeedbacks     SystemFeedback[]</span></div>
+<div class="code-row"><span class="ln">59</span><span class="cd">  courseEnrollments   CourseEnrollment[]</span></div>
+<div class="code-row"><span class="ln">60</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">61</span><span class="cd">  @@index([role, status])</span></div>
+<div class="code-row"><span class="ln">62</span><span class="cd">  @@index([studentId])</span></div>
+<div class="code-row"><span class="ln">63</span><span class="cd">  @@index([lastActiveAt])</span></div>
+<div class="code-row"><span class="ln">64</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">65</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">66</span><span class="cd">model Course {</span></div>
+<div class="code-row"><span class="ln">67</span><span class="cd">  id              String   @id @default(cuid())</span></div>
+<div class="code-row"><span class="ln">68</span><span class="cd">  code            String   @unique</span></div>
+<div class="code-row"><span class="ln">69</span><span class="cd">  name            String</span></div>
+<div class="code-row"><span class="ln">70</span><span class="cd">  targetYear      Int?     @default(1) // ชั้นปีของนิสิต เช่น 1, 2, 3, 4 (null = ทุกชั้นปี/ไม่ระบุ)</span></div>
+<div class="code-row"><span class="ln">71</span><span class="cd">  semester        String   @default(&quot;1&quot;)</span></div>
+<div class="code-row"><span class="ln">72</span><span class="cd">  academicYear    String   @default(&quot;2569&quot;)</span></div>
+<div class="code-row"><span class="ln">73</span><span class="cd">  instructorName  String</span></div>
+<div class="code-row"><span class="ln">74</span><span class="cd">  description     String?</span></div>
+<div class="code-row"><span class="ln">75</span><span class="cd">  allocatedBudget Float    @default(0)</span></div>
+<div class="code-row"><span class="ln">76</span><span class="cd">  studentCount    Int      @default(0) // จำนวนนิสิตในรายวิชา (คน)</span></div>
+<div class="code-row"><span class="ln">77</span><span class="cd">  sections        String[] @default([]) // รายชื่อหมู่เรียน/Sec เช่น [&quot;Sec 1&quot;, &quot;Sec 2&quot;]</span></div>
+<div class="code-row"><span class="ln">78</span><span class="cd">  status          String   @default(&quot;ACTIVE&quot;) // &quot;ACTIVE&quot; or &quot;INACTIVE&quot;</span></div>
+<div class="code-row"><span class="ln">79</span><span class="cd">  createdAt       DateTime @default(now())</span></div>
+<div class="code-row"><span class="ln">80</span><span class="cd">  updatedAt       DateTime @updatedAt</span></div>
+<div class="code-row"><span class="ln">81</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">82</span><span class="cd">  subGroups           CourseSubGroup[]</span></div>
+<div class="code-row"><span class="ln">83</span><span class="cd">  requisitionRequests RequisitionRequest[]</span></div>
+<div class="code-row"><span class="ln">84</span><span class="cd">  borrowRequests      BorrowRequest[]</span></div>
+<div class="code-row"><span class="ln">85</span><span class="cd">  stockTransactions   StockTransaction[]</span></div>
+<div class="code-row"><span class="ln">86</span><span class="cd">  practiceBookings    PracticeBooking[]</span></div>
+<div class="code-row"><span class="ln">87</span><span class="cd">  roomBookings        RoomBooking[]</span></div>
+<div class="code-row"><span class="ln">88</span><span class="cd">  inspectionPlans     InspectionPlan[]</span></div>
+<div class="code-row"><span class="ln">89</span><span class="cd">  enrollments         CourseEnrollment[]</span></div>
+<div class="code-row"><span class="ln">90</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">91</span><span class="cd">  @@index([semester, academicYear, status])</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 11 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ก : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 1 : 10 หน้าแรก)</div>
+      <div class="code-header-right">แผ่นที่ 10 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">92</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">93</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">94</span><span class="cd">model CourseSubGroup {</span></div>
+<div class="code-row"><span class="ln">95</span><span class="cd">  id             String   @id @default(cuid())</span></div>
+<div class="code-row"><span class="ln">96</span><span class="cd">  courseId       String</span></div>
+<div class="code-row"><span class="ln">97</span><span class="cd">  course         Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)</span></div>
+<div class="code-row"><span class="ln">98</span><span class="cd">  name           String   // ชื่อหัวข้อแล็บหรือกลุ่มย่อย เช่น &quot;แล็บ 1: การฉีดยา&quot;, &quot;กลุ่มย่อย อ.สมศรี&quot;</span></div>
+<div class="code-row"><span class="ln">99</span><span class="cd">  code           String?  // รหัสย่อ (optional) เช่น &quot;LAB-01&quot;</span></div>
+<div class="code-row"><span class="ln">100</span><span class="cd">  groupType      String   @default(&quot;LAB_TOPIC&quot;) // &quot;LAB_TOPIC&quot; | &quot;SECTION&quot; | &quot;CUSTOM&quot;</span></div>
+<div class="code-row"><span class="ln">101</span><span class="cd">  instructorName String?  // อาจารย์ผู้รับผิดชอบหัวข้อแล็บ/กลุ่มย่อย (optional)</span></div>
+<div class="code-row"><span class="ln">102</span><span class="cd">  description    String?</span></div>
+<div class="code-row"><span class="ln">103</span><span class="cd">  sortOrder      Int      @default(0)</span></div>
+<div class="code-row"><span class="ln">104</span><span class="cd">  isActive       Boolean  @default(true)</span></div>
+<div class="code-row"><span class="ln">105</span><span class="cd">  createdAt      DateTime @default(now())</span></div>
+<div class="code-row"><span class="ln">106</span><span class="cd">  updatedAt      DateTime @updatedAt</span></div>
+<div class="code-row"><span class="ln">107</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">108</span><span class="cd">  requisitionRequests RequisitionRequest[]</span></div>
+<div class="code-row"><span class="ln">109</span><span class="cd">  borrowRequests      BorrowRequest[]</span></div>
+<div class="code-row"><span class="ln">110</span><span class="cd">  stockTransactions   StockTransaction[]</span></div>
+<div class="code-row"><span class="ln">111</span><span class="cd">  practiceBookings    PracticeBooking[]</span></div>
+<div class="code-row"><span class="ln">112</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">113</span><span class="cd">  @@unique([courseId, name])</span></div>
+<div class="code-row"><span class="ln">114</span><span class="cd">  @@index([courseId, isActive])</span></div>
+<div class="code-row"><span class="ln">115</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">116</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">117</span><span class="cd">model CourseEnrollment {</span></div>
+<div class="code-row"><span class="ln">118</span><span class="cd">  id         String   @id @default(cuid())</span></div>
+<div class="code-row"><span class="ln">119</span><span class="cd">  courseId   String</span></div>
+<div class="code-row"><span class="ln">120</span><span class="cd">  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)</span></div>
+<div class="code-row"><span class="ln">121</span><span class="cd">  userId     String</span></div>
+<div class="code-row"><span class="ln">122</span><span class="cd">  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)</span></div>
+<div class="code-row"><span class="ln">123</span><span class="cd">  addedById  String?</span></div>
+<div class="code-row"><span class="ln">124</span><span class="cd">  enrolledAt DateTime @default(now())</span></div>
+<div class="code-row"><span class="ln">125</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">126</span><span class="cd">  @@unique([courseId, userId])</span></div>
+<div class="code-row"><span class="ln">127</span><span class="cd">  @@index([userId])</span></div>
+<div class="code-row"><span class="ln">128</span><span class="cd">  @@index([courseId])</span></div>
+<div class="code-row"><span class="ln">129</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">130</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">131</span><span class="cd">model Category {</span></div>
+<div class="code-row"><span class="ln">132</span><span class="cd">  id              String           @id @default(cuid())</span></div>
+<div class="code-row"><span class="ln">133</span><span class="cd">  code            String?          @unique // รหัสหมวดหมู่ภาษาอังกฤษ เช่น IV, PPE, WD, CPR, OBS</span></div>
+<div class="code-row"><span class="ln">134</span><span class="cd">  name            String</span></div>
+<div class="code-row"><span class="ln">135</span><span class="cd">  type            String           // &quot;EQUIPMENT&quot; or &quot;CONSUMABLE&quot;</span></div>
+<div class="code-row"><span class="ln">136</span><span class="cd">  description     String?</span></div>
+<div class="code-row"><span class="ln">137</span><span class="cd">  items           Item[]</span></div>
+<div class="code-row"><span class="ln">138</span><span class="cd">  inspectionPlans InspectionPlan[]</span></div>
+<div class="code-row"><span class="ln">139</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">140</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">141</span><span class="cd">model Item {</span></div>
+<div class="code-row"><span class="ln">142</span><span class="cd">  id            String   @id @default(cuid())</span></div>
+<div class="code-row"><span class="ln">143</span><span class="cd">  code          String   @unique</span></div>
+<div class="code-row"><span class="ln">144</span><span class="cd">  name          String</span></div>
+<div class="code-row"><span class="ln">145</span><span class="cd">  type          String   // &quot;EQUIPMENT&quot; or &quot;CONSUMABLE&quot;</span></div>
+<div class="code-row"><span class="ln">146</span><span class="cd">  categoryId    String</span></div>
+<div class="code-row"><span class="ln">147</span><span class="cd">  category      Category @relation(fields: [categoryId], references: [id])</span></div>
+<div class="code-row"><span class="ln">148</span><span class="cd">  unit            String   // หน่วยจัดซื้อ/สต็อกหลัก เช่น &quot;ถุง&quot;, &quot;กล่อง&quot;, &quot;ห่อ&quot;, &quot;ขวด&quot;</span></div>
+<div class="code-row"><span class="ln">149</span><span class="cd">  usageUnit       String?  // หน่วยย่อยที่ใช้จริง เช่น &quot;ก้อน&quot;, &quot;แผ่น&quot;, &quot;กรัม&quot;, &quot;มล.&quot;</span></div>
+<div class="code-row"><span class="ln">150</span><span class="cd">  conversionRatio Float?   @default(1) // อัตราแปลง 1 unit = conversionRatio usageUnit เช่น 1 ห่อ = 100 แผ่น</span></div>
+<div class="code-row"><span class="ln">151</span><span class="cd">  minStockAlert   Int      @default(5)</span></div>
+<div class="code-row"><span class="ln">152</span><span class="cd">  brand           String?  // ยี่ห้อ / ผู้ผลิต เช่น Laerdal, Amoul, 3M</span></div>
+<div class="code-row"><span class="ln">153</span><span class="cd">  model           String?  // รุ่น / โมเดล เช่น AMM-P, Resusci Anne QCPR</span></div>
+<div class="code-row"><span class="ln">154</span><span class="cd">  location        String?</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 12 / 22</span>
+    </div>
+  </section>
+  
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 1 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/lib/approval-scope.ts  [บรรทัดที่ 1–97 จากทั้งหมด 97 บรรทัด]</div>
+<div class="code-row"><span class="ln">1</span><span class="cd">export type ApprovalScopeType = &#39;BORROW&#39; | &#39;REQUISITION&#39; | &#39;PRACTICE&#39; | &#39;ROOM&#39;;</span></div>
+<div class="code-row"><span class="ln">2</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">3</span><span class="cd">export const ALL_APPROVAL_SCOPES: { id: ApprovalScopeType; label: string; group: &#39;ITEMS&#39; | &#39;ROOMS&#39; }[] = [</span></div>
+<div class="code-row"><span class="ln">4</span><span class="cd">  { id: &#39;BORROW&#39;, label: &#39;การยืมครุภัณฑ์&#39;, group: &#39;ITEMS&#39; },</span></div>
+<div class="code-row"><span class="ln">5</span><span class="cd">  { id: &#39;REQUISITION&#39;, label: &#39;การเบิกวัสดุสิ้นเปลือง&#39;, group: &#39;ITEMS&#39; },</span></div>
+<div class="code-row"><span class="ln">6</span><span class="cd">  { id: &#39;PRACTICE&#39;, label: &#39;การจองห้องฝึกทักษะ&#39;, group: &#39;ROOMS&#39; },</span></div>
+<div class="code-row"><span class="ln">7</span><span class="cd">  { id: &#39;ROOM&#39;, label: &#39;การจองห้องปฏิบัติการ&#39;, group: &#39;ROOMS&#39; },</span></div>
+<div class="code-row"><span class="ln">8</span><span class="cd">];</span></div>
+<div class="code-row"><span class="ln">9</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">10</span><span class="cd">export const SCOPE_LABELS: Record&lt;ApprovalScopeType, string&gt; = {</span></div>
+<div class="code-row"><span class="ln">11</span><span class="cd">  BORROW: &#39;การยืมครุภัณฑ์&#39;,</span></div>
+<div class="code-row"><span class="ln">12</span><span class="cd">  REQUISITION: &#39;การเบิกวัสดุสิ้นเปลือง&#39;,</span></div>
+<div class="code-row"><span class="ln">13</span><span class="cd">  PRACTICE: &#39;การจองห้องฝึกทักษะ&#39;,</span></div>
+<div class="code-row"><span class="ln">14</span><span class="cd">  ROOM: &#39;การจองห้องปฏิบัติการ&#39;,</span></div>
+<div class="code-row"><span class="ln">15</span><span class="cd">};</span></div>
+<div class="code-row"><span class="ln">16</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">17</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">18</span><span class="cd"> * ตรวจสอบว่าผู้ใช้มีสิทธิ์อนุมัติรายการประเภทนั้น ๆ หรือไม่</span></div>
+<div class="code-row"><span class="ln">19</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">20</span><span class="cd">export function canUserApprove(</span></div>
+<div class="code-row"><span class="ln">21</span><span class="cd">  user: { role?: string; approvalScopes?: string | null; isExecutive?: boolean | null } | null | undefined,</span></div>
+<div class="code-row"><span class="ln">22</span><span class="cd">  type: ApprovalScopeType</span></div>
+<div class="code-row"><span class="ln">23</span><span class="cd">): boolean {</span></div>
+<div class="code-row"><span class="ln">24</span><span class="cd">  if (!user) return false;</span></div>
+<div class="code-row"><span class="ln">25</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">26</span><span class="cd">  // นิสิต (USER) และผู้เข้าชม (VIEWER) ไม่สามารถอนุมัติรายการใด ๆ ได้ทุกกรณี</span></div>
+<div class="code-row"><span class="ln">27</span><span class="cd">  if (user.role === &#39;USER&#39; || user.role === &#39;VIEWER&#39;) return false;</span></div>
+<div class="code-row"><span class="ln">28</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">29</span><span class="cd">  // ADMIN can approve everything</span></div>
+<div class="code-row"><span class="ln">30</span><span class="cd">  if (user.role === &#39;ADMIN&#39;) return true;</span></div>
+<div class="code-row"><span class="ln">31</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">32</span><span class="cd">  // If approvalScopes is explicitly NONE, empty string or null</span></div>
+<div class="code-row"><span class="ln">33</span><span class="cd">  if (!user.approvalScopes || user.approvalScopes === &#39;&#39; || user.approvalScopes === &#39;NONE&#39;) {</span></div>
+<div class="code-row"><span class="ln">34</span><span class="cd">    // Legacy fallback: only OFFICER or APPROVER without explicit empty scope defaults to true</span></div>
+<div class="code-row"><span class="ln">35</span><span class="cd">    if (user.role === &#39;OFFICER&#39; || user.role === &#39;APPROVER&#39;) return true;</span></div>
+<div class="code-row"><span class="ln">36</span><span class="cd">    return false;</span></div>
+<div class="code-row"><span class="ln">37</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">38</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">39</span><span class="cd">  // If scope is explicitly ALL</span></div>
+<div class="code-row"><span class="ln">40</span><span class="cd">  if (user.approvalScopes === &#39;ALL&#39;) return true;</span></div>
+<div class="code-row"><span class="ln">41</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">42</span><span class="cd">  const scopes = user.approvalScopes</span></div>
+<div class="code-row"><span class="ln">43</span><span class="cd">    .split(&#39;,&#39;)</span></div>
+<div class="code-row"><span class="ln">44</span><span class="cd">    .map((s) =&gt; s.trim().toUpperCase());</span></div>
+<div class="code-row"><span class="ln">45</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">46</span><span class="cd">  return scopes.includes(type);</span></div>
+<div class="code-row"><span class="ln">47</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">48</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">49</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">50</span><span class="cd"> * ดึงรายการ Scope ทั้งหมดที่ผู้ใช้คนนี้มีสิทธิ์อนุมัติ</span></div>
+<div class="code-row"><span class="ln">51</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">52</span><span class="cd">export function getEffectiveScopes(</span></div>
+<div class="code-row"><span class="ln">53</span><span class="cd">  user: { role?: string; approvalScopes?: string | null; isExecutive?: boolean | null } | null | undefined</span></div>
+<div class="code-row"><span class="ln">54</span><span class="cd">): ApprovalScopeType[] {</span></div>
+<div class="code-row"><span class="ln">55</span><span class="cd">  if (!user || user.role === &#39;USER&#39; || user.role === &#39;VIEWER&#39;) return [];</span></div>
+<div class="code-row"><span class="ln">56</span><span class="cd">  if (user.role === &#39;ADMIN&#39;) {</span></div>
+<div class="code-row"><span class="ln">57</span><span class="cd">    return [&#39;BORROW&#39;, &#39;REQUISITION&#39;, &#39;PRACTICE&#39;, &#39;ROOM&#39;];</span></div>
+<div class="code-row"><span class="ln">58</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">59</span><span class="cd">  if (!user.approvalScopes || user.approvalScopes === &#39;&#39; || user.approvalScopes === &#39;NONE&#39;) {</span></div>
+<div class="code-row"><span class="ln">60</span><span class="cd">    if (user.role === &#39;OFFICER&#39; || user.role === &#39;APPROVER&#39;) {</span></div>
+<div class="code-row"><span class="ln">61</span><span class="cd">      return [&#39;BORROW&#39;, &#39;REQUISITION&#39;, &#39;PRACTICE&#39;, &#39;ROOM&#39;];</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 13 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 2 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">62</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">63</span><span class="cd">    return [];</span></div>
+<div class="code-row"><span class="ln">64</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">65</span><span class="cd">  if (user.approvalScopes === &#39;ALL&#39;) {</span></div>
+<div class="code-row"><span class="ln">66</span><span class="cd">    return [&#39;BORROW&#39;, &#39;REQUISITION&#39;, &#39;PRACTICE&#39;, &#39;ROOM&#39;];</span></div>
+<div class="code-row"><span class="ln">67</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">68</span><span class="cd">  const raw = user.approvalScopes.split(&#39;,&#39;).map((s) =&gt; s.trim().toUpperCase());</span></div>
+<div class="code-row"><span class="ln">69</span><span class="cd">  return ALL_APPROVAL_SCOPES.map((s) =&gt; s.id).filter((id) =&gt; raw.includes(id));</span></div>
+<div class="code-row"><span class="ln">70</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">71</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">72</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">73</span><span class="cd"> * แสดงป้ายข้อความสรุปขอบเขตความรับผิดชอบ</span></div>
+<div class="code-row"><span class="ln">74</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">75</span><span class="cd">export function formatApprovalScopeBadge(scopes: string | null | undefined): string {</span></div>
+<div class="code-row"><span class="ln">76</span><span class="cd">  if (!scopes || scopes === &#39;NONE&#39; || scopes === &#39;&#39;) return &#39;ไม่มีสิทธิ์อนุมัติ&#39;;</span></div>
+<div class="code-row"><span class="ln">77</span><span class="cd">  if (scopes === &#39;ALL&#39;) return &#39;ดูแล: ทั้งหมด&#39;;</span></div>
+<div class="code-row"><span class="ln">78</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">79</span><span class="cd">  const raw = scopes.split(&#39;,&#39;).map((s) =&gt; s.trim().toUpperCase());</span></div>
+<div class="code-row"><span class="ln">80</span><span class="cd">  const hasBorrow = raw.includes(&#39;BORROW&#39;);</span></div>
+<div class="code-row"><span class="ln">81</span><span class="cd">  const hasReq = raw.includes(&#39;REQUISITION&#39;);</span></div>
+<div class="code-row"><span class="ln">82</span><span class="cd">  const hasPractice = raw.includes(&#39;PRACTICE&#39;);</span></div>
+<div class="code-row"><span class="ln">83</span><span class="cd">  const hasRoom = raw.includes(&#39;ROOM&#39;);</span></div>
+<div class="code-row"><span class="ln">84</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">85</span><span class="cd">  if (hasBorrow &amp;&amp; hasReq &amp;&amp; !hasPractice &amp;&amp; !hasRoom) {</span></div>
+<div class="code-row"><span class="ln">86</span><span class="cd">    return &#39;ดูแล: พัสดุและครุภัณฑ์&#39;;</span></div>
+<div class="code-row"><span class="ln">87</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">88</span><span class="cd">  if (!hasBorrow &amp;&amp; !hasReq &amp;&amp; (hasPractice || hasRoom)) {</span></div>
+<div class="code-row"><span class="ln">89</span><span class="cd">    return &#39;ดูแล: ห้องปฏิบัติการ&#39;;</span></div>
+<div class="code-row"><span class="ln">90</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">91</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">92</span><span class="cd">  const labels = raw</span></div>
+<div class="code-row"><span class="ln">93</span><span class="cd">    .map((s) =&gt; SCOPE_LABELS[s as ApprovalScopeType])</span></div>
+<div class="code-row"><span class="ln">94</span><span class="cd">    .filter(Boolean);</span></div>
+<div class="code-row"><span class="ln">95</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">96</span><span class="cd">  return labels.length &gt; 0 ? `ดูแล: ${labels.join(&#39;, &#39;)}` : &#39;ดูแล: ทั้งหมด&#39;;</span></div>
+<div class="code-row"><span class="ln">97</span><span class="cd">}</span></div>
+<div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/lib/constants/executive-category-groups.ts  [บรรทัดที่ 1–144 จากทั้งหมด 144 บรรทัด]</div>
+<div class="code-row"><span class="ln">1</span><span class="cd">export interface ExecutiveCategoryGroupConfig {</span></div>
+<div class="code-row"><span class="ln">2</span><span class="cd">  id: string;</span></div>
+<div class="code-row"><span class="ln">3</span><span class="cd">  name: string;</span></div>
+<div class="code-row"><span class="ln">4</span><span class="cd">  shortName: string;</span></div>
+<div class="code-row"><span class="ln">5</span><span class="cd">  description: string;</span></div>
+<div class="code-row"><span class="ln">6</span><span class="cd">  color: string;</span></div>
+<div class="code-row"><span class="ln">7</span><span class="cd">  codes: string[];</span></div>
+<div class="code-row"><span class="ln">8</span><span class="cd">  keywords: string[];</span></div>
+<div class="code-row"><span class="ln">9</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">10</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">11</span><span class="cd">export interface ExecutiveSubCategoryItem {</span></div>
+<div class="code-row"><span class="ln">12</span><span class="cd">  code: string;</span></div>
+<div class="code-row"><span class="ln">13</span><span class="cd">  name: string;</span></div>
+<div class="code-row"><span class="ln">14</span><span class="cd">  value: number;</span></div>
+<div class="code-row"><span class="ln">15</span><span class="cd">  count: number;</span></div>
+<div class="code-row"><span class="ln">16</span><span class="cd">  /** สัดส่วน (%) ภายในกลุ่มหลักนี้ (รวม 100%) */</span></div>
+<div class="code-row"><span class="ln">17</span><span class="cd">  percentage: number;</span></div>
+<div class="code-row"><span class="ln">18</span><span class="cd">  /** สัดส่วน (%) เทียบพอร์ตสินทรัพย์รวมทั้งหมด */</span></div>
+<div class="code-row"><span class="ln">19</span><span class="cd">  portfolioPercentage: number;</span></div>
+<div class="code-row"><span class="ln">20</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">21</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">22</span><span class="cd">export interface ExecutiveCategoryGroupSummary {</span></div>
+<div class="code-row"><span class="ln">23</span><span class="cd">  id: string;</span></div>
+<div class="code-row"><span class="ln">24</span><span class="cd">  name: string;</span></div>
+<div class="code-row"><span class="ln">25</span><span class="cd">  shortName: string;</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 14 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 3 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">26</span><span class="cd">  description: string;</span></div>
+<div class="code-row"><span class="ln">27</span><span class="cd">  color: string;</span></div>
+<div class="code-row"><span class="ln">28</span><span class="cd">  value: number;</span></div>
+<div class="code-row"><span class="ln">29</span><span class="cd">  count: number;</span></div>
+<div class="code-row"><span class="ln">30</span><span class="cd">  subCategoryCount: number;</span></div>
+<div class="code-row"><span class="ln">31</span><span class="cd">  /** สัดส่วน (%) เทียบพอร์ตสินทรัพย์รวมทั้งหมด */</span></div>
+<div class="code-row"><span class="ln">32</span><span class="cd">  percentage: number;</span></div>
+<div class="code-row"><span class="ln">33</span><span class="cd">  subCategories: ExecutiveSubCategoryItem[];</span></div>
+<div class="code-row"><span class="ln">34</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">35</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">36</span><span class="cd">export const EXECUTIVE_CATEGORY_GROUPS: ExecutiveCategoryGroupConfig[] = [</span></div>
+<div class="code-row"><span class="ln">37</span><span class="cd">  {</span></div>
+<div class="code-row"><span class="ln">38</span><span class="cd">    id: &#39;HIGH_FIDELITY_SIM&#39;,</span></div>
+<div class="code-row"><span class="ln">39</span><span class="cd">    name: &#39;ระบบและหุ่นจำลองสถานการณ์ขั้นสูง&#39;,</span></div>
+<div class="code-row"><span class="ln">40</span><span class="cd">    shortName: &#39;จำลองสถานการณ์ขั้นสูง&#39;,</span></div>
+<div class="code-row"><span class="ln">41</span><span class="cd">    description: &#39;หุ่นจำลองเสมือนจริงขั้นสูง (SIM MAN, หุ่น AI) และเครื่องจำลองสถานการณ์ดิจิทัล (Body Interact)&#39;,</span></div>
+<div class="code-row"><span class="ln">42</span><span class="cd">    color: &#39;#0d9488&#39;,</span></div>
+<div class="code-row"><span class="ln">43</span><span class="cd">    codes: [&#39;SIM&#39;, &#39;SIM2&#39;, &#39;AI&#39;, &#39;BI&#39;],</span></div>
+<div class="code-row"><span class="ln">44</span><span class="cd">    keywords: [&#39;sim man&#39;, &#39;sim&#39;, &#39;หุ่น ai&#39;, &#39;body interact&#39;, &#39;จำลองสถานการณ์&#39;],</span></div>
+<div class="code-row"><span class="ln">45</span><span class="cd">  },</span></div>
+<div class="code-row"><span class="ln">46</span><span class="cd">  {</span></div>
+<div class="code-row"><span class="ln">47</span><span class="cd">    id: &#39;SKILL_ASSESSMENT&#39;,</span></div>
+<div class="code-row"><span class="ln">48</span><span class="cd">    name: &#39;หุ่นฝึกตรวจประเมินและทักษะเฉพาะทาง&#39;,</span></div>
+<div class="code-row"><span class="ln">49</span><span class="cd">    shortName: &#39;หุ่นฝึกตรวจประเมิน/เฉพาะทาง&#39;,</span></div>
+<div class="code-row"><span class="ln">50</span><span class="cd">    description: &#39;หุ่นฝึกฟังเสียงร่างกาย (SAM) หุ่นฝึกปฏิบัติการพยาบาล หุ่นสูติศาสตร์ หุ่นตรวจเต้านม และกายวิภาคศาสตร์&#39;,</span></div>
+<div class="code-row"><span class="ln">51</span><span class="cd">    color: &#39;#0284c7&#39;,</span></div>
+<div class="code-row"><span class="ln">52</span><span class="cd">    codes: [&#39;SAM&#39;, &#39;FMS&#39;, &#39;OB&#39;, &#39;BRE&#39;, &#39;ANA&#39;],</span></div>
+<div class="code-row"><span class="ln">53</span><span class="cd">    keywords: [&#39;ฟังเสียง&#39;, &#39;สูติ&#39;, &#39;ทำคลอด&#39;, &#39;เต้านม&#39;, &#39;กายวิภาค&#39;, &#39;หุ่นฝึกปฏิบัติการ&#39;],</span></div>
+<div class="code-row"><span class="ln">54</span><span class="cd">  },</span></div>
+<div class="code-row"><span class="ln">55</span><span class="cd">  {</span></div>
+<div class="code-row"><span class="ln">56</span><span class="cd">    id: &#39;PROCEDURAL_TRAINERS&#39;,</span></div>
+<div class="code-row"><span class="ln">57</span><span class="cd">    name: &#39;หุ่นฝึกหัตถการพยาบาล&#39;,</span></div>
+<div class="code-row"><span class="ln">58</span><span class="cd">    shortName: &#39;หุ่นฝึกหัตถการ&#39;,</span></div>
+<div class="code-row"><span class="ln">59</span><span class="cd">    description: &#39;หุ่นฝึกฉีดยาเข้ากล้ามเนื้อ/หลอดเลือดดำ หุ่นใส่สายสวนปัสสาวะ หุ่นทำแผลและเย็บแผล และหุ่นใส่สายให้อาหาร&#39;,</span></div>
+<div class="code-row"><span class="ln">60</span><span class="cd">    color: &#39;#8b5cf6&#39;,</span></div>
+<div class="code-row"><span class="ln">61</span><span class="cd">    codes: [&#39;IM&#39;, &#39;URC&#39;, &#39;STI&#39;, &#39;NG&#39;, &#39;IV&#39;],</span></div>
+<div class="code-row"><span class="ln">62</span><span class="cd">    keywords: [&#39;ฉีดยา&#39;, &#39;สายสวน&#39;, &#39;ทำแผล&#39;, &#39;เย็บแผล&#39;, &#39;สายให้อาหาร&#39;, &#39;หลอดเลือดดำ&#39;, &#39;หัตถการ&#39;],</span></div>
+<div class="code-row"><span class="ln">63</span><span class="cd">  },</span></div>
+<div class="code-row"><span class="ln">64</span><span class="cd">  {</span></div>
+<div class="code-row"><span class="ln">65</span><span class="cd">    id: &#39;WARD_FACILITIES&#39;,</span></div>
+<div class="code-row"><span class="ln">66</span><span class="cd">    name: &#39;เตียงผู้ป่วยและครุภัณฑ์ห้องฝึก&#39;,</span></div>
+<div class="code-row"><span class="ln">67</span><span class="cd">    shortName: &#39;เตียงและครุภัณฑ์ห้องฝึก&#39;,</span></div>
+<div class="code-row"><span class="ln">68</span><span class="cd">    description: &#39;เตียงผู้ป่วย ตู้ข้างเตียง รถเข็นทางการแพทย์ อุปกรณ์เคลื่อนย้ายผู้ป่วย เสาน้ำเกลือ และเฟอร์นิเจอร์ห้องฝึก&#39;,</span></div>
+<div class="code-row"><span class="ln">69</span><span class="cd">    color: &#39;#f59e0b&#39;,</span></div>
+<div class="code-row"><span class="ln">70</span><span class="cd">    codes: [&#39;BED&#39;, &#39;FN&#39;, &#39;CRT&#39;, &#39;CAB&#39;, &#39;TRS&#39;, &#39;SHF&#39;, &#39;IVP&#39;],</span></div>
+<div class="code-row"><span class="ln">71</span><span class="cd">    keywords: [&#39;เตียง&#39;, &#39;ตู้&#39;, &#39;ชั้นเก็บ&#39;, &#39;เฟอร์นิเจอร์&#39;, &#39;สำนักงาน&#39;, &#39;รถเข็น&#39;, &#39;เคลื่อนย้าย&#39;, &#39;เสาน้ำเกลือ&#39;],</span></div>
+<div class="code-row"><span class="ln">72</span><span class="cd">  },</span></div>
+<div class="code-row"><span class="ln">73</span><span class="cd">  {</span></div>
+<div class="code-row"><span class="ln">74</span><span class="cd">    id: &#39;EMERGENCY_MEDICAL&#39;,</span></div>
+<div class="code-row"><span class="ln">75</span><span class="cd">    name: &#39;อุปกรณ์ช่วยชีวิตฉุกเฉินและเครื่องมือแพทย์&#39;,</span></div>
+<div class="code-row"><span class="ln">76</span><span class="cd">    shortName: &#39;ฉุกเฉินและเครื่องมือแพทย์&#39;,</span></div>
+<div class="code-row"><span class="ln">77</span><span class="cd">    description: &#39;เครื่องกระตุกไฟฟ้าหัวใจ/AED หุ่นฝึก CPR ชุดใส่ท่อช่วยหายใจ ชุดตรวจหูตา เครื่องวัดความดัน และเครื่องมือแพทย์&#39;,</span></div>
+<div class="code-row"><span class="ln">78</span><span class="cd">    color: &#39;#ec4899&#39;,</span></div>
+<div class="code-row"><span class="ln">79</span><span class="cd">    codes: [&#39;AED&#39;, &#39;CPR&#39;, &#39;LAR&#39;, &#39;DIA&#39;, &#39;MED&#39;, &#39;BP&#39;, &#39;HB&#39;],</span></div>
+<div class="code-row"><span class="ln">80</span><span class="cd">    keywords: [&#39;aed&#39;, &#39;กระตุกไฟฟ้า&#39;, &#39;cpr&#39;, &#39;ท่อช่วยหายใจ&#39;, &#39;ความดัน&#39;, &#39;ตรวจหู&#39;, &#39;ตรวจรักษา&#39;, &#39;การแพทย์&#39;, &#39;เยี่ยมบ้าน&#39;],</span></div>
+<div class="code-row"><span class="ln">81</span><span class="cd">  },</span></div>
+<div class="code-row"><span class="ln">82</span><span class="cd">  {</span></div>
+<div class="code-row"><span class="ln">83</span><span class="cd">    id: &#39;IT_AV&#39;,</span></div>
+<div class="code-row"><span class="ln">84</span><span class="cd">    name: &#39;คอมพิวเตอร์และโสตทัศนูปกรณ์&#39;,</span></div>
+<div class="code-row"><span class="ln">85</span><span class="cd">    shortName: &#39;คอมพิวเตอร์และโสตฯ&#39;,</span></div>
+<div class="code-row"><span class="ln">86</span><span class="cd">    description: &#39;ครุภัณฑ์คอมพิวเตอร์ ระบบภาพและเสียง และอุปกรณ์โสตทัศนูปกรณ์สนับสนุนการเรียนการสอน&#39;,</span></div>
+<div class="code-row"><span class="ln">87</span><span class="cd">    color: &#39;#3b82f6&#39;,</span></div>
+<div class="code-row"><span class="ln">88</span><span class="cd">    codes: [&#39;IT&#39;],</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 15 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 4 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">89</span><span class="cd">    keywords: [&#39;คอมพิวเตอร์&#39;, &#39;โสต&#39;, &#39;โปรเจคเตอร์&#39;, &#39;แท็บเล็ต&#39;, &#39;ipad&#39;],</span></div>
+<div class="code-row"><span class="ln">90</span><span class="cd">  },</span></div>
+<div class="code-row"><span class="ln">91</span><span class="cd">];</span></div>
+<div class="code-row"><span class="ln">92</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">93</span><span class="cd">export const FALLBACK_CATEGORY_GROUP: ExecutiveCategoryGroupConfig = {</span></div>
+<div class="code-row"><span class="ln">94</span><span class="cd">  id: &#39;OTHER&#39;,</span></div>
+<div class="code-row"><span class="ln">95</span><span class="cd">  name: &#39;ครุภัณฑ์และอุปกรณ์อื่นๆ&#39;,</span></div>
+<div class="code-row"><span class="ln">96</span><span class="cd">  shortName: &#39;ครุภัณฑ์อื่นๆ&#39;,</span></div>
+<div class="code-row"><span class="ln">97</span><span class="cd">  description: &#39;ครุภัณฑ์หมวดหมู่ทั่วไปอื่นๆ ในห้องปฏิบัติการ&#39;,</span></div>
+<div class="code-row"><span class="ln">98</span><span class="cd">  color: &#39;#64748b&#39;,</span></div>
+<div class="code-row"><span class="ln">99</span><span class="cd">  codes: [],</span></div>
+<div class="code-row"><span class="ln">100</span><span class="cd">  keywords: [],</span></div>
+<div class="code-row"><span class="ln">101</span><span class="cd">};</span></div>
+<div class="code-row"><span class="ln">102</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">103</span><span class="cd">export const SUB_CATEGORY_DONUT_COLORS = [</span></div>
+<div class="code-row"><span class="ln">104</span><span class="cd">  &#39;#0d9488&#39;,</span></div>
+<div class="code-row"><span class="ln">105</span><span class="cd">  &#39;#0284c7&#39;,</span></div>
+<div class="code-row"><span class="ln">106</span><span class="cd">  &#39;#8b5cf6&#39;,</span></div>
+<div class="code-row"><span class="ln">107</span><span class="cd">  &#39;#f59e0b&#39;,</span></div>
+<div class="code-row"><span class="ln">108</span><span class="cd">  &#39;#ec4899&#39;,</span></div>
+<div class="code-row"><span class="ln">109</span><span class="cd">  &#39;#10b981&#39;,</span></div>
+<div class="code-row"><span class="ln">110</span><span class="cd">  &#39;#6366f1&#39;,</span></div>
+<div class="code-row"><span class="ln">111</span><span class="cd">  &#39;#f97316&#39;,</span></div>
+<div class="code-row"><span class="ln">112</span><span class="cd">];</span></div>
+<div class="code-row"><span class="ln">113</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">114</span><span class="cd">const CODE_TO_GROUP_MAP = new Map&lt;string, ExecutiveCategoryGroupConfig&gt;();</span></div>
+<div class="code-row"><span class="ln">115</span><span class="cd">for (const group of EXECUTIVE_CATEGORY_GROUPS) {</span></div>
+<div class="code-row"><span class="ln">116</span><span class="cd">  for (const code of group.codes) {</span></div>
+<div class="code-row"><span class="ln">117</span><span class="cd">    CODE_TO_GROUP_MAP.set(code.toUpperCase(), group);</span></div>
+<div class="code-row"><span class="ln">118</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">119</span><span class="cd">}</span></div>
+<div class="code-row"><span class="ln">120</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">121</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">122</span><span class="cd"> * จัดกลุ่มหมวดหมู่ครุภัณฑ์ย่อย (29+ หมวดในระบบคลัง) เข้าสู่ 6 กลุ่มใหญ่เชิงกลยุทธ์</span></div>
+<div class="code-row"><span class="ln">123</span><span class="cd"> * สำหรับแดชบอร์ดผู้บริหาร โดยจับคู่จาก Category.code ก่อน แล้ว fallback ด้วยคำสำคัญในชื่อหมวด</span></div>
+<div class="code-row"><span class="ln">124</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">125</span><span class="cd">export function resolveExecutiveCategoryGroup(</span></div>
+<div class="code-row"><span class="ln">126</span><span class="cd">  categoryCode?: string | null,</span></div>
+<div class="code-row"><span class="ln">127</span><span class="cd">  categoryName?: string | null</span></div>
+<div class="code-row"><span class="ln">128</span><span class="cd">): ExecutiveCategoryGroupConfig {</span></div>
+<div class="code-row"><span class="ln">129</span><span class="cd">  const normalizedCode = (categoryCode || &#39;&#39;).trim().toUpperCase();</span></div>
+<div class="code-row"><span class="ln">130</span><span class="cd">  if (normalizedCode &amp;&amp; CODE_TO_GROUP_MAP.has(normalizedCode)) {</span></div>
+<div class="code-row"><span class="ln">131</span><span class="cd">    return CODE_TO_GROUP_MAP.get(normalizedCode)!;</span></div>
+<div class="code-row"><span class="ln">132</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">133</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">134</span><span class="cd">  const normalizedName = (categoryName || &#39;&#39;).trim().toLowerCase();</span></div>
+<div class="code-row"><span class="ln">135</span><span class="cd">  if (normalizedName) {</span></div>
+<div class="code-row"><span class="ln">136</span><span class="cd">    for (const group of EXECUTIVE_CATEGORY_GROUPS) {</span></div>
+<div class="code-row"><span class="ln">137</span><span class="cd">      if (group.keywords.some((kw) =&gt; normalizedName.includes(kw))) {</span></div>
+<div class="code-row"><span class="ln">138</span><span class="cd">        return group;</span></div>
+<div class="code-row"><span class="ln">139</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">140</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">141</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">142</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">143</span><span class="cd">  return FALLBACK_CATEGORY_GROUP;</span></div>
+<div class="code-row"><span class="ln">144</span><span class="cd">}</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 16 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 5 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/lib/dispense-helpers.ts  [บรรทัดที่ 342–561 จากทั้งหมด 561 บรรทัด]</div>
+<div class="code-row"><span class="ln">342</span><span class="cd">      if (lotUpd.count === 0) {</span></div>
+<div class="code-row"><span class="ln">343</span><span class="cd">        throw new DispenseActionError(</span></div>
+<div class="code-row"><span class="ln">344</span><span class="cd">          &#39;สต็อกวัสดุมีการเปลี่ยนแปลงพร้อมกัน กรุณาตรวจสอบและลองใหม่อีกครั้ง&#39;,</span></div>
+<div class="code-row"><span class="ln">345</span><span class="cd">          409,</span></div>
+<div class="code-row"><span class="ln">346</span><span class="cd">          &#39;CONCURRENCY_CONFLICT&#39;</span></div>
+<div class="code-row"><span class="ln">347</span><span class="cd">        );</span></div>
+<div class="code-row"><span class="ln">348</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">349</span><span class="cd">      lot.quantityRemaining = newQty;</span></div>
+<div class="code-row"><span class="ln">350</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">351</span><span class="cd">      const availableBoxes = await tx.stockLotBox.findMany({</span></div>
+<div class="code-row"><span class="ln">352</span><span class="cd">        where: { lotId: lot.id, status: &#39;IN_STOCK&#39; },</span></div>
+<div class="code-row"><span class="ln">353</span><span class="cd">        orderBy: { boxNumberInLot: &#39;asc&#39; },</span></div>
+<div class="code-row"><span class="ln">354</span><span class="cd">        take: deductPacks,</span></div>
+<div class="code-row"><span class="ln">355</span><span class="cd">      });</span></div>
+<div class="code-row"><span class="ln">356</span><span class="cd">      if (availableBoxes.length &gt; 0) {</span></div>
+<div class="code-row"><span class="ln">357</span><span class="cd">        await tx.stockLotBox.updateMany({</span></div>
+<div class="code-row"><span class="ln">358</span><span class="cd">          where: { id: { in: availableBoxes.map((b) =&gt; b.id) } },</span></div>
+<div class="code-row"><span class="ln">359</span><span class="cd">          data: { status: &#39;DISPENSED&#39;, depletedAt: new Date() },</span></div>
+<div class="code-row"><span class="ln">360</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">361</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">362</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">363</span><span class="cd">      const availablePacks = await tx.repackPackItem.findMany({</span></div>
+<div class="code-row"><span class="ln">364</span><span class="cd">        where: { repackRecord: { subLotNumber: lot.lotNumber }, status: &#39;AVAILABLE&#39; },</span></div>
+<div class="code-row"><span class="ln">365</span><span class="cd">        orderBy: { packNumber: &#39;asc&#39; },</span></div>
+<div class="code-row"><span class="ln">366</span><span class="cd">        take: deductPacks,</span></div>
+<div class="code-row"><span class="ln">367</span><span class="cd">      });</span></div>
+<div class="code-row"><span class="ln">368</span><span class="cd">      if (availablePacks.length &gt; 0) {</span></div>
+<div class="code-row"><span class="ln">369</span><span class="cd">        await tx.repackPackItem.updateMany({</span></div>
+<div class="code-row"><span class="ln">370</span><span class="cd">          where: { id: { in: availablePacks.map((p) =&gt; p.id) } },</span></div>
+<div class="code-row"><span class="ln">371</span><span class="cd">          data: {</span></div>
+<div class="code-row"><span class="ln">372</span><span class="cd">            status: &#39;DISPENSED&#39;,</span></div>
+<div class="code-row"><span class="ln">373</span><span class="cd">            dispensedTo: recipientDisplay,</span></div>
+<div class="code-row"><span class="ln">374</span><span class="cd">            dispensedAt: new Date(),</span></div>
+<div class="code-row"><span class="ln">375</span><span class="cd">          },</span></div>
+<div class="code-row"><span class="ln">376</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">377</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">378</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">379</span><span class="cd">      await tx.stockTransaction.create({</span></div>
+<div class="code-row"><span class="ln">380</span><span class="cd">        data: {</span></div>
+<div class="code-row"><span class="ln">381</span><span class="cd">          itemId: params.itemId,</span></div>
+<div class="code-row"><span class="ln">382</span><span class="cd">          lotId: lot.id,</span></div>
+<div class="code-row"><span class="ln">383</span><span class="cd">          type: &#39;OUT_REQUISITION&#39;,</span></div>
+<div class="code-row"><span class="ln">384</span><span class="cd">          quantity: -deductPacks,</span></div>
+<div class="code-row"><span class="ln">385</span><span class="cd">          unitCost: lot.unitCost,</span></div>
+<div class="code-row"><span class="ln">386</span><span class="cd">          totalCost: costForPacks,</span></div>
+<div class="code-row"><span class="ln">387</span><span class="cd">          courseId: params.courseId || null,</span></div>
+<div class="code-row"><span class="ln">388</span><span class="cd">          courseSubGroupId: params.courseSubGroupId || null,</span></div>
+<div class="code-row"><span class="ln">389</span><span class="cd">          sectionLabel: params.sectionLabel || null,</span></div>
+<div class="code-row"><span class="ln">390</span><span class="cd">          referenceNumber: params.referenceNumber,</span></div>
+<div class="code-row"><span class="ln">391</span><span class="cd">          createdById: params.actorUserId,</span></div>
+<div class="code-row"><span class="ln">392</span><span class="cd">          note: `จ่ายแพ็คเต็ม (Option A: เบิกย่อย ${deductPacks * lotPackSize} ${resolvedUnitLabel})</span></div>
+<div class="code-row"><span class="ln">↪</span><span class="cd">${refTag}${noteEnd}`,</span></div>
+<div class="code-row"><span class="ln">393</span><span class="cd">        },</span></div>
+<div class="code-row"><span class="ln">394</span><span class="cd">      });</span></div>
+<div class="code-row"><span class="ln">395</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">396</span><span class="cd">      itemCost += costForPacks;</span></div>
+<div class="code-row"><span class="ln">397</span><span class="cd">      piecesNeeded -= deductPacks * lotPackSize;</span></div>
+<div class="code-row"><span class="ln">398</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">399</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">400</span><span class="cd">    // Step 2A: หักจากเศษแพ็คเปิดเดิม</span></div>
+<div class="code-row"><span class="ln">401</span><span class="cd">    if (piecesNeeded &gt; 0) {</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 17 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 6 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">402</span><span class="cd">      for (const lot of availableLots) {</span></div>
+<div class="code-row"><span class="ln">403</span><span class="cd">        if (piecesNeeded &lt;= 0) break;</span></div>
+<div class="code-row"><span class="ln">404</span><span class="cd">        const currentOpen = lot.openPackRemainder || 0;</span></div>
+<div class="code-row"><span class="ln">405</span><span class="cd">        if (currentOpen &lt;= 0) continue;</span></div>
+<div class="code-row"><span class="ln">406</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">407</span><span class="cd">        const takeFromOpen = Math.min(currentOpen, piecesNeeded);</span></div>
+<div class="code-row"><span class="ln">408</span><span class="cd">        const newOpen = currentOpen - takeFromOpen;</span></div>
+<div class="code-row"><span class="ln">409</span><span class="cd">        const lotPackSize = Number(lot.packSize) &gt; 0 ? Number(lot.packSize) : ratio;</span></div>
+<div class="code-row"><span class="ln">410</span><span class="cd">        const pieceCost = lot.unitCost / lotPackSize;</span></div>
+<div class="code-row"><span class="ln">411</span><span class="cd">        const costForLoose = takeFromOpen * pieceCost;</span></div>
+<div class="code-row"><span class="ln">412</span><span class="cd">        const newPieces = Math.max(0, lot.quantityRemaining * lotPackSize + newOpen);</span></div>
+<div class="code-row"><span class="ln">413</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">414</span><span class="cd">        const lotUpd = await tx.stockLot.updateMany({</span></div>
+<div class="code-row"><span class="ln">415</span><span class="cd">          where: { id: lot.id, openPackRemainder: { gte: takeFromOpen } },</span></div>
+<div class="code-row"><span class="ln">416</span><span class="cd">          data: {</span></div>
+<div class="code-row"><span class="ln">417</span><span class="cd">            openPackRemainder: newOpen,</span></div>
+<div class="code-row"><span class="ln">418</span><span class="cd">            piecesRemaining: newPieces,</span></div>
+<div class="code-row"><span class="ln">419</span><span class="cd">          },</span></div>
+<div class="code-row"><span class="ln">420</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">421</span><span class="cd">        if (lotUpd.count === 0) {</span></div>
+<div class="code-row"><span class="ln">422</span><span class="cd">          throw new DispenseActionError(</span></div>
+<div class="code-row"><span class="ln">423</span><span class="cd">            &#39;สต็อกวัสดุมีการเปลี่ยนแปลงพร้อมกัน กรุณาตรวจสอบและลองใหม่อีกครั้ง&#39;,</span></div>
+<div class="code-row"><span class="ln">424</span><span class="cd">            409,</span></div>
+<div class="code-row"><span class="ln">425</span><span class="cd">            &#39;CONCURRENCY_CONFLICT&#39;</span></div>
+<div class="code-row"><span class="ln">426</span><span class="cd">          );</span></div>
+<div class="code-row"><span class="ln">427</span><span class="cd">        }</span></div>
+<div class="code-row"><span class="ln">428</span><span class="cd">        lot.openPackRemainder = newOpen;</span></div>
+<div class="code-row"><span class="ln">429</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">430</span><span class="cd">        if (newOpen === 0) {</span></div>
+<div class="code-row"><span class="ln">431</span><span class="cd">          const inUseBox = await tx.stockLotBox.findFirst({</span></div>
+<div class="code-row"><span class="ln">432</span><span class="cd">            where: { lotId: lot.id, status: &#39;IN_USE&#39; },</span></div>
+<div class="code-row"><span class="ln">433</span><span class="cd">            orderBy: { boxNumberInLot: &#39;asc&#39; },</span></div>
+<div class="code-row"><span class="ln">434</span><span class="cd">          });</span></div>
+<div class="code-row"><span class="ln">435</span><span class="cd">          if (inUseBox) {</span></div>
+<div class="code-row"><span class="ln">436</span><span class="cd">            await tx.stockLotBox.update({</span></div>
+<div class="code-row"><span class="ln">437</span><span class="cd">              where: { id: inUseBox.id },</span></div>
+<div class="code-row"><span class="ln">438</span><span class="cd">              data: { status: &#39;DISPENSED&#39;, depletedAt: new Date() },</span></div>
+<div class="code-row"><span class="ln">439</span><span class="cd">            });</span></div>
+<div class="code-row"><span class="ln">440</span><span class="cd">          }</span></div>
+<div class="code-row"><span class="ln">441</span><span class="cd">        }</span></div>
+<div class="code-row"><span class="ln">442</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">443</span><span class="cd">        await tx.stockTransaction.create({</span></div>
+<div class="code-row"><span class="ln">444</span><span class="cd">          data: {</span></div>
+<div class="code-row"><span class="ln">445</span><span class="cd">            itemId: params.itemId,</span></div>
+<div class="code-row"><span class="ln">446</span><span class="cd">            lotId: lot.id,</span></div>
+<div class="code-row"><span class="ln">447</span><span class="cd">            type: &#39;OUT_REQUISITION&#39;,</span></div>
+<div class="code-row"><span class="ln">448</span><span class="cd">            quantity: 0,</span></div>
+<div class="code-row"><span class="ln">449</span><span class="cd">            unitCost: lot.unitCost,</span></div>
+<div class="code-row"><span class="ln">450</span><span class="cd">            totalCost: costForLoose,</span></div>
+<div class="code-row"><span class="ln">451</span><span class="cd">            courseId: params.courseId || null,</span></div>
+<div class="code-row"><span class="ln">452</span><span class="cd">            courseSubGroupId: params.courseSubGroupId || null,</span></div>
+<div class="code-row"><span class="ln">453</span><span class="cd">            sectionLabel: params.sectionLabel || null,</span></div>
+<div class="code-row"><span class="ln">454</span><span class="cd">            referenceNumber: params.referenceNumber,</span></div>
+<div class="code-row"><span class="ln">455</span><span class="cd">            createdById: params.actorUserId,</span></div>
+<div class="code-row"><span class="ln">456</span><span class="cd">            note: `จ่ายจากเศษแพ็คเปิด ${takeFromOpen} ${resolvedUnitLabel} ${refTag}${noteEnd}`,</span></div>
+<div class="code-row"><span class="ln">457</span><span class="cd">          },</span></div>
+<div class="code-row"><span class="ln">458</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">459</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">460</span><span class="cd">        itemCost += costForLoose;</span></div>
+<div class="code-row"><span class="ln">461</span><span class="cd">        piecesNeeded -= takeFromOpen;</span></div>
+<div class="code-row"><span class="ln">462</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">463</span><span class="cd">    }</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 18 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 7 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">465</span><span class="cd">    // Step 2B: เปิดแพ็คใหม่ 1 แพ็ค (หรือเท่าที่จำเป็น) แล้วเก็บเศษกลับคลัง</span></div>
+<div class="code-row"><span class="ln">466</span><span class="cd">    if (piecesNeeded &gt; 0) {</span></div>
+<div class="code-row"><span class="ln">467</span><span class="cd">      for (const lot of availableLots) {</span></div>
+<div class="code-row"><span class="ln">468</span><span class="cd">        if (piecesNeeded &lt;= 0) break;</span></div>
+<div class="code-row"><span class="ln">469</span><span class="cd">        if (lot.quantityRemaining &lt;= 0) continue;</span></div>
+<div class="code-row"><span class="ln">470</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">471</span><span class="cd">        const lotPackSize = Number(lot.packSize) &gt; 0 ? Number(lot.packSize) : ratio;</span></div>
+<div class="code-row"><span class="ln">472</span><span class="cd">        const packsToOpen = Math.min(lot.quantityRemaining, Math.ceil(piecesNeeded / lotPackSize));</span></div>
+<div class="code-row"><span class="ln">473</span><span class="cd">        const piecesProvided = packsToOpen * lotPackSize;</span></div>
+<div class="code-row"><span class="ln">474</span><span class="cd">        const piecesToDeduct = Math.min(piecesProvided, piecesNeeded);</span></div>
+<div class="code-row"><span class="ln">475</span><span class="cd">        const leftoverPieces = piecesProvided - piecesToDeduct;</span></div>
+<div class="code-row"><span class="ln">476</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">477</span><span class="cd">        const newQty = lot.quantityRemaining - packsToOpen;</span></div>
+<div class="code-row"><span class="ln">478</span><span class="cd">        const currentOpen = lot.openPackRemainder || 0;</span></div>
+<div class="code-row"><span class="ln">479</span><span class="cd">        const newOpen = currentOpen + leftoverPieces;</span></div>
+<div class="code-row"><span class="ln">480</span><span class="cd">        const newPieces = Math.max(0, newQty * lotPackSize + newOpen);</span></div>
+<div class="code-row"><span class="ln">481</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">482</span><span class="cd">        const lotUpd = await tx.stockLot.updateMany({</span></div>
+<div class="code-row"><span class="ln">483</span><span class="cd">          where: { id: lot.id, quantityRemaining: { gte: packsToOpen } },</span></div>
+<div class="code-row"><span class="ln">484</span><span class="cd">          data: {</span></div>
+<div class="code-row"><span class="ln">485</span><span class="cd">            quantityRemaining: newQty,</span></div>
+<div class="code-row"><span class="ln">486</span><span class="cd">            openPackRemainder: newOpen,</span></div>
+<div class="code-row"><span class="ln">487</span><span class="cd">            piecesRemaining: newPieces,</span></div>
+<div class="code-row"><span class="ln">488</span><span class="cd">          },</span></div>
+<div class="code-row"><span class="ln">489</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">490</span><span class="cd">        if (lotUpd.count === 0) {</span></div>
+<div class="code-row"><span class="ln">491</span><span class="cd">          throw new DispenseActionError(</span></div>
+<div class="code-row"><span class="ln">492</span><span class="cd">            &#39;สต็อกวัสดุมีการเปลี่ยนแปลงพร้อมกัน กรุณาตรวจสอบและลองใหม่อีกครั้ง&#39;,</span></div>
+<div class="code-row"><span class="ln">493</span><span class="cd">            409,</span></div>
+<div class="code-row"><span class="ln">494</span><span class="cd">            &#39;CONCURRENCY_CONFLICT&#39;</span></div>
+<div class="code-row"><span class="ln">495</span><span class="cd">          );</span></div>
+<div class="code-row"><span class="ln">496</span><span class="cd">        }</span></div>
+<div class="code-row"><span class="ln">497</span><span class="cd">        lot.quantityRemaining = newQty;</span></div>
+<div class="code-row"><span class="ln">498</span><span class="cd">        lot.openPackRemainder = newOpen;</span></div>
+<div class="code-row"><span class="ln">499</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">500</span><span class="cd">        const availableBoxes = await tx.stockLotBox.findMany({</span></div>
+<div class="code-row"><span class="ln">501</span><span class="cd">          where: { lotId: lot.id, status: &#39;IN_STOCK&#39; },</span></div>
+<div class="code-row"><span class="ln">502</span><span class="cd">          orderBy: { boxNumberInLot: &#39;asc&#39; },</span></div>
+<div class="code-row"><span class="ln">503</span><span class="cd">          take: packsToOpen,</span></div>
+<div class="code-row"><span class="ln">504</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">505</span><span class="cd">        if (availableBoxes.length &gt; 0) {</span></div>
+<div class="code-row"><span class="ln">506</span><span class="cd">          if (packsToOpen &gt; 1) {</span></div>
+<div class="code-row"><span class="ln">507</span><span class="cd">            const fullyUsed = availableBoxes.slice(0, -1);</span></div>
+<div class="code-row"><span class="ln">508</span><span class="cd">            await tx.stockLotBox.updateMany({</span></div>
+<div class="code-row"><span class="ln">509</span><span class="cd">              where: { id: { in: fullyUsed.map((b) =&gt; b.id) } },</span></div>
+<div class="code-row"><span class="ln">510</span><span class="cd">              data: { status: &#39;DISPENSED&#39;, openedAt: new Date(), depletedAt: new Date() },</span></div>
+<div class="code-row"><span class="ln">511</span><span class="cd">            });</span></div>
+<div class="code-row"><span class="ln">512</span><span class="cd">          }</span></div>
+<div class="code-row"><span class="ln">513</span><span class="cd">          const lastBox = availableBoxes[availableBoxes.length - 1];</span></div>
+<div class="code-row"><span class="ln">514</span><span class="cd">          await tx.stockLotBox.update({</span></div>
+<div class="code-row"><span class="ln">515</span><span class="cd">            where: { id: lastBox.id },</span></div>
+<div class="code-row"><span class="ln">516</span><span class="cd">            data: {</span></div>
+<div class="code-row"><span class="ln">517</span><span class="cd">              status: leftoverPieces &gt; 0 ? &#39;IN_USE&#39; : &#39;DISPENSED&#39;,</span></div>
+<div class="code-row"><span class="ln">518</span><span class="cd">              openedAt: new Date(),</span></div>
+<div class="code-row"><span class="ln">519</span><span class="cd">              ...(leftoverPieces === 0 ? { depletedAt: new Date() } : {}),</span></div>
+<div class="code-row"><span class="ln">520</span><span class="cd">            },</span></div>
+<div class="code-row"><span class="ln">521</span><span class="cd">          });</span></div>
+<div class="code-row"><span class="ln">522</span><span class="cd">        }</span></div>
+<div class="code-row"><span class="ln">523</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">524</span><span class="cd">        const pieceCost = lot.unitCost / lotPackSize;</span></div>
+<div class="code-row"><span class="ln">525</span><span class="cd">        const costForDispensedPieces = piecesToDeduct * pieceCost;</span></div>
+<div class="code-row"><span class="ln">526</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">527</span><span class="cd">        await tx.stockTransaction.create({</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 19 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 8 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">528</span><span class="cd">          data: {</span></div>
+<div class="code-row"><span class="ln">529</span><span class="cd">            itemId: params.itemId,</span></div>
+<div class="code-row"><span class="ln">530</span><span class="cd">            lotId: lot.id,</span></div>
+<div class="code-row"><span class="ln">531</span><span class="cd">            type: &#39;OUT_REQUISITION&#39;,</span></div>
+<div class="code-row"><span class="ln">532</span><span class="cd">            quantity: -packsToOpen,</span></div>
+<div class="code-row"><span class="ln">533</span><span class="cd">            unitCost: lot.unitCost,</span></div>
+<div class="code-row"><span class="ln">534</span><span class="cd">            totalCost: costForDispensedPieces,</span></div>
+<div class="code-row"><span class="ln">535</span><span class="cd">            courseId: params.courseId || null,</span></div>
+<div class="code-row"><span class="ln">536</span><span class="cd">            courseSubGroupId: params.courseSubGroupId || null,</span></div>
+<div class="code-row"><span class="ln">537</span><span class="cd">            sectionLabel: params.sectionLabel || null,</span></div>
+<div class="code-row"><span class="ln">538</span><span class="cd">            referenceNumber: params.referenceNumber,</span></div>
+<div class="code-row"><span class="ln">539</span><span class="cd">            createdById: params.actorUserId,</span></div>
+<div class="code-row"><span class="ln">540</span><span class="cd">            note: `เปิดแพ็คใหม่ ${packsToOpen} แพ็ค → จ่าย ${piecesToDeduct} ${resolvedUnitLabel} (เก็บเศษ</span></div>
+<div class="code-row"><span class="ln">↪</span><span class="cd">${leftoverPieces} เข้าคลัง) ${refTag}${noteEnd}`,</span></div>
+<div class="code-row"><span class="ln">541</span><span class="cd">          },</span></div>
+<div class="code-row"><span class="ln">542</span><span class="cd">        });</span></div>
+<div class="code-row"><span class="ln">543</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">544</span><span class="cd">        itemCost += costForDispensedPieces;</span></div>
+<div class="code-row"><span class="ln">545</span><span class="cd">        piecesNeeded -= piecesToDeduct;</span></div>
+<div class="code-row"><span class="ln">546</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">547</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">548</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">549</span><span class="cd">    remainingToDeduct = piecesNeeded;</span></div>
+<div class="code-row"><span class="ln">550</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">551</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">552</span><span class="cd">  const actualDispensed = requestedTarget - remainingToDeduct;</span></div>
+<div class="code-row"><span class="ln">553</span><span class="cd">  return {</span></div>
+<div class="code-row"><span class="ln">554</span><span class="cd">    itemName: itemRecord.name,</span></div>
+<div class="code-row"><span class="ln">555</span><span class="cd">    unitLabel: resolvedUnitLabel,</span></div>
+<div class="code-row"><span class="ln">556</span><span class="cd">    isSubUnit: isSub,</span></div>
+<div class="code-row"><span class="ln">557</span><span class="cd">    actualDispensed,</span></div>
+<div class="code-row"><span class="ln">558</span><span class="cd">    itemCost,</span></div>
+<div class="code-row"><span class="ln">559</span><span class="cd">    unitCost: actualDispensed &gt; 0 ? itemCost / actualDispensed : 0,</span></div>
+<div class="code-row"><span class="ln">560</span><span class="cd">  };</span></div>
+<div class="code-row"><span class="ln">561</span><span class="cd">}</span></div>
+<div class="code-file-bar">แฟ้มชุดคำสั่ง (Source File) : src/lib/chatbot-sql-engine.ts  [บรรทัดที่ 1091–1241 จากทั้งหมด 1349 บรรทัด]</div>
+<div class="code-row"><span class="ln">1091</span><span class="cd">/**</span></div>
+<div class="code-row"><span class="ln">1092</span><span class="cd"> * ประมวลผลคำสั่ง SQL วิเคราะห์แบบ Read-Only ภายใต้ RBAC Security CTE Wrapper 4 ระดับ</span></div>
+<div class="code-row"><span class="ln">1093</span><span class="cd"> */</span></div>
+<div class="code-row"><span class="ln">1094</span><span class="cd">export async function executeSafeRbacAnalyticsSql(</span></div>
+<div class="code-row"><span class="ln">1095</span><span class="cd">  sql: string,</span></div>
+<div class="code-row"><span class="ln">1096</span><span class="cd">  intentSummary: string,</span></div>
+<div class="code-row"><span class="ln">1097</span><span class="cd">  actor: SqlActor</span></div>
+<div class="code-row"><span class="ln">1098</span><span class="cd">): Promise&lt;SafeSqlExecutionResult&gt; {</span></div>
+<div class="code-row"><span class="ln">1099</span><span class="cd">  const startedAt = Date.now();</span></div>
+<div class="code-row"><span class="ln">1100</span><span class="cd">  const tier = resolveRbacTier(actor);</span></div>
+<div class="code-row"><span class="ln">1101</span><span class="cd">  const summary = (intentSummary || &#39;วิเคราะห์ข้อมูลจากฐานข้อมูล&#39;).trim().slice(0, 180);</span></div>
+<div class="code-row"><span class="ln">1102</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1103</span><span class="cd">  if (tier === &#39;DENIED&#39;) {</span></div>
+<div class="code-row"><span class="ln">1104</span><span class="cd">    return {</span></div>
+<div class="code-row"><span class="ln">1105</span><span class="cd">      ok: false,</span></div>
+<div class="code-row"><span class="ln">1106</span><span class="cd">      rbacTier: tier,</span></div>
+<div class="code-row"><span class="ln">1107</span><span class="cd">      intentSummary: summary,</span></div>
+<div class="code-row"><span class="ln">1108</span><span class="cd">      executedSql: &#39;&#39;,</span></div>
+<div class="code-row"><span class="ln">1109</span><span class="cd">      rowCount: 0,</span></div>
+<div class="code-row"><span class="ln">1110</span><span class="cd">      truncated: false,</span></div>
+<div class="code-row"><span class="ln">1111</span><span class="cd">      durationMs: Date.now() - startedAt,</span></div>
+<div class="code-row"><span class="ln">1112</span><span class="cd">      denied: true,</span></div>
+<div class="code-row"><span class="ln">1113</span><span class="cd">      error: &#39;บทบาทผู้ใช้งานนี้ไม่ได้รับอนุญาตให้ใช้งานเครื่องมือวิเคราะห์ฐานข้อมูล&#39;,</span></div>
+<div class="code-row"><span class="ln">1114</span><span class="cd">    };</span></div>
+<div class="code-row"><span class="ln">1115</span><span class="cd">  }</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 20 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 9 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">1117</span><span class="cd">  const parsed = inspectAndParseSql(sql);</span></div>
+<div class="code-row"><span class="ln">1118</span><span class="cd">  if (!parsed.ok) {</span></div>
+<div class="code-row"><span class="ln">1119</span><span class="cd">    return {</span></div>
+<div class="code-row"><span class="ln">1120</span><span class="cd">      ok: false,</span></div>
+<div class="code-row"><span class="ln">1121</span><span class="cd">      rbacTier: tier,</span></div>
+<div class="code-row"><span class="ln">1122</span><span class="cd">      intentSummary: summary,</span></div>
+<div class="code-row"><span class="ln">1123</span><span class="cd">      executedSql: sql,</span></div>
+<div class="code-row"><span class="ln">1124</span><span class="cd">      rowCount: 0,</span></div>
+<div class="code-row"><span class="ln">1125</span><span class="cd">      truncated: false,</span></div>
+<div class="code-row"><span class="ln">1126</span><span class="cd">      durationMs: Date.now() - startedAt,</span></div>
+<div class="code-row"><span class="ln">1127</span><span class="cd">      error: parsed.error,</span></div>
+<div class="code-row"><span class="ln">1128</span><span class="cd">      hint: parsed.hint,</span></div>
+<div class="code-row"><span class="ln">1129</span><span class="cd">    };</span></div>
+<div class="code-row"><span class="ln">1130</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">1131</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1132</span><span class="cd">  const allowedTables = getAllowedTablesForActor(tier, actor);</span></div>
+<div class="code-row"><span class="ln">1133</span><span class="cd">  for (const tbl of parsed.info.referencedTables) {</span></div>
+<div class="code-row"><span class="ln">1134</span><span class="cd">    if (!allowedTables.has(tbl)) {</span></div>
+<div class="code-row"><span class="ln">1135</span><span class="cd">      return {</span></div>
+<div class="code-row"><span class="ln">1136</span><span class="cd">        ok: false,</span></div>
+<div class="code-row"><span class="ln">1137</span><span class="cd">        rbacTier: tier,</span></div>
+<div class="code-row"><span class="ln">1138</span><span class="cd">        intentSummary: summary,</span></div>
+<div class="code-row"><span class="ln">1139</span><span class="cd">        executedSql: parsed.cleanSql,</span></div>
+<div class="code-row"><span class="ln">1140</span><span class="cd">        rowCount: 0,</span></div>
+<div class="code-row"><span class="ln">1141</span><span class="cd">        truncated: false,</span></div>
+<div class="code-row"><span class="ln">1142</span><span class="cd">        durationMs: Date.now() - startedAt,</span></div>
+<div class="code-row"><span class="ln">1143</span><span class="cd">        denied: true,</span></div>
+<div class="code-row"><span class="ln">1144</span><span class="cd">        error: `ปฏิเสธสิทธิ์: บทบาทของคุณ (${tier}) ไม่สามารถเข้าถึงตาราง &quot;${tbl}&quot; ได้`,</span></div>
+<div class="code-row"><span class="ln">1145</span><span class="cd">        hint:</span></div>
+<div class="code-row"><span class="ln">1146</span><span class="cd">          tier === &#39;STUDENT&#39;</span></div>
+<div class="code-row"><span class="ln">1147</span><span class="cd">            ? &#39;นิสิตสามารถสอบถามได้เฉพาะข้อมูลคำขอ/การจอง/รายวิชาของตนเอง และคลังพัสดุ/ตารางห้อง/ชุดฝึกเท่านั้น&#39;</span></div>
+<div class="code-row"><span class="ln">1148</span><span class="cd">            : &#39;เลือกใช้เฉพาะตารางที่ปรากฏใน Schema Cheat Sheet สำหรับบทบาทของคุณ&#39;,</span></div>
+<div class="code-row"><span class="ln">1149</span><span class="cd">      };</span></div>
+<div class="code-row"><span class="ln">1150</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">1151</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">1152</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1153</span><span class="cd">  // สร้าง Security CTE เฉพาะตารางที่ถูกอ้างถึงจริง + Parameterized Bindings ($1, $2)</span></div>
+<div class="code-row"><span class="ln">1154</span><span class="cd">  const params: unknown[] = [];</span></div>
+<div class="code-row"><span class="ln">1155</span><span class="cd">  let actorIdPlaceholder: string | null = null;</span></div>
+<div class="code-row"><span class="ln">1156</span><span class="cd">  let actorNamePlaceholder: string | null = null;</span></div>
+<div class="code-row"><span class="ln">1157</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1158</span><span class="cd">  const allocator: ParamAllocator = {</span></div>
+<div class="code-row"><span class="ln">1159</span><span class="cd">    useActorId: () =&gt; {</span></div>
+<div class="code-row"><span class="ln">1160</span><span class="cd">      if (!actorIdPlaceholder) {</span></div>
+<div class="code-row"><span class="ln">1161</span><span class="cd">        params.push(actor.id);</span></div>
+<div class="code-row"><span class="ln">1162</span><span class="cd">        actorIdPlaceholder = `$${params.length}`;</span></div>
+<div class="code-row"><span class="ln">1163</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">1164</span><span class="cd">      return actorIdPlaceholder;</span></div>
+<div class="code-row"><span class="ln">1165</span><span class="cd">    },</span></div>
+<div class="code-row"><span class="ln">1166</span><span class="cd">    useActorName: () =&gt; {</span></div>
+<div class="code-row"><span class="ln">1167</span><span class="cd">      if (!actorNamePlaceholder) {</span></div>
+<div class="code-row"><span class="ln">1168</span><span class="cd">        params.push(actor.name || &#39;&#39;);</span></div>
+<div class="code-row"><span class="ln">1169</span><span class="cd">        actorNamePlaceholder = `$${params.length}`;</span></div>
+<div class="code-row"><span class="ln">1170</span><span class="cd">      }</span></div>
+<div class="code-row"><span class="ln">1171</span><span class="cd">      return actorNamePlaceholder;</span></div>
+<div class="code-row"><span class="ln">1172</span><span class="cd">    },</span></div>
+<div class="code-row"><span class="ln">1173</span><span class="cd">  };</span></div>
+<div class="code-row"><span class="ln">1174</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1175</span><span class="cd">  const securityCtes: string[] = [];</span></div>
+<div class="code-row"><span class="ln">1176</span><span class="cd">  for (const tbl of parsed.info.referencedTables) {</span></div>
+<div class="code-row"><span class="ln">1177</span><span class="cd">    const cteSql = buildSecurityCteForTable(tbl, tier, actor, allocator);</span></div>
+<div class="code-row"><span class="ln">1178</span><span class="cd">    if (!cteSql) {</span></div>
+<div class="code-row"><span class="ln">1179</span><span class="cd">      return {</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 21 / 22</span>
+    </div>
+  </section>
+
+  <section class="page code-page">
+    <div class="code-header-bar">
+      <div class="code-header-left">ภาคผนวก ข : ตัวอย่างชุดคำสั่งโปรแกรมคอมพิวเตอร์ (ส่วนที่ 2 : 10 หน้าสุดท้าย)</div>
+      <div class="code-header-right">แผ่นที่ 10 / 10 &nbsp;|&nbsp; KUNurse+Lab V 2</div>
+    </div>
+    <div class="code-frame">
+      <div class="code-row"><span class="ln">1180</span><span class="cd">        ok: false,</span></div>
+<div class="code-row"><span class="ln">1181</span><span class="cd">        rbacTier: tier,</span></div>
+<div class="code-row"><span class="ln">1182</span><span class="cd">        intentSummary: summary,</span></div>
+<div class="code-row"><span class="ln">1183</span><span class="cd">        executedSql: parsed.cleanSql,</span></div>
+<div class="code-row"><span class="ln">1184</span><span class="cd">        rowCount: 0,</span></div>
+<div class="code-row"><span class="ln">1185</span><span class="cd">        truncated: false,</span></div>
+<div class="code-row"><span class="ln">1186</span><span class="cd">        durationMs: Date.now() - startedAt,</span></div>
+<div class="code-row"><span class="ln">1187</span><span class="cd">        denied: true,</span></div>
+<div class="code-row"><span class="ln">1188</span><span class="cd">        error: `ไม่พบนโยบายการเข้าถึงตาราง &quot;${tbl}&quot; สำหรับบทบาท ${tier}`,</span></div>
+<div class="code-row"><span class="ln">1189</span><span class="cd">      };</span></div>
+<div class="code-row"><span class="ln">1190</span><span class="cd">    }</span></div>
+<div class="code-row"><span class="ln">1191</span><span class="cd">    securityCtes.push(`&quot;${tbl}&quot; AS (${cteSql})`);</span></div>
+<div class="code-row"><span class="ln">1192</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">1193</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1194</span><span class="cd">  // ประกอบคำสั่งสุดท้ายที่มี Security CTE + User CTE (ถ้ามี) + LIMIT 101 เพื่อตรวจ truncation</span></div>
+<div class="code-row"><span class="ln">1195</span><span class="cd">  const allCteSegments = [...securityCtes];</span></div>
+<div class="code-row"><span class="ln">1196</span><span class="cd">  if (parsed.info.hasUserCtes &amp;&amp; parsed.info.userCteText) {</span></div>
+<div class="code-row"><span class="ln">1197</span><span class="cd">    allCteSegments.push(parsed.info.userCteText);</span></div>
+<div class="code-row"><span class="ln">1198</span><span class="cd">  }</span></div>
+<div class="code-row"><span class="ln">1199</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1200</span><span class="cd">  const ctePrefix = allCteSegments.length &gt; 0 ? `WITH ${allCteSegments.join(&#39;, &#39;)} ` : &#39;&#39;;</span></div>
+<div class="code-row"><span class="ln">1201</span><span class="cd">  const wrappedSql = `${ctePrefix}SELECT * FROM (${parsed.info.mainSelectText}) AS &quot;_ai_analytics_q&quot; LIMIT</span></div>
+<div class="code-row"><span class="ln">↪</span><span class="cd">${MAX_RESULT_ROWS + 1}`;</span></div>
+<div class="code-row"><span class="ln">1202</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1203</span><span class="cd">  try {</span></div>
+<div class="code-row"><span class="ln">1204</span><span class="cd">    const rawRows = await prisma.$transaction(async (tx) =&gt; {</span></div>
+<div class="code-row"><span class="ln">1205</span><span class="cd">      await tx.$executeRawUnsafe(&#39;SET LOCAL TRANSACTION READ ONLY&#39;);</span></div>
+<div class="code-row"><span class="ln">1206</span><span class="cd">      await tx.$executeRawUnsafe(&quot;SET LOCAL statement_timeout = &#39;5000&#39;&quot;);</span></div>
+<div class="code-row"><span class="ln">1207</span><span class="cd">      return tx.$queryRawUnsafe&lt;Array&lt;Record&lt;string, unknown&gt;&gt;&gt;(wrappedSql, ...params);</span></div>
+<div class="code-row"><span class="ln">1208</span><span class="cd">    });</span></div>
+<div class="code-row"><span class="ln">1209</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1210</span><span class="cd">    const truncated = rawRows.length &gt; MAX_RESULT_ROWS;</span></div>
+<div class="code-row"><span class="ln">1211</span><span class="cd">    const sliced = truncated ? rawRows.slice(0, MAX_RESULT_ROWS) : rawRows;</span></div>
+<div class="code-row"><span class="ln">1212</span><span class="cd">    const normalized = sliced.map((r) =&gt; normalizeSqlValue(r) as Record&lt;string, unknown&gt;);</span></div>
+<div class="code-row"><span class="ln">1213</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1214</span><span class="cd">    return {</span></div>
+<div class="code-row"><span class="ln">1215</span><span class="cd">      ok: true,</span></div>
+<div class="code-row"><span class="ln">1216</span><span class="cd">      rbacTier: tier,</span></div>
+<div class="code-row"><span class="ln">1217</span><span class="cd">      intentSummary: summary,</span></div>
+<div class="code-row"><span class="ln">1218</span><span class="cd">      executedSql: parsed.cleanSql,</span></div>
+<div class="code-row"><span class="ln">1219</span><span class="cd">      rowCount: normalized.length,</span></div>
+<div class="code-row"><span class="ln">1220</span><span class="cd">      truncated,</span></div>
+<div class="code-row"><span class="ln">1221</span><span class="cd">      durationMs: Date.now() - startedAt,</span></div>
+<div class="code-row"><span class="ln">1222</span><span class="cd">      rows: normalized,</span></div>
+<div class="code-row"><span class="ln">1223</span><span class="cd">    };</span></div>
+<div class="code-row"><span class="ln">1224</span><span class="cd">  } catch (err: any) {</span></div>
+<div class="code-row"><span class="ln">1225</span><span class="cd">    const rawMsg = String(err?.message || &#39;เกิดข้อผิดพลาดในการสืบค้นข้อมูล SQL&#39;);</span></div>
+<div class="code-row"><span class="ln">1226</span><span class="cd">    // ซ่อนโครงสร้าง CTE ภายในและตัดส่วนนำ Prisma invocation ออกให้ข้อความอ่านง่าย</span></div>
+<div class="code-row"><span class="ln">1227</span><span class="cd">    const pgMatch = rawMsg.match(/Code:\s*`?(\w+)`?\.?\s*Message:\s*`?([^`\n]+)`?/i);</span></div>
+<div class="code-row"><span class="ln">1228</span><span class="cd">    const cleanedErr = pgMatch</span></div>
+<div class="code-row"><span class="ln">1229</span><span class="cd">      ? `PostgreSQL ${pgMatch[1]}: ${pgMatch[2].trim()}`</span></div>
+<div class="code-row"><span class="ln">1230</span><span class="cd">      : rawMsg</span></div>
+<div class="code-row"><span class="ln">1231</span><span class="cd">          .replace(/Invalid\s+`?prisma\.\$queryRawUnsafe\(\)`?\s+invocation:\s*/i, &#39;&#39;)</span></div>
+<div class="code-row"><span class="ln">1232</span><span class="cd">          .replace(/\s+/g, &#39; &#39;)</span></div>
+<div class="code-row"><span class="ln">1233</span><span class="cd">          .replace(/WITH\s+&quot;[^&quot;]+&quot;\s+AS\s+\([\s\S]*$/i, &#39;&#39;)</span></div>
+<div class="code-row"><span class="ln">1234</span><span class="cd">          .trim()</span></div>
+<div class="code-row"><span class="ln">1235</span><span class="cd">          .slice(0, 300);</span></div>
+<div class="code-row"><span class="ln">1236</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1237</span><span class="cd">    const isPermissionOrColErr = /column\s+.*\s+does not exist/i.test(cleanedErr);</span></div>
+<div class="code-row"><span class="ln">1238</span><span class="cd">    const isMissingNameCol = /column\s+.*&quot;?name&quot;?\s+does not exist/i.test(cleanedErr);</span></div>
+<div class="code-row"><span class="ln">1239</span><span class="cd">&nbsp;</span></div>
+<div class="code-row"><span class="ln">1240</span><span class="cd">    let hint =</span></div>
+<div class="code-row"><span class="ln">1241</span><span class="cd">      &#39;ตรวจสอบไวยากรณ์ PostgreSQL (ใส่ &quot;...&quot; รอบชื่อตารางและคอลัมน์ที่เป็น camelCase/PascalCase, ห้ามใส่ ; ท้ายคำสั่ง,</span></div>
+    </div>
+    
+    <div class="page-footer">
+      <span>เอกสารผลงานประกอบการแจ้งข้อมูลลิขสิทธิ์ : KUNurse+Lab V 2 — ลิขสิทธิ์ &copy; 2026 ณัฐกุล บำรุงราษฎร์ (นามแฝง: KIy{d6]K)</span>
+      <span class="footer-page-num">หน้า 22 / 22</span>
+    </div>
+  </section>
+</body>
+</html>

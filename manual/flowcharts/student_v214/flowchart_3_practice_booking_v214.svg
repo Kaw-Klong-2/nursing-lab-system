@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="830" viewBox="0 0 1040 830">
+  <defs>
+    <style>
+      text { font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', 'Segoe UI', sans-serif; }
+    </style>
+    <filter id="shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.09"/>
+    </filter>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+    </marker>
+  </defs>
+
+  <rect width="1040" height="830" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <!-- Title Banner -->
+  <rect x="0" y="0" width="1040" height="74" rx="14" fill="#0f766e"/>
+  <rect x="0" y="54" width="1040" height="20" fill="#0f766e"/>
+  <text x="520" y="34" text-anchor="middle" font-size="22" font-weight="800" fill="#ffffff">ผังงานที่ 2.3: การจองห้องฝึกปฏิบัติด้วยตนเอง (/practice/book) และสแกน QR Check-in</text>
+  <text x="520" y="58" text-anchor="middle" font-size="14.5" font-weight="500" fill="#ccfbf1">Self-Practice Booking &amp; Digital E-Ticket — เลือกรอบเวลา • จองเต็มจอ • เช็คอินหน้าห้องสะสมชั่วโมง</text>
+
+  <g>
+    <rect x="340" y="95" width="360" height="46" rx="23" ry="23" fill="#0f766e" stroke="#115e59" stroke-width="2.2" filter="url(#shadow)"/>
+    <text x="520" y="124.0" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">เริ่มต้น: เข้าเมนู "ขอเข้าฝึกปฏิบัติด้วยตนเอง" (/practice)</text>
+  </g>
+<g>
+    <polyline points="520,141 520,174" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-slate)"/>
+    
+  </g>
+<g>
+    <rect x="280" y="176" width="480" height="60" rx="6" ry="6" fill="#ffffff" stroke="#0f766e" stroke-width="2.2" filter="url(#shadow)"/>
+    
+    <text x="520" y="201.4" text-anchor="middle" font-size="15.5" font-weight="700" fill="#0f172a">เปิดปฏิทินตารางรอบเวลาฝึกซ้อม (Timetable)</text>
+<text x="520" y="221.4" text-anchor="middle" font-size="15.5" font-weight="700" fill="#0f172a">ตรวจสอบวัน-เวลา ห้องปฏิบัติการ และจำนวนที่นั่งว่าง (สีเขียว)</text>
+  </g>
+<g>
+    <polyline points="520,236 520,268" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-slate)"/>
+    
+  </g>
+<g>
+    <polygon points="520,270 665,314 520,358 375,314" fill="#fef3c7" stroke="#d97706" stroke-width="2.2" filter="url(#shadow)"/>
+    <text x="520" y="310.1" text-anchor="middle" font-size="14.5" font-weight="700" fill="#78350f">รอบเวลาที่ต้องการ</text>
+<text x="520" y="328.1" text-anchor="middle" font-size="14.5" font-weight="700" fill="#78350f">ยังมีที่นั่งว่างหรือไม่?</text>
+  </g>
+<g>
+    <polyline points="665,314 870,314 870,206 760,206" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-red)"/>
+    <rect x="756.5" y="251" width="227" height="20" rx="4" fill="#ffffff" stroke="#dc2626" stroke-width="1"/>
+         <text x="870" y="265.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#dc2626">เต็มแล้ว — เลือกรอบใหม่</text>
+  </g>
+<g>
+    <polyline points="520,358 520,392" fill="none" stroke="#0f766e" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-teal)"/>
+    <rect x="399.5" y="363" width="137" height="20" rx="4" fill="#ffffff" stroke="#0f766e" stroke-width="1"/>
+         <text x="468" y="377.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">มีที่นั่งว่าง</text>
+  </g>
+<g>
+    <polygon points="246,397 810,397 794,471 230,471" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2" filter="url(#shadow)"/>
+    <text x="520" y="420.3" text-anchor="middle" font-size="15" font-weight="700" fill="#0c4a6e">เข้าสู่หน้าจองห้องฝึกเต็มจอ (/practice/book)</text>
+<text x="520" y="439.3" text-anchor="middle" font-size="15" font-weight="700" fill="#0c4a6e">ระบุหัวข้อทักษะ • เลือกรายวิชา + กลุ่มย่อย/หมู่เรียน (Sec)</text>
+<text x="520" y="458.3" text-anchor="middle" font-size="15" font-weight="700" fill="#0c4a6e">เพิ่มรายชื่อเพื่อนร่วมกลุ่มฝึกและเลือกชุดอุปกรณ์ (ถ้ามี) → กดยืนยันการจอง</text>
+  </g>
+<g>
+    <polyline points="520,471 520,504" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-slate)"/>
+    
+  </g>
+<g>
+    <path d="M 280 506 H 760 V 564 Q 640 554 520 566 Q 400 577 280 564 Z" fill="#ede9fe" stroke="#6d28d9" stroke-width="2.2" filter="url(#shadow)"/>
+    <text x="520" y="527.6" text-anchor="middle" font-size="14.5" font-weight="700" fill="#3b0764">ระบบออกบัตร Digital E-Ticket พร้อม QR Code</text>
+<text x="520" y="546.6" text-anchor="middle" font-size="14.5" font-weight="700" fill="#3b0764">เปิดดูบัตรได้ตลอดเวลาในแท็บ "การจองของฉัน" บนมือถือ</text>
+  </g>
+<g>
+    <polyline points="520,574 520,608" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-slate)"/>
+    
+  </g>
+<g>
+    <rect x="250" y="612" width="540" height="68" rx="6" ry="6" fill="#ffffff" stroke="#0f766e" stroke-width="2.2" filter="url(#shadow)"/>
+    
+    <text x="520" y="631.4" text-anchor="middle" font-size="15.5" font-weight="700" fill="#0f172a">มาถึงหน้าห้องปฏิบัติการก่อนเวลานัดหมาย 5–10 นาที</text>
+<text x="520" y="651.4" text-anchor="middle" font-size="15.5" font-weight="700" fill="#0f172a">สแกน QR Code Check-in ที่จุดลงทะเบียนหน้าห้อง → เข้าฝึกปฏิบัติ</text>
+<text x="520" y="671.4" text-anchor="middle" font-size="15.5" font-weight="700" fill="#0f172a">เมื่อฝึกเสร็จและเก็บอุปกรณ์เรียบร้อย → สแกน QR Code Check-out</text>
+  </g>
+<g>
+    <polyline points="520,680 520,712" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="miter" marker-end="url(#arrow-slate)"/>
+    
+  </g>
+<g>
+    <rect x="290" y="718" width="460" height="48" rx="24" ry="24" fill="#0f766e" stroke="#115e59" stroke-width="2.2" filter="url(#shadow)"/>
+    <text x="520" y="748.0" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">เสร็จสิ้น: ระบบคำนวณและสะสมชั่วโมงฝึกปฏิบัติให้อัตโนมัติ</text>
+  </g>
+
+  <!-- Legend Footer -->
+  <line x1="28" y1="788" x2="1012" y2="788" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="520" y="812" text-anchor="middle" font-size="13.5" font-weight="600" fill="#475569">
+    มาตรฐาน ISO 5807 (เส้นตรงมุมฉาก) • KUNurse+Lab v2.14.0 คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์
+  </text>
+</svg>

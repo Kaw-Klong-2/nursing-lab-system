@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { getDocumentProvenanceMeta } from '@/lib/platform-integrity';
 
 export interface PdfCardItem {
   qrBase64: string;
@@ -305,6 +306,14 @@ export async function generateStickerPdf(
     orientation: 'landscape',
     unit: 'mm',
     format: [175, 205],
+  });
+
+  const provenance = getDocumentProvenanceMeta('QR Sticker Sheet');
+  doc.setProperties({
+    title: 'KUNurse+Lab QR Stickers',
+    author: provenance.author,
+    creator: provenance.creator,
+    subject: provenance.subject,
   });
 
   const showBorders = options?.showBorders ?? true;

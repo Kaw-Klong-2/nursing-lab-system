@@ -20,6 +20,8 @@ import {
   QrCode,
   Edit3,
   Bell,
+  BookOpen,
+  Download,
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import EditRequestModal from '@/components/requests/EditRequestModal';
@@ -272,6 +274,13 @@ export default function StudentDashboard({ embedded = false }: StudentDashboardP
             >
               <Package className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               <span>รายการคำขอยืม-คืน</span>
+            </Link>
+            <Link
+              href="/help"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 dark:hover:bg-cyan-900/70 text-cyan-800 dark:text-cyan-300 text-xs font-bold border border-cyan-200 dark:border-cyan-800 transition shadow-xs cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+              <span>คู่มือใช้งานนิสิต</span>
             </Link>
           </div>
         </div>
@@ -844,18 +853,39 @@ export default function StudentDashboard({ embedded = false }: StudentDashboardP
         />
       )}
 
-      {/* Helpful Student Instructions Card */}
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start gap-4 text-xs text-slate-600">
-        <div className="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center flex-shrink-0">
-          <Info className="w-4 h-4" />
+      {/* Helpful Student Instructions & Help Center Card */}
+      <div className="bg-gradient-to-br from-slate-50 via-white to-cyan-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/20 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-300">
+        <div className="flex items-start gap-4">
+          <div className="w-9 h-9 rounded-xl bg-teal-100 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 flex items-center justify-center flex-shrink-0 border border-teal-200 dark:border-teal-800">
+            <Info className="w-4 h-4" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="font-bold text-slate-800 dark:text-white text-xs sm:text-sm">
+              ข้อปฏิบัติและคู่มือการใช้งานระบบสำหรับนิสิต
+            </h4>
+            <p className="leading-relaxed">
+              1. เมื่อได้รับการอนุมัติคำขอแล้ว ให้นำบัตรนิสิตหรือ QR Code ใบยืม-ใบเบิกมาติดต่อรับอุปกรณ์ที่ห้องเตรียมอุปกรณ์ปฏิบัติการ (Prep Room) <br />
+              2. ตรวจสอบความสะอาดและอุปกรณ์ประกอบก่อนนำออกจากห้องปฏิบัติการทุกครั้ง <br />
+              3. ส่งคืนอุปกรณ์ภายในเวลา 16.30 น. ของวันที่ระบุ หากมีความจำเป็นต้องใช้ต่อ กรุณาแจ้งเจ้าหน้าที่เพื่อขอต่ออายุ
+            </p>
+          </div>
         </div>
-        <div className="space-y-1">
-          <h4 className="font-bold text-slate-800 text-xs">ข้อปฏิบัติในการยืม-คืนอุปกรณ์จำลองทางการพยาบาล</h4>
-          <p className="leading-relaxed">
-            1. เมื่อได้รับการอนุมัติคำขอแล้ว ให้นำบัตรนิสิตมาติดต่อรับอุปกรณ์ที่ห้องเตรียมอุปกรณ์ปฏิบัติการ (Prep Room) <br />
-            2. ตรวจสอบความสะอาดและอุปกรณ์ประกอบก่อนนำออกจากห้องปฏิบัติการทุกครั้ง <br />
-            3. ส่งคืนอุปกรณ์ภายในเวลา 16.30 น. ของวันที่ระบุ หากมีความจำเป็นต้องใช้ต่อ กรุณาแจ้งเจ้าหน้าที่เพื่อขอต่ออายุ
-          </p>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
+          <Link
+            href="/help"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>เปิดคู่มือออนไลน์</span>
+          </Link>
+          <a
+            href="/manuals/student-manual-quickstart-v2.14.pdf"
+            download
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold shadow-xs transition cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+            <span>โหลดฉบับย่อมือถือ (PDF)</span>
+          </a>
         </div>
       </div>
     </div>

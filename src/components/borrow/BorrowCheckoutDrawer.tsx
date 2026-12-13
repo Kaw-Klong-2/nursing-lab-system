@@ -34,12 +34,15 @@ import { CatalogItem, BorrowRow, RequisitionRow, ItemAvailability } from './Borr
 import { formatImageUrl } from '@/lib/image-helper';
 import { formatBangkokDateTime } from '@/lib/date-time-utils';
 import { formatUserName } from '@/lib/user-utils';
+import CourseSubGroupSelector, { CourseSubGroupOption } from '@/components/courses/CourseSubGroupSelector';
 
 export interface CourseItem {
   id: string;
   code: string;
   name: string;
   instructorName?: string | null;
+  sections?: string[];
+  subGroups?: CourseSubGroupOption[];
 }
 
 export interface InstructorItem {
@@ -106,6 +109,8 @@ export default function BorrowCheckoutDrawer({
 
   // Checkout Form State
   const [courseId, setCourseId] = useState('');
+  const [courseSubGroupId, setCourseSubGroupId] = useState('');
+  const [sectionLabel, setSectionLabel] = useState('');
   const [advisorName, setAdvisorName] = useState('');
   const [isEditingAdvisor, setIsEditingAdvisor] = useState(false);
   const [purpose, setPurpose] = useState('');
@@ -138,9 +143,16 @@ export default function BorrowCheckoutDrawer({
     }
   }, [isOpen]);
 
-  // Handle course change: auto-select instructor if available
+  const selectedCourse = useMemo(
+    () => courses.find((c) => c.id === courseId) || null,
+    [courses, courseId]
+  );
+
+  // Handle course change: auto-select instructor if available and reset sub-group/section
   const handleCourseChange = (selectedId: string) => {
     setCourseId(selectedId);
+    setCourseSubGroupId('');
+    setSectionLabel('');
     const found = courses.find((c) => c.id === selectedId);
     if (found?.instructorName) {
       setAdvisorName(found.instructorName);
@@ -335,6 +347,8 @@ export default function BorrowCheckoutDrawer({
       // Connect to real backend
       const payload = {
         courseId: courseId || null,
+        courseSubGroupId: courseSubGroupId || null,
+        sectionLabel: sectionLabel || null,
         advisorName: advisorName || null,
         purpose,
         useTarget,
@@ -914,6 +928,21 @@ export default function BorrowCheckoutDrawer({
                     ))}
                   </select>
                 </div>
+
+                {/* 1.5 Course Sub-Group / Lab Topic & Section (Sec) */}
+                <CourseSubGroupSelector
+                  compact
+                  course={selectedCourse}
+                  courseSubGroupId={courseSubGroupId}
+                  sectionLabel={sectionLabel}
+                  onSubGroupChange={(sgId, matched) => {
+                    setCourseSubGroupId(sgId);
+                    if (matched?.instructorName && !isEditingAdvisor) {
+                      setAdvisorName(matched.instructorName);
+                    }
+                  }}
+                  onSectionChange={setSectionLabel}
+                />
 
                 {/* 2. Advisor / Responsible Instructor */}
                 <div className="space-y-1.5">

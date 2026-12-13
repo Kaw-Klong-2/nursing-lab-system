@@ -2,10 +2,18 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import AppLayout from '@/components/layout/AppLayout';
 import PwaRegister from '@/components/pwa/PwaRegister';
+import { SYSTEM_INFO } from '@/lib/system-info';
+import { getPlatformWatermarkSignature } from '@/lib/platform-integrity';
 
 export const metadata: Metadata = {
   title: 'KUNurse+Lab | ระบบบริหารจัดการห้องปฏิบัติการพยาบาล',
   description: 'KUNurse+Lab - ระบบบริหารจัดการห้องปฏิบัติการพยาบาลและคลังพัสดุ คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์',
+  authors: [{ name: SYSTEM_INFO.copyrightOwner }],
+  creator: SYSTEM_INFO.copyrightOwner,
+  publisher: SYSTEM_INFO.copyrightOwner,
+  other: {
+    'x-platform-signature': getPlatformWatermarkSignature(),
+  },
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

@@ -6,10 +6,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, UserRole } from '@/lib/auth-context';
 import {
   LayoutDashboard,
+  BarChart3,
   ChevronDown,
   X,
   LogOut,
   ChevronRight,
+  BookOpen,
 } from 'lucide-react';
 import ProfileModal from '@/components/profile/ProfileModal';
 import ThemeToggle from '@/components/common/ThemeToggle';
@@ -183,6 +185,40 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
           </div>
         </div>
 
+        {/* Pinned Top Shortcut for EXECUTIVE role: แดชบอร์ดผู้บริหารอยู่บนสุดเสมอ */}
+        {userRole === 'EXECUTIVE' && (
+          <Link
+            href="/executive"
+            onClick={() => {
+              setPreferredSubAppId('executive-analytics');
+              try {
+                sessionStorage.setItem('active_sub_app_id', 'executive-analytics');
+              } catch (e) {}
+              setIsSwitcherOpen(false);
+              if (isMobile && onMobileClose) onMobileClose();
+            }}
+            className={`flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-bold transition cursor-pointer border ${
+              pathname === '/executive' || pathname?.startsWith('/executive/')
+                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/30 border-purple-500'
+                : 'bg-purple-50/80 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 text-purple-900 dark:text-purple-200 border-purple-200/90 dark:border-purple-800/70 shadow-xs'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <BarChart3
+                className={`w-4 h-4 shrink-0 ${
+                  pathname === '/executive' || pathname?.startsWith('/executive/')
+                    ? 'text-white'
+                    : 'text-purple-600 dark:text-purple-400'
+                }`}
+              />
+              <span className="truncate">แดชบอร์ดผู้บริหาร (Cockpit 360°)</span>
+            </div>
+            {(pathname === '/executive' || pathname?.startsWith('/executive/')) && (
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+            )}
+          </Link>
+        )}
+
         {/* Global Home Hub Button (Always accessible at top) */}
         <Link
           href="/"
@@ -201,7 +237,11 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
           }`}
         >
           <div className="flex items-center gap-2">
-            <LayoutDashboard className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <LayoutDashboard
+              className={`w-4 h-4 ${
+                pathname === '/' ? 'text-white' : 'text-teal-600 dark:text-teal-400'
+              }`}
+            />
             <span>ภาพรวมห้องแล็บ (All Apps Hub)</span>
           </div>
           {pathname === '/' && (
@@ -370,8 +410,34 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
         </div>
       </div>
 
-      {/* Footer Area: User Profile & Logout */}
+      {/* Footer Area: Student Manual Link, User Profile & Logout */}
       <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+        <Link
+          href="/help"
+          onClick={() => {
+            if (isMobile && onMobileClose) onMobileClose();
+          }}
+          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition border ${
+            pathname === '/help'
+              ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white border-teal-500 shadow-sm shadow-teal-600/20'
+              : 'bg-cyan-50/80 hover:bg-cyan-100/90 dark:bg-cyan-950/40 dark:hover:bg-cyan-950/70 text-cyan-900 dark:text-cyan-200 border-cyan-200/80 dark:border-cyan-800/60'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen
+              className={`w-4 h-4 shrink-0 ${
+                pathname === '/help' ? 'text-white' : 'text-cyan-600 dark:text-cyan-400'
+              }`}
+            />
+            <span className="truncate">คู่มือการใช้งานสำหรับนิสิต</span>
+          </div>
+          <ChevronRight
+            className={`w-3.5 h-3.5 shrink-0 ${
+              pathname === '/help' ? 'text-white/90' : 'text-cyan-500 dark:text-cyan-400'
+            }`}
+          />
+        </Link>
+
         <div className="w-full flex items-center justify-between gap-1.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <button
             type="button"

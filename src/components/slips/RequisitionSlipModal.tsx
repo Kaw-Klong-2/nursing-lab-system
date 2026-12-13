@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { formatUserName, formatTeacherName } from '@/lib/user-utils';
 import { escapeHtml } from '@/lib/html-escape';
+import { SYSTEM_INFO } from '@/lib/system-info';
+import { getPlatformWatermarkSignature } from '@/lib/platform-integrity';
 
 interface RequisitionSlipModalProps {
   requisition: any;
@@ -279,6 +281,10 @@ export default function RequisitionSlipModal({ requisition, onClose }: Requisiti
               <div style="font-size: 10px; color: #64748b; margin-top: 2px;">เจ้าหน้าที่ผู้จ่ายพัสดุ</div>
               <div style="font-size: 9.5px; color: #94a3b8; margin-top: 4px;">วันที่ ......./......./...........</div>
             </div>
+          </div>
+          <div style="margin-top: 12px; padding-top: 6px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; font-family: monospace;">
+            <span>${escapeHtml(SYSTEM_INFO.brandName)} v${escapeHtml(SYSTEM_INFO.version)}</span>
+            <span>&copy; ${escapeHtml(SYSTEM_INFO.copyrightYear)} ${escapeHtml(SYSTEM_INFO.copyrightOwner)} &bull; Ref: ${escapeHtml(getPlatformWatermarkSignature())}</span>
           </div>
           </div>
 

@@ -441,6 +441,8 @@ function BorrowRequestContent() {
                   body: JSON.stringify({
                     userId: currentUser.id,
                     courseId: payload.courseId || null,
+                    courseSubGroupId: payload.courseSubGroupId || null,
+                    sectionLabel: payload.sectionLabel || null,
                     advisorName: activeAdvisor ? formatTeacherName(activeAdvisor) : null,
                     purpose: activePurpose,
                     useTarget: payload.useTarget || 'SIMULATION',

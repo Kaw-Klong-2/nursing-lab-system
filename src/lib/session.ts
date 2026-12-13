@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { INTEGRITY_ERROR_CODE, verifyPlatformIntegrity } from '@/lib/platform-integrity';
 
 export const SESSION_COOKIE_NAME = 'kunurse_session';
 
@@ -112,6 +113,10 @@ export async function signSessionToken(
   input: { uid: string; role: string },
   ttlMs: number
 ): Promise<string> {
+  if (!verifyPlatformIntegrity().ok) {
+    throw new Error(`Service integrity verification failed (${INTEGRITY_ERROR_CODE})`);
+  }
+
   const secret = getSessionSecret();
   if (!secret) {
     throw new Error('SESSION_SECRET (or APPROVAL_SECRET) must be configured in production');
@@ -141,6 +146,7 @@ export async function signSessionToken(
  * Verifies an HMAC-SHA256 session token and checks its expiration timestamp.
  */
 export async function verifySessionToken(token?: string | null): Promise<SessionPayload | null> {
+  if (!verifyPlatformIntegrity().ok) return null;
   if (!token || typeof token !== 'string') return null;
 
   const secret = getSessionSecret();
@@ -238,20 +244,25 @@ export function attachSessionCookie(
   token: string,
   opts?: { rememberMe?: boolean; isRootAdmin?: boolean; req?: Request }
 ): NextResponse {
+  const isHttps = isHttpsRequest(opts?.req);
   const baseOptions: {
     name: string;
     value: string;
     httpOnly: boolean;
-    sameSite: 'lax';
+    sameSite: 'lax' | 'none';
     secure: boolean;
+    partitioned?: boolean;
     path: string;
     maxAge?: number;
   } = {
     name: SESSION_COOKIE_NAME,
     value: token,
     httpOnly: true,
-    sameSite: 'lax',
-    secure: isHttpsRequest(opts?.req),
+    // Cross-origin <iframe> embeds on HTTPS require SameSite=None + Secure + Partitioned (CHIPS)
+    // so browsers send the HttpOnly session cookie inside embedded frames while isolating it per top-level site.
+    sameSite: isHttps ? 'none' : 'lax',
+    secure: isHttps,
+    ...(isHttps ? { partitioned: true } : {}),
     path: '/',
   };
 
@@ -264,14 +275,25 @@ export function attachSessionCookie(
 }
 
 export function clearSessionCookie(res: NextResponse, req?: Request): NextResponse {
+  const isHttps = isHttpsRequest(req);
   res.cookies.set({
     name: SESSION_COOKIE_NAME,
     value: '',
     httpOnly: true,
-    sameSite: 'lax',
-    secure: isHttpsRequest(req),
+    sameSite: isHttps ? 'none' : 'lax',
+    secure: isHttps,
+    ...(isHttps ? { partitioned: true } : {}),
     path: '/',
     maxAge: 0,
   });
+
+  // Also purge any legacy unpartitioned session cookie created before CHIPS support
+  if (isHttps) {
+    res.headers.append(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`
+    );
+  }
+
   return res;
 }

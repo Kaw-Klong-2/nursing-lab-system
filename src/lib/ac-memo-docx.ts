@@ -16,6 +16,7 @@ import {
   WidthType,
 } from 'docx';
 import { escapeHtml } from '@/lib/html-escape';
+import { getDocumentProvenanceMeta } from '@/lib/platform-integrity';
 
 export const THAI_MONTHS = [
   'มกราคม',
@@ -491,7 +492,12 @@ export async function generateAcMemoDocxBlob(
     ],
   });
 
+  const provenance = getDocumentProvenanceMeta('AC Operation Memo');
   const doc = new Document({
+    creator: provenance.creator,
+    lastModifiedBy: provenance.lastModifiedBy,
+    subject: provenance.subject,
+    description: provenance.description,
     sections: [
       {
         properties: {

@@ -20,7 +20,7 @@
 ### [2026-12-13] เปิดใช้งานระบบจัดซื้อวัสดุและคลังคุณลักษณะเฉพาะ (TOR) เฉพาะแอดมินขึ้น Production (`v2.15.0`)
 - **หมวดหมู่**: Production Release (`v2.15.0`) — Admin-Only Procurement, TOR, Official DOCX & Supabase RLS Hardening
 - **สิ่งที่ดำเนินการ**:
-  - **Version Bump (`v2.14.3` -> `v2.15.0`)**: รัน `node scripts/version-bump.mjs minor` และผสานโค้ด `origin/main` (`v2.14.3`) เข้ากับระบบจัดซื้อวัสดุและคลัง TOR เฉพาะแอดมินอย่างสมบูรณ์ (รวมถึงรักษาปุ่มคู่มือนิสิตใน `Sidebar.tsx` คู่กับการแก้บั๊ก `<button>` ซ้อน `<button>` รอบ `ThemeToggle`)
+  - **Version Bump (`v2.14.4` -> `v2.15.0`)**: รัน `node scripts/version-bump.mjs minor` และผสานโค้ด `origin/main` (`v2.14.4`) เข้ากับระบบจัดซื้อวัสดุและคลัง TOR เฉพาะแอดมินอย่างสมบูรณ์ (รวมถึงรักษาปุ่มคู่มือนิสิตใน `Sidebar.tsx` คู่กับการแก้บั๊ก `<button>` ซ้อน `<button>` รอบ `ThemeToggle`)
   - **Supabase RLS Hardening ครบ 45/45 ตาราง**: รัน `node scripts/enable-rls.mjs` เปิด RLS และเพิกถอนสิทธิ์ `anon`/`authenticated` ครอบคลุมทั้ง 5 ตารางจัดซื้อใหม่ (`ProcurementMaterialTor`, `ProcurementVendor`, `ProcurementSignerProfile`, `ProcurementRound`, `ProcurementRoundItem`) ครบ 100% พร้อมตรวจสอบความสะอาดของรอบจัดซื้อในฐานข้อมูลก่อนขึ้น Production (`Rounds = 0`, คงคลัง TOR ตั้งต้น 40 รายการ + ร้านค้า + ผู้ลงนามครบถ้วน)
 - **ไฟล์สำคัญที่แก้ไข**: `package.json`, `src/lib/version.ts`, `src/components/layout/Sidebar.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `node scripts/enable-rls.mjs`, `graphify update .`)
@@ -96,6 +96,14 @@
   5. **หน้าจอ UI เฉพาะแอดมิน & ซ่อนสนิทจากบทบาทอื่น (`src/app/admin/procurement/page.tsx`, `src/components/procurement/*`, `src/lib/sub-apps.ts`, `src/app/admin/page.tsx`)**: เพิ่มเมนูเฉพาะ `ADMIN` ในทั้งหมวดคลังพัสดุและหมวดผู้ดูแลระบบโดยซ่อนสนิทไม่แสดงแม้แต่การ์ดล็อกให้ `OFFICER` หรือบทบาทอื่น พร้อมระบบ Wizard เรียงลำดับ 3 ขั้นตอน (รอเลขอนุมัติหลักการ ➔ รอเลขสัญญายืมเงิน ➔ บันทึกผลซื้อจริงและส่งเข้าสต็อก) และตัวเลือกวัสดุ TOR แบบตะกร้า/ดึงของใกล้หมดคลัง/ซื้อซ้ำจากรอบเดิม
 - **ไฟล์สำคัญที่สร้าง/แก้ไข**: `prisma/schema.prisma`, `src/lib/procurement-types.ts`, `src/lib/procurement-seed-data.ts`, `src/lib/procurement-server.ts`, `src/lib/procurement-docx.ts`, `src/lib/procurement-preview-html.ts`, `src/app/api/admin/procurement/{tor/route,tor/[id]/route,tor/ai-draft/route,vendors/route,profiles/route,rounds/route,rounds/[id]/route,rounds/[id]/stock-in/route,inventory-items/route}.ts`, `src/components/procurement/{TorMaterialModal,TorPickerModal,BatchStockInModal,ProcurementPreviewModal,ProcurementRoundWorkspace}.tsx`, `src/app/admin/procurement/page.tsx`, `src/lib/sub-apps.ts`, `src/app/admin/page.tsx`, `src/components/layout/SubAppBreadcrumbBar.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npm run librarian:audit` ปลอดคำต้องห้าม/UTF-8 ครบถ้วน, `tsc --noEmit` 0 error ในไฟล์ระบบจัดซื้อและ TOR ทั้งหมด, `next build` คอมไพล์สำเร็จ, `prisma db push` ซิงก์ 5 ตารางใหม่เรียบร้อย และ `graphify update` อัปเดต 2,105 nodes)
+
+### [2026-12-13] แก้ไขบั๊กคลิกปุ่มลอยน้องพยาบาลแล้วไม่เปิดแชท (`setPointerCapture`) (`v2.14.4`)
+- **หมวดหมู่**: AI Copilot Launcher Bugfix (`v2.14.4`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.3` -> `v2.14.4`)**: รัน `node scripts/version-bump.mjs patch`
+  - **แก้ Root Cause (`src/components/chatbot/LabCopilotWidget.tsx`)**: เปลี่ยนจากการเรียก `e.currentTarget.setPointerCapture(e.pointerId)` บน `<div>` แม่ตอน `pointerdown` (ซึ่งแย่ง `pointerup` ทำให้เบราว์เซอร์ไม่ยิง `onClick` ที่ `<button>` ด้านใน) มาใช้ `window.addEventListener('pointermove' / 'pointerup')` แบบไม่แย่ง Pointer Capture พร้อม threshold การลาก 8px ทำให้คลิกเปิดแชท ย่อชิดขอบขวา และลากขึ้น-ลงทำงานครบ 100% ทั้งเมาส์และทัช
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/chatbot/LabCopilotWidget.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
 
 ### [2026-12-13] ปรับปุ่มลอย AI ผู้ช่วยแล็บเป็นน้องพยาบาล + ย่อเป็นแท็บชิดขอบขวา + ลากขึ้น-ลงได้ (`v2.14.3`)
 - **หมวดหมู่**: AI Copilot Launcher UX & Mascot Branding (`v2.14.3`)

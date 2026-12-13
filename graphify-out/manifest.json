@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797153461.3866649,
-    "seen": 1797153631.6328237,
-    "ast_hash": "c106ac439c93d5fdf0d7ca0a4a9d22de",
+    "mtime": 1797153682.6140163,
+    "seen": 1797153719.3992972,
+    "ast_hash": "a7ce59e8031c3ae1021591f25a2b21ae",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "src/components/chatbot/LabCopilotWidget.tsx": {
-    "mtime": 1797153111.220337,
-    "seen": 1797153631.6333034,
-    "ast_hash": "67f5b6665ba5e2e83fd6cee67c9ac184",
+    "mtime": 1797153674.15887,
+    "seen": 1797153719.3998036,
+    "ast_hash": "7d0b2b32dc90a6e863e6e5352d872330",
     "semantic_hash": ""
   },
   "src/components/common/LoadingSpinner.tsx": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "src/lib/version.ts": {
-    "mtime": 1797153461.3870287,
-    "seen": 1797153631.6335142,
-    "ast_hash": "912151a3e7b57e4e405bca0ec4580d80",
+    "mtime": 1797153682.615134,
+    "seen": 1797153719.4000192,
+    "ast_hash": "b7b4e67f711d8edac25cdf35d16f5562",
     "semantic_hash": ""
   },
   "src/lib/viewer-guard.ts": {
@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797153481.2801692,
-    "seen": 1797153631.6339648,
-    "ast_hash": "d06a6ba2cd29cd4d09806e3131a8f77f",
+    "mtime": 1797153696.05516,
+    "seen": 1797153719.400453,
+    "ast_hash": "d879aeb69feadad7d0be2c3c7fe94eac",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {

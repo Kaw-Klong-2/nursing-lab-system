@@ -137,59 +137,59 @@ export default function LabCopilotWidget() {
     if (target?.closest('[data-no-drag="true"]')) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
+    const pointerId = e.pointerId;
+    const startY = e.clientY;
+    const startBottom = bottomPx;
+
     dragStateRef.current = {
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      startBottom: bottomPx,
+      pointerId,
+      startY,
+      startBottom,
       moved: false,
     };
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore capture failure
-    }
-  };
 
-  const handleLauncherPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const ds = dragStateRef.current;
-    if (ds.pointerId !== e.pointerId) return;
-    const deltaY = e.clientY - ds.startY;
-    if (!ds.moved && Math.abs(deltaY) > 6) {
-      ds.moved = true;
-      setIsDragging(true);
-    }
-    if (ds.moved) {
-      setBottomPx(clampLauncherBottom(ds.startBottom - deltaY));
-    }
-  };
-
-  const handleLauncherPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    const ds = dragStateRef.current;
-    if (ds.pointerId !== e.pointerId) return;
-    const wasMoved = ds.moved;
-    const finalBottom = clampLauncherBottom(ds.startBottom - (e.clientY - ds.startY));
-    dragStateRef.current = { pointerId: null, startY: 0, startBottom: finalBottom, moved: false };
-    setIsDragging(false);
-
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore release failure
-    }
-
-    if (wasMoved) {
-      suppressNextClickRef.current = true;
-      setTimeout(() => {
-        suppressNextClickRef.current = false;
-      }, 80);
-      try {
-        if (typeof window !== 'undefined') {
-          window.localStorage.setItem(STORAGE_KEY_BOTTOM, String(finalBottom));
-        }
-      } catch {
-        // ignore storage errors
+    const onWindowMove = (ev: PointerEvent) => {
+      const ds = dragStateRef.current;
+      if (ds.pointerId !== ev.pointerId) return;
+      const deltaY = ev.clientY - ds.startY;
+      if (!ds.moved && Math.abs(deltaY) > 8) {
+        ds.moved = true;
+        setIsDragging(true);
       }
-    }
+      if (ds.moved) {
+        setBottomPx(clampLauncherBottom(ds.startBottom - deltaY));
+      }
+    };
+
+    const onWindowEnd = (ev: PointerEvent) => {
+      const ds = dragStateRef.current;
+      if (ds.pointerId !== ev.pointerId) return;
+
+      window.removeEventListener('pointermove', onWindowMove);
+      window.removeEventListener('pointerup', onWindowEnd);
+      window.removeEventListener('pointercancel', onWindowEnd);
+
+      const wasMoved = ds.moved;
+      const finalBottom = clampLauncherBottom(ds.startBottom - (ev.clientY - ds.startY));
+      dragStateRef.current = { pointerId: null, startY: 0, startBottom: finalBottom, moved: false };
+      setIsDragging(false);
+
+      if (wasMoved) {
+        suppressNextClickRef.current = true;
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 120);
+        try {
+          window.localStorage.setItem(STORAGE_KEY_BOTTOM, String(finalBottom));
+        } catch {
+          // ignore storage errors
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onWindowMove);
+    window.addEventListener('pointerup', onWindowEnd);
+    window.addEventListener('pointercancel', onWindowEnd);
   };
 
   const handleOpenChatFromLauncher = () => {
@@ -417,9 +417,6 @@ export default function LabCopilotWidget() {
       {!isOpen && !isCollapsed && (
         <div
           onPointerDown={handleLauncherPointerDown}
-          onPointerMove={handleLauncherPointerMove}
-          onPointerUp={handleLauncherPointerEnd}
-          onPointerCancel={handleLauncherPointerEnd}
           style={{ bottom: `${bottomPx}px` }}
           className={`fixed right-3 sm:right-5 z-40 flex items-center gap-1.5 pl-1.5 pr-2 py-1.5 rounded-full bg-gradient-to-r from-teal-600 to-indigo-600 text-white shadow-xl shadow-teal-700/30 border border-white/25 select-none touch-none ${
             isDragging ? 'cursor-grabbing scale-[1.02] shadow-2xl' : 'cursor-grab hover:shadow-2xl transition-shadow'
@@ -468,9 +465,6 @@ export default function LabCopilotWidget() {
       {!isOpen && isCollapsed && (
         <div
           onPointerDown={handleLauncherPointerDown}
-          onPointerMove={handleLauncherPointerMove}
-          onPointerUp={handleLauncherPointerEnd}
-          onPointerCancel={handleLauncherPointerEnd}
           style={{ bottom: `${bottomPx}px` }}
           className={`fixed right-0 z-40 flex flex-col items-center gap-1 pl-1.5 pr-1 py-1.5 rounded-l-2xl bg-gradient-to-b from-teal-600 to-indigo-600 text-white shadow-lg shadow-teal-900/25 border border-r-0 border-white/25 select-none touch-none ${
             isDragging ? 'cursor-grabbing shadow-2xl' : 'cursor-grab hover:pl-2 transition-all'

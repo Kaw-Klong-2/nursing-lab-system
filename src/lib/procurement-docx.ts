@@ -23,6 +23,7 @@ import {
   DEFAULT_SIGNERS_CONFIG,
   formatMoney,
   formatNumberClean,
+  formatReceiptNameWithParens,
   mergeParentAndSingleSubName,
   numberToThaiBahtText,
   ProcurementBorrowerSnapshot,
@@ -191,9 +192,9 @@ export function getRoundBorrower(round: ProcurementRoundDTO): ProcurementBorrowe
 
 export function getEffectiveVendorInvoices(round: ProcurementRoundDTO): ProcurementVendorInvoice[] {
   const fromField = Array.isArray(round.vendorInvoices)
-    ? round.vendorInvoices.filter((v) => v.vendorName?.trim())
+    ? round.vendorInvoices.filter((v) => v.vendorName?.trim() || v.invoiceNo?.trim())
     : [];
-  const seen = new Set(fromField.map((v) => v.vendorName.trim()));
+  const seen = new Set(fromField.map((v) => v.vendorName.trim()).filter(Boolean));
   const merged = [...fromField];
 
   for (const rawItem of round.items) {
@@ -205,18 +206,68 @@ export function getEffectiveVendorInvoices(round: ProcurementRoundDTO): Procurem
         const vn = (sub.vendorName || item.vendorName || '').trim();
         if (vn && !seen.has(vn)) {
           seen.add(vn);
-          merged.push({ vendorName: vn, invoiceNo: '' });
+          merged.push({ vendorName: vn, invoiceNo: '', invoiceDate: round.purchaseDate || null });
         }
       }
     } else {
       const vn = (item.vendorName || '').trim();
       if (vn && !seen.has(vn)) {
         seen.add(vn);
-        merged.push({ vendorName: vn, invoiceNo: '' });
+        merged.push({ vendorName: vn, invoiceNo: '', invoiceDate: round.purchaseDate || null });
       }
     }
   }
   return merged;
+}
+
+/**
+ * รายชื่อผู้ประกอบการแบบไม่ซ้ำสำหรับหัวข้อ "1. ชื่อผู้ประกอบการ" (1.1, 1.2, ...)
+ */
+export function getUniqueVendorNames(invoices: ProcurementVendorInvoice[]): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const inv of invoices) {
+    const name = cleanSingleSpace(inv.vendorName || '');
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+/**
+ * วิเคราะห์วันที่ในใบกำกับภาษีแต่ละร้าน เพื่อตัดสินใจว่าจะรวบ "ลงวันที่ ..." ครั้งเดียว (กรณีซื้อวันเดียวกัน)
+ * หรือระบุ "เลขที่ ... (บริษัท ...) ลงวันที่ ..." แยกต่อท้ายแต่ละใบ (กรณีซื้อคนละวัน)
+ */
+export function analyzeVendorInvoiceDates(
+  invoices: ProcurementVendorInvoice[],
+  fallbackPurchaseDate?: string | null
+): {
+  hasMultipleDates: boolean;
+  commonDateIso: string | null;
+  entries: Array<{
+    vendorName: string;
+    invoiceNo: string;
+    effectiveDateIso: string | null;
+  }>;
+} {
+  const entries = invoices.map((v) => {
+    const rawDate = (v.invoiceDate || fallbackPurchaseDate || '').trim();
+    return {
+      vendorName: cleanSingleSpace(v.vendorName || ''),
+      invoiceNo: cleanSingleSpace(v.invoiceNo || ''),
+      effectiveDateIso: rawDate || null,
+    };
+  });
+  const uniqueDayKeys = Array.from(
+    new Set(entries.map((e) => (e.effectiveDateIso ? e.effectiveDateIso.slice(0, 10) : '')).filter(Boolean))
+  );
+  return {
+    hasMultipleDates: uniqueDayKeys.length > 1,
+    commonDateIso: uniqueDayKeys[0] || (fallbackPurchaseDate ? String(fallbackPurchaseDate).slice(0, 10) : null),
+    entries,
+  };
 }
 
 function buildMemoHeaderBlocks(opts: {
@@ -1198,12 +1249,16 @@ export async function generateStep3SettlementBundleDocxBlob(
       : Math.max(0, Math.round((loanAmount - totalActual) * 100) / 100);
 
   const vendors = getEffectiveVendorInvoices(round);
+  const uniqueVendorNames = getUniqueVendorNames(vendors);
+  const invoiceAnalysis = analyzeVendorInvoiceDates(vendors, round.purchaseDate);
   const approvalNo = f(round.approvalDocNo || `${signers.docPrefix}........`);
   const approvalDate = formatThaiFullDate(round.approvalDocDate, useThai);
   const contractNo = f(round.loanContractNo || '........................');
   const contractDate = formatThaiFullDate(round.loanContractDate, useThai);
-  const purchaseDateStr = formatThaiFullDate(round.purchaseDate, useThai);
-  const deliveryDateStr = formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai);
+  const deliveryDateStr = formatThaiFullDate(
+    round.deliveryDate || invoiceAnalysis.commonDateIso || round.purchaseDate,
+    useThai
+  );
   const step3DateBlankDay = formatThaiBlankDayMonthYear(round.step3DocDate, useThai);
 
   const children: (Paragraph | Table)[] = [];
@@ -1258,13 +1313,13 @@ export async function generateStep3SettlementBundleDocxBlob(
       })
     );
 
-    if (vendors.length > 0) {
-      vendors.forEach((v, idx) => {
+    if (uniqueVendorNames.length > 0) {
+      uniqueVendorNames.forEach((vName, idx) => {
         children.push(
           new Paragraph({
             indent: { left: 1080 },
             spacing: { before: 10, after: 10, line: LINE_SPACING },
-            children: [run(f(`1.${idx + 1} ${v.vendorName}`), { size: 32 })],
+            children: [run(f(`1.${idx + 1} ${vName}`), { size: 32 })],
           })
         );
       });
@@ -1319,10 +1374,18 @@ export async function generateStep3SettlementBundleDocxBlob(
       ];
       if (hasSubs) {
         activeSubs.forEach((s, sIdx) => {
+          const rawSubReceipt = (s.receiptName || '').trim();
+          const subReceipt =
+            rawSubReceipt && rawSubReceipt !== (s.label || '').trim()
+              ? formatReceiptNameWithParens(rawSubReceipt)
+              : '';
+          const subLine = subReceipt
+            ? `${displayNo}.${sIdx + 1} ${s.label} ${subReceipt}`
+            : `${displayNo}.${sIdx + 1} ${s.label}`;
           nameParas.push(
             new Paragraph({
               spacing: { before: 15, line: LINE_SPACING },
-              children: [run(cleanSingleSpace(f(`${displayNo}.${sIdx + 1} ${s.receiptName || s.label}`)), { size: 30 })],
+              children: [run(cleanSingleSpace(f(subLine)), { size: 30 })],
             })
           );
         });
@@ -1330,7 +1393,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         nameParas.push(
           new Paragraph({
             spacing: { before: 10, line: LINE_SPACING },
-            children: [run(cleanSingleSpace(f(item.receiptName.trim())), { size: 30 })],
+            children: [run(cleanSingleSpace(f(formatReceiptNameWithParens(item.receiptName))), { size: 30 })],
           })
         );
       }
@@ -1523,13 +1586,27 @@ export async function generateStep3SettlementBundleDocxBlob(
       ],
     });
 
-    const invoiceText = vendors
-      .map((v) =>
-        v.invoiceNo?.trim()
-          ? `${f(v.invoiceNo.trim())} (${v.vendorName})`
-          : `.................... (${v.vendorName})`
-      )
-      .join(', ');
+    const invoiceReferenceClause = (() => {
+      if (invoiceAnalysis.entries.length === 0) {
+        return `เลขที่ ........................ ลงวันที่ ${formatThaiFullDate(round.purchaseDate, useThai)}`;
+      }
+      if (invoiceAnalysis.hasMultipleDates) {
+        return invoiceAnalysis.entries
+          .map((e) => {
+            const no = e.invoiceNo ? f(e.invoiceNo) : '....................';
+            const dt = formatThaiFullDate(e.effectiveDateIso, useThai);
+            return e.vendorName ? `เลขที่ ${no} (${e.vendorName}) ลงวันที่ ${dt}` : `เลขที่ ${no} ลงวันที่ ${dt}`;
+          })
+          .join(', ');
+      }
+      const list = invoiceAnalysis.entries
+        .map((e) => {
+          const no = e.invoiceNo ? f(e.invoiceNo) : '....................';
+          return e.vendorName ? `${no} (${e.vendorName})` : no;
+        })
+        .join(', ');
+      return `เลขที่ ${list} ลงวันที่ ${formatThaiFullDate(invoiceAnalysis.commonDateIso, useThai)}`;
+    })();
 
     children.push(
       new Table({
@@ -1546,7 +1623,7 @@ export async function generateStep3SettlementBundleDocxBlob(
           run(
             cleanSingleSpace(
               f(
-                `การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNo} ลงวันที่ ${contractDate} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${invoiceText || '........................'} ลงวันที่ ${purchaseDateStr} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateStr}`
+                `การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNo} ลงวันที่ ${contractDate} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี ${invoiceReferenceClause} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateStr}`
               )
             ),
             { size: 32 }

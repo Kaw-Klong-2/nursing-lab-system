@@ -1,6 +1,7 @@
 import { formatDigits } from '@/lib/ac-memo-docx';
 import { escapeHtml } from '@/lib/html-escape';
 import {
+  analyzeVendorInvoiceDates,
   buildKong006Fields,
   cleanSingleSpace,
   formatThaiBlankDayMonthYear,
@@ -8,6 +9,7 @@ import {
   getEffectiveVendorInvoices,
   getRoundBorrower,
   getRoundSigners,
+  getUniqueVendorNames,
   normalizeItemForDocument,
 } from '@/lib/procurement-docx';
 import {
@@ -15,6 +17,7 @@ import {
   countPurchasedItems,
   formatMoney,
   formatNumberClean,
+  formatReceiptNameWithParens,
   numberToThaiBahtText,
   ProcurementRoundDTO,
 } from '@/lib/procurement-types';
@@ -544,6 +547,8 @@ export function renderProcurementPreviewHtml(
         ? round.cashReturnAmount
         : Math.max(0, Math.round((loanAmount - totalActual) * 100) / 100);
     const vendors = getEffectiveVendorInvoices(round);
+    const uniqueVendorNames = getUniqueVendorNames(vendors);
+    const invoiceAnalysis = analyzeVendorInvoiceDates(vendors, round.purchaseDate);
     const contractNo = f(round.loanContractNo || '........................');
     const step3DateBlankDay = formatThaiBlankDayMonthYear(round.step3DocDate, useThai);
 
@@ -554,8 +559,9 @@ export function renderProcurementPreviewHtml(
     const appDateHtml = dyn(escapeHtml(formatThaiFullDate(round.approvalDocDate, useThai)));
     const contractNoHtml = dyn(contractNo);
     const contractDateHtml = dyn(escapeHtml(formatThaiFullDate(round.loanContractDate, useThai)));
-    const purchaseDateHtml = dyn(escapeHtml(formatThaiFullDate(round.purchaseDate, useThai)));
-    const deliveryDateHtml = dyn(escapeHtml(formatThaiFullDate(round.deliveryDate || round.purchaseDate, useThai)));
+    const deliveryDateHtml = dyn(
+      escapeHtml(formatThaiFullDate(round.deliveryDate || invoiceAnalysis.commonDateIso || round.purchaseDate, useThai))
+    );
     const totalActualHtml = dyn(f(formatMoney(totalActual)));
     const totalActualWordsHtml = dyn(escapeHtml(numberToThaiBahtText(totalActual)));
     const loanAmountHtml = dyn(f(formatMoney(loanAmount)));
@@ -566,16 +572,33 @@ export function renderProcurementPreviewHtml(
     const borrowerCenterHtml = dyn(escapeHtml(cleanSingleSpace(borrower.centerName)));
 
     if (docType === 'STEP3_ALL' || docType === 'STEP3_SUMMARY') {
-      const vendorListHtml = vendors
-        .map((v, idx) => `<div class="sub-indent2">${f(`1.${idx + 1}`)} ${dyn(f(v.vendorName))}</div>`)
+      const vendorListHtml = uniqueVendorNames
+        .map((vName, idx) => `<div class="sub-indent2">${f(`1.${idx + 1}`)} ${dyn(f(vName))}</div>`)
         .join('');
 
-      const invoiceListHtml =
-        vendors.length > 0
-          ? vendors
-              .map((v) => `${dyn(f(v.invoiceNo || '..................'))} (${dyn(escapeHtml(v.vendorName))})`)
-              .join(', ')
-          : dyn('................');
+      const invoiceClauseHtml = (() => {
+        if (invoiceAnalysis.entries.length === 0) {
+          return `เลขที่ ${dyn('........................')} ลงวันที่ ${dyn(escapeHtml(formatThaiFullDate(round.purchaseDate, useThai)))}`;
+        }
+        if (invoiceAnalysis.hasMultipleDates) {
+          return invoiceAnalysis.entries
+            .map((e) => {
+              const noHtml = dyn(e.invoiceNo ? f(e.invoiceNo) : '....................');
+              const dtHtml = dyn(escapeHtml(formatThaiFullDate(e.effectiveDateIso, useThai)));
+              return e.vendorName
+                ? `เลขที่ ${noHtml} (${dyn(escapeHtml(e.vendorName))}) ลงวันที่ ${dtHtml}`
+                : `เลขที่ ${noHtml} ลงวันที่ ${dtHtml}`;
+            })
+            .join(', ');
+        }
+        const listHtml = invoiceAnalysis.entries
+          .map((e) => {
+            const noHtml = dyn(e.invoiceNo ? f(e.invoiceNo) : '....................');
+            return e.vendorName ? `${noHtml} (${dyn(escapeHtml(e.vendorName))})` : noHtml;
+          })
+          .join(', ');
+        return `เลขที่ ${listHtml} ลงวันที่ ${dyn(escapeHtml(formatThaiFullDate(invoiceAnalysis.commonDateIso, useThai)))}`;
+      })();
 
       const rowsHtml = purchasedItems
         .map((item, pIdx) => {
@@ -588,9 +611,16 @@ export function renderProcurementPreviewHtml(
           const desc = hasSubs
             ? `<div>${dyn(f(cleanSingleSpace(item.name)))}</div>` +
               activeSubs
-                .map((s, sIdx) => `<div>${f(`${displayNo}.${sIdx + 1}`)} ${dyn(f(cleanSingleSpace(s.receiptName || s.label)))}</div>`)
+                .map((s, sIdx) => {
+                  const rawSubReceipt = (s.receiptName || '').trim();
+                  const subReceipt =
+                    rawSubReceipt && rawSubReceipt !== (s.label || '').trim()
+                      ? formatReceiptNameWithParens(rawSubReceipt)
+                      : '';
+                  return `<div>${f(`${displayNo}.${sIdx + 1}`)} ${dyn(f(cleanSingleSpace(s.label)))}${subReceipt ? ` ${dyn(f(subReceipt))}` : ''}</div>`;
+                })
                 .join('')
-            : `<div>${dyn(f(cleanSingleSpace(item.name)))}</div>${item.receiptName ? `<div>${dyn(f(cleanSingleSpace(item.receiptName)))}</div>` : ''}`;
+            : `<div>${dyn(f(cleanSingleSpace(item.name)))}</div>${item.receiptName?.trim() ? `<div>${dyn(f(formatReceiptNameWithParens(item.receiptName)))}</div>` : ''}`;
           const qty = hasSubs
             ? `<div>&nbsp;</div>` +
               activeSubs.map((s) => `<div>${dyn(f(formatNumberClean(Number(s.actualQty ?? s.requestedQty) || 0)))}</div>`).join('')
@@ -671,7 +701,7 @@ export function renderProcurementPreviewHtml(
               </tr>
             </tbody>
           </table>
-          <p class="indent thai-dist" style="margin-top:10px">การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNoHtml} ลงวันที่ ${contractDateHtml} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี เลขที่ ${invoiceListHtml} ลงวันที่ ${purchaseDateHtml} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateHtml}</p>
+          <p class="indent thai-dist" style="margin-top:10px">การจัดซื้อครั้งนี้ ไม่เกินวงเงินที่ประมาณไว้และเห็นว่าเป็นราคาที่เหมาะสม และได้ใช้เงินยืมตามสัญญาเลขที่ ${contractNoHtml} ลงวันที่ ${contractDateHtml} ชำระให้แก่ผู้ขายเรียบร้อยแล้ว หลักฐานการชำระเงิน/ใบกำกับภาษี ${invoiceClauseHtml} และได้ส่งมอบพัสดุไว้ครบถ้วน ถูกต้องแล้ว เมื่อวันที่ ${deliveryDateHtml}</p>
           <p class="indent">จึงเรียนมาเพื่อโปรดทราบ</p>
           <div class="sig-right">
             <div class="sig-nowrap">(${borrowerNameHtml})</div>

@@ -373,3 +373,28 @@ export function countPurchasedItems(items: ProcurementRoundItemDTO[]): number {
     return true;
   }).length;
 }
+
+/**
+ * จัดรูปแบบชื่อบนใบเสร็จให้มีวงเล็บครอบ (...) เสมอในเอกสารรายงานผลการจัดซื้อ
+ * หากผู้ใช้พิมพ์วงเล็บครอบทั้งข้อความมาอยู่แล้ว จะไม่ครอบซ้ำ
+ */
+export function formatReceiptNameWithParens(raw?: string | null): string {
+  const clean = String(raw || '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  if (!clean) return '';
+  if (clean.startsWith('(') && clean.endsWith(')')) {
+    let depth = 0;
+    let wrappedWhole = true;
+    for (let i = 0; i < clean.length; i++) {
+      if (clean[i] === '(') depth++;
+      else if (clean[i] === ')') depth--;
+      if (depth === 0 && i < clean.length - 1) {
+        wrappedWhole = false;
+        break;
+      }
+    }
+    if (wrappedWhole && depth === 0) return clean;
+  }
+  return `(${clean})`;
+}

@@ -22,6 +22,8 @@ import {
   Store,
   Check,
   UserCog,
+  Building2,
+  Copy,
 } from 'lucide-react';
 import { THAI_MONTHS } from '@/lib/ac-memo-docx';
 import {
@@ -546,24 +548,53 @@ export default function ProcurementRoundWorkspace({
 
   const syncVendorsFromItems = () => {
     const existingNames = new Set(vendorInvoices.map((v) => v.vendorName.trim()));
+    const fallbackDate = vendorInvoices[0]?.invoiceDate || draft.purchaseDate || '';
     const added: ProcurementVendorInvoice[] = [...vendorInvoices];
     for (const it of draft.items) {
       if (!it.isPurchased) continue;
       if (Array.isArray(it.subItems) && it.subItems.length > 0) {
         for (const sub of it.subItems) {
+          if (sub.isPurchased === false) continue;
           const vn = (sub.vendorName || it.vendorName || '').trim();
           if (vn && !existingNames.has(vn)) {
             existingNames.add(vn);
-            added.push({ vendorName: vn, invoiceNo: '' });
+            added.push({ vendorName: vn, invoiceNo: '', invoiceDate: fallbackDate || null });
           }
         }
       } else if (it.vendorName?.trim() && !existingNames.has(it.vendorName.trim())) {
         existingNames.add(it.vendorName.trim());
-        added.push({ vendorName: it.vendorName.trim(), invoiceNo: '' });
+        added.push({ vendorName: it.vendorName.trim(), invoiceNo: '', invoiceDate: fallbackDate || null });
       }
     }
     setDraft((prev) => ({ ...prev, vendorInvoices: added }));
   };
+
+  const updateVendorInvoice = (index: number, patch: Partial<ProcurementVendorInvoice>) => {
+    const next = [...vendorInvoices];
+    next[index] = { ...next[index], ...patch };
+    const firstDate = next.find((v) => v.invoiceDate)?.invoiceDate || draft.purchaseDate || null;
+    setDraft((p) => ({ ...p, vendorInvoices: next, purchaseDate: firstDate }));
+  };
+
+  const copyFirstInvoiceDateToAll = () => {
+    const firstDate = vendorInvoices.find((v) => v.invoiceDate)?.invoiceDate;
+    if (!firstDate) {
+      showToast('error', 'กรุณาเลือกวันที่ใบกำกับภาษีของร้านแรกก่อนครับ');
+      return;
+    }
+    const next = vendorInvoices.map((v) => ({ ...v, invoiceDate: firstDate }));
+    setDraft((p) => ({ ...p, vendorInvoices: next, purchaseDate: firstDate }));
+    showToast('success', 'คัดลอกวันที่ซื้อเดียวกันให้ทุกร้านเรียบร้อยแล้ว');
+  };
+
+  const uniqueInvoiceDateCount = useMemo(() => {
+    const set = new Set(
+      vendorInvoices
+        .map((v) => (v.invoiceDate || draft.purchaseDate || '').slice(0, 10))
+        .filter(Boolean)
+    );
+    return set.size;
+  }, [vendorInvoices, draft.purchaseDate]);
 
   // Deduplicate personnel who already match a saved borrower profile name so the dropdown looks clean
   const savedNamesSet = useMemo(
@@ -1682,10 +1713,10 @@ export default function ProcurementRoundWorkspace({
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                ข้อมูลใบกำกับภาษี ร้านค้า และใบเสร็จคืนเงินสด
+                ข้อมูลเอกสารขั้นที่ 3 (แยกส่วนคณะฯ และส่วนร้านค้า)
               </h3>
               <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl cursor-pointer">
                 <input
@@ -1698,97 +1729,118 @@ export default function ProcurementRoundWorkspace({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  เลขที่บันทึกรายงานผล
-                </label>
-                <input
-                  type="text"
-                  value={draft.step3DocNo || ''}
-                  onChange={(e) => setDraft((p) => ({ ...p, step3DocNo: e.target.value }))}
-                  placeholder="อว 6501.38/"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
-                />
+            {/* ZONE 1: เอกสารของคณะพยาบาลศาสตร์ */}
+            <div className="p-4 rounded-2xl bg-teal-50/40 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-800/70 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-black text-teal-900 dark:text-teal-200">
+                <Building2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <span>ส่วนที่ 1: ข้อมูลเอกสารของคณะพยาบาลศาสตร์ (บันทึกข้อความ / ส่งมอบ / คืนเงินคลัง)</span>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  เดือน / พ.ศ. รายงานผล (เว้นเลขวัน)
-                </label>
-                <MonthYearPicker
-                  valueIso={draft.step3DocDate}
-                  onChangeIso={(iso) => setDraft((p) => ({ ...p, step3DocDate: iso }))}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันที่ซื้อจริง (ในใบกำกับภาษี)
-                </label>
-                <ThaiDatePicker
-                  value={draft.purchaseDate}
-                  onChange={(val) => setDraft((p) => ({ ...p, purchaseDate: val }))}
-                  placeholder="กดเลือกวันที่ซื้อ..."
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  วันที่ส่งมอบ/ตรวจรับพัสดุ
-                </label>
-                <ThaiDatePicker
-                  value={draft.deliveryDate}
-                  onChange={(val) => setDraft((p) => ({ ...p, deliveryDate: val }))}
-                  placeholder="กดเลือกวันที่ส่งมอบ..."
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-amber-700 dark:text-amber-300 mb-1">
-                  ใบเสร็จคืนเงินสด (เล่มที่ / เลขที่)
-                </label>
-                <div className="flex gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    เลขที่บันทึกรายงานผล (คณะฯ)
+                  </label>
                   <input
                     type="text"
-                    value={draft.cashReturnReceiptBook || ''}
-                    onChange={(e) => setDraft((p) => ({ ...p, cashReturnReceiptBook: e.target.value }))}
-                    placeholder="เล่มที่ 5700"
-                    className="w-1/2 px-2.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                    value={draft.step3DocNo || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, step3DocNo: e.target.value }))}
+                    placeholder="อว 6501.38/"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
                   />
-                  <input
-                    type="text"
-                    value={draft.cashReturnReceiptNo || ''}
-                    onChange={(e) => setDraft((p) => ({ ...p, cashReturnReceiptNo: e.target.value }))}
-                    placeholder="เลขที่ 0332"
-                    className="w-1/2 px-2.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    เดือน / พ.ศ. รายงานผล (เว้นเลขวัน)
+                  </label>
+                  <MonthYearPicker
+                    valueIso={draft.step3DocDate}
+                    onChangeIso={(iso) => setDraft((p) => ({ ...p, step3DocDate: iso }))}
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    วันที่ส่งมอบ/ตรวจรับพัสดุ (คณะฯ)
+                  </label>
+                  <ThaiDatePicker
+                    value={draft.deliveryDate}
+                    onChange={(val) => setDraft((p) => ({ ...p, deliveryDate: val }))}
+                    placeholder="กดเลือกวันที่ส่งมอบ..."
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-amber-700 dark:text-amber-300 mb-1">
+                    ใบเสร็จคืนเงินสดเข้าคลัง (เล่มที่ / เลขที่)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={draft.cashReturnReceiptBook || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, cashReturnReceiptBook: e.target.value }))}
+                      placeholder="เล่มที่ 5700"
+                      className="w-1/2 px-2.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={draft.cashReturnReceiptNo || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, cashReturnReceiptNo: e.target.value }))}
+                      placeholder="เลขที่ 0332"
+                      className="w-1/2 px-2.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+            {/* ZONE 2: เอกสารของร้านค้า / ใบกำกับภาษี */}
+            <div className="p-4 rounded-2xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/70 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Store className="w-4 h-4 text-teal-600" />
-                  <span>รายชื่อผู้ประกอบการ & เลขที่ใบกำกับภาษี (แสดงข้อ 1.1, 1.2, 1.3 ในรายงานผล)</span>
+                <div>
+                  <div className="text-xs font-black text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                    <Store className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>ส่วนที่ 2: ข้อมูลร้านค้า, เลขที่ใบกำกับภาษี และวันที่ซื้อของแต่ละร้าน</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    รองรับทั้งซื้อวันเดียวกันทุกร้าน (รวบลงวันที่ครั้งเดียว) หรือซื้อคนละวัน/ซื้อร้านเดิมหลายใบ (ระบบระบุวันที่แยกต่อท้ายแต่ละใบ และยุบชื่อร้านซ้ำในข้อ 1. ให้อัตโนมัติ)
+                  </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={syncVendorsFromItems}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 cursor-pointer"
                   >
-                    ดึงร้านค้าจากตารางด้านล่างอัตโนมัติ
+                    ดึงร้านค้าจากตารางด้านล่าง
                   </button>
+                  {vendorInvoices.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={copyFirstInvoiceDateToAll}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 cursor-pointer"
+                      title="คัดลอกวันที่ซื้อของใบแรกไปใส่ให้ทุกร้าน (กรณีซื้อวันเดียวกัน)"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>ใช้วันที่ใบแรกกับทุกร้าน</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
                       setDraft((p) => ({
                         ...p,
-                        vendorInvoices: [...vendorInvoices, { vendorName: '', invoiceNo: '' }],
+                        vendorInvoices: [
+                          ...vendorInvoices,
+                          {
+                            vendorName: '',
+                            invoiceNo: '',
+                            invoiceDate: vendorInvoices[0]?.invoiceDate || draft.purchaseDate || null,
+                          },
+                        ],
                       }))
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>เพิ่มร้านค้า</span>
+                    <span>เพิ่มใบกำกับภาษี/ร้านค้า</span>
                   </button>
                 </div>
               </div>
@@ -1800,38 +1852,45 @@ export default function ProcurementRoundWorkspace({
               </datalist>
 
               {vendorInvoices.length === 0 ? (
-                <div className="text-[11px] text-slate-400">
-                  เมื่อเลือกร้านค้าที่ซื้อจริงในตารางด้านล่างแล้ว กด &ldquo;ดึงร้านค้าจากตารางด้านล่างอัตโนมัติ&rdquo; เพื่อกรอกเลขใบกำกับภาษีแต่ละร้านได้เลย
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-900/40 rounded-xl p-3 border border-dashed border-indigo-200 dark:border-indigo-800">
+                  เมื่อเลือกร้านค้าที่ซื้อจริงในตารางด้านล่างแล้ว กด &ldquo;ดึงร้านค้าจากตารางด้านล่าง&rdquo; หรือกด &ldquo;+ เพิ่มใบกำกับภาษี/ร้านค้า&rdquo; เพื่อกรอกเลขที่และวันที่ในใบกำกับภาษีของแต่ละร้านได้เลยครับ
                 </div>
               ) : (
                 <div className="space-y-2">
+                  <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    <span className="sm:col-span-1">ใบที่</span>
+                    <span className="sm:col-span-4">ชื่อร้านค้า / ผู้ประกอบการ</span>
+                    <span className="sm:col-span-3">เลขที่ใบกำกับภาษี / ใบเสร็จ</span>
+                    <span className="sm:col-span-3">วันที่ซื้อ (ในใบกำกับภาษี)</span>
+                    <span className="sm:col-span-1 text-right">ลบ</span>
+                  </div>
                   {vendorInvoices.map((vi, vIdx) => (
-                    <div key={vIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                      <span className="sm:col-span-1 text-xs font-mono font-bold text-slate-500">
-                        1.{vIdx + 1}
+                    <div key={vIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white/80 dark:bg-slate-900/60 p-2 sm:p-1.5 rounded-xl border border-indigo-100 dark:border-slate-800">
+                      <span className="sm:col-span-1 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 px-1">
+                        #{vIdx + 1}
                       </span>
                       <input
                         list="procurement-vendors-datalist"
                         value={vi.vendorName}
-                        onChange={(e) => {
-                          const next = [...vendorInvoices];
-                          next[vIdx] = { ...next[vIdx], vendorName: e.target.value };
-                          setDraft((p) => ({ ...p, vendorInvoices: next }));
-                        }}
+                        onChange={(e) => updateVendorInvoice(vIdx, { vendorName: e.target.value })}
                         placeholder="ชื่อบริษัท/ผู้ประกอบการ"
-                        className="sm:col-span-6 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                        className="sm:col-span-4 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
                       />
                       <input
                         type="text"
                         value={vi.invoiceNo}
-                        onChange={(e) => {
-                          const next = [...vendorInvoices];
-                          next[vIdx] = { ...next[vIdx], invoiceNo: e.target.value };
-                          setDraft((p) => ({ ...p, vendorInvoices: next }));
-                        }}
-                        placeholder="เลขที่ใบกำกับภาษี/ใบเสร็จ เช่น 6908-V0540"
-                        className="sm:col-span-4 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white"
+                        onChange={(e) => updateVendorInvoice(vIdx, { invoiceNo: e.target.value })}
+                        placeholder="เลขที่ใบกำกับภาษี เช่น 6908-V0540"
+                        className="sm:col-span-3 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white"
                       />
+                      <div className="sm:col-span-3">
+                        <ThaiDatePicker
+                          value={vi.invoiceDate || draft.purchaseDate || ''}
+                          onChange={(val) => updateVendorInvoice(vIdx, { invoiceDate: val || null })}
+                          placeholder="เลือกวันที่ซื้อ..."
+                          compact
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() =>
@@ -1840,12 +1899,20 @@ export default function ProcurementRoundWorkspace({
                             vendorInvoices: vendorInvoices.filter((_, i) => i !== vIdx),
                           }))
                         }
-                        className="sm:col-span-1 p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg justify-self-end cursor-pointer"
+                        className="sm:col-span-1 p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg justify-self-end cursor-pointer"
+                        title="ลบรายการใบกำกับภาษีนี้"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   ))}
+                  {vendorInvoices.length > 0 && (
+                    <div className="text-[11px] font-bold px-2 pt-1 text-indigo-700 dark:text-indigo-300">
+                      {uniqueInvoiceDateCount > 1
+                        ? `• ตรวจพบวันที่ซื้อต่างกัน ${uniqueInvoiceDateCount} วัน ➔ เอกสารรายงานผลจะระบุ "เลขที่ ... (บริษัท ...) ลงวันที่ ..." แยกต่อท้ายแต่ละใบให้อัตโนมัติ`
+                        : '• วันที่ซื้อตรงกันทุกร้าน ➔ เอกสารรายงานผลจะรวบ "ลงวันที่ ..." ไว้ตอนท้ายครั้งเดียวตามแบบฟอร์มต้นฉบับ'}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1931,17 +1998,22 @@ export default function ProcurementRoundWorkspace({
                                   <span className="col-span-1 font-mono font-bold text-indigo-600 text-[11px]">
                                     {item.sortOrder}.{sIdx + 1}
                                   </span>
-                                  <input
-                                    type="text"
-                                    value={sub.receiptName ?? sub.label}
-                                    onChange={(e) => {
-                                      const subs = [...item.subItems!];
-                                      subs[sIdx] = { ...subs[sIdx], receiptName: e.target.value };
-                                      updateItem(idx, { subItems: subs });
-                                    }}
-                                    placeholder="ชื่อสินค้าในใบเสร็จ"
-                                    className="col-span-4 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
-                                  />
+                                  <div className="col-span-4 space-y-0.5">
+                                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                                      {sub.label}
+                                    </div>
+                                    <input
+                                      type="text"
+                                      value={sub.receiptName || ''}
+                                      onChange={(e) => {
+                                        const subs = [...item.subItems!];
+                                        subs[sIdx] = { ...subs[sIdx], receiptName: e.target.value };
+                                        updateItem(idx, { subItems: subs });
+                                      }}
+                                      placeholder="ชื่อบนใบเสร็จ (ใส่วงเล็บให้อัตโนมัติ)"
+                                      className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                                    />
+                                  </div>
                                   <input
                                     type="number"
                                     step="any"
@@ -1989,8 +2061,8 @@ export default function ProcurementRoundWorkspace({
                               onChange={(e) => updateItem(idx, { receiptName: e.target.value })}
                               placeholder={
                                 refTor?.lastReceiptName
-                                  ? `ชื่อบนใบเสร็จ เช่น ${refTor.lastReceiptName}`
-                                  : 'ชื่อสินค้า/ยี่ห้อบนใบเสร็จ (ถ้ามี)'
+                                  ? `ชื่อบนใบเสร็จ เช่น ${refTor.lastReceiptName} (ใส่วงเล็บให้ในเอกสาร)`
+                                  : 'ชื่อสินค้า/ยี่ห้อบนใบเสร็จ (เอกสารใส่วงเล็บ (...) ให้อัตโนมัติ)'
                               }
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-200"
                             />

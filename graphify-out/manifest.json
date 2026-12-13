@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797094769.078633,
-    "seen": 1797094843.7677135,
-    "ast_hash": "428c33368e2914fea677ac1164c72fba",
+    "mtime": 1797148847.8478756,
+    "seen": 1797148909.9897552,
+    "ast_hash": "77d3cd4a3a5723dd6e4bd7b63f4258c1",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3924,9 +3924,9 @@
     "semantic_hash": ""
   },
   "src/components/procurement/ProcurementRoundWorkspace.tsx": {
-    "mtime": 1797093802.1768003,
-    "seen": 1797093867.6577227,
-    "ast_hash": "1538db4a2f963d312b08715bd42968de",
+    "mtime": 1797148831.9355056,
+    "seen": 1797148909.9893637,
+    "ast_hash": "743b37ee0336188a3175403cd66c9251",
     "semantic_hash": ""
   },
   "src/components/procurement/TorMaterialModal.tsx": {
@@ -3942,15 +3942,15 @@
     "semantic_hash": ""
   },
   "src/lib/procurement-docx.ts": {
-    "mtime": 1797094657.6700675,
-    "seen": 1797094843.7662604,
-    "ast_hash": "52a4dc80a33bacc72b5e7beb10133bb0",
+    "mtime": 1797148831.2641904,
+    "seen": 1797148909.989444,
+    "ast_hash": "d38e11c77d66ad07ec4e0e599df412df",
     "semantic_hash": ""
   },
   "src/lib/procurement-preview-html.ts": {
-    "mtime": 1797094751.861022,
-    "seen": 1797094843.766266,
-    "ast_hash": "fc9d47e2eb398f1880180361f97c6aca",
+    "mtime": 1797148831.511031,
+    "seen": 1797148909.9894454,
+    "ast_hash": "b6346fd3deaff83de59aba99400f1947",
     "semantic_hash": ""
   },
   "src/lib/procurement-seed-data.ts": {
@@ -3966,9 +3966,9 @@
     "semantic_hash": ""
   },
   "src/lib/procurement-types.ts": {
-    "mtime": 1797070846.5335937,
-    "seen": 1797080872.1165574,
-    "ast_hash": "059f11700d887fb9443fd2598aaf0190",
+    "mtime": 1797148725.1699395,
+    "seen": 1797148909.989449,
+    "ast_hash": "4678b6e17384240bd60a1fb122ae638f",
     "semantic_hash": ""
   },
   "graphify-out/converted/\u0e04\u0e39\u0e48\u0e21\u0e37\u0e2d\u0e01\u0e32\u0e23\u0e43\u0e0a\u0e49\u0e07\u0e32\u0e19\u0e23\u0e30\u0e1a\u0e1a\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e19\u0e34\u0e2a\u0e34\u0e15\u0e1e\u0e22\u0e32\u0e1a\u0e32\u0e25_78290cf5.md": {

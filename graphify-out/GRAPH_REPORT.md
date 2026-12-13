@@ -1,7 +1,7 @@
 # Graph Report - LAB-system  (2026-12-13)
 
 ## Corpus Check
-- 363 files · ~990,528 words
+- 363 files · ~990,594 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: (none) 5, .example 1, .prisma 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `09f3acd4`
+- Built from commit: `66b1f1fc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -495,15 +495,15 @@ Nodes (19): ActiveTabId, CORE_MISSIONS, FAQ_CATEGORIES, FaqCategory, getAccentCl
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `next` connect `next` to `inventory/page.tsx`, `executive/stats/route.ts`, `ebooks/page.tsx`, `chatbot.ts`, `LoadingSpinner`, `logActivity`, `ku-drive.ts`, `course-subgroup-utils.ts`, `academicTerm.ts`, `ac-memo-docx.ts`, `session.ts`, `notifications.ts`, `app/page.tsx`, `requisitions/page.tsx`, `google-drive.ts`, `auth-context.tsx`, `dependencies`, `react`, `formatUserName`, `maintenance/page.tsx`, `maintenance-attachments.ts`, `invalidateCache`, `AppLayout.tsx`, `notifications.ts`, `BorrowCatalogBrowser.tsx`, `executive/page.tsx`, `Sidebar.tsx`, `devDependencies`, `chatbot/route.ts`, `maintenance/[id]/route.ts`, `layout.tsx`, `quick-action/route.ts`, `date-time-utils.ts`, `NotificationBell.tsx`, `enrollments/route.ts`, `borrow/[id]/route.ts`, `PostActionFeedbackModal.tsx`, `practice/page.tsx`, `upload/route.ts`, `items/bulk/route.ts`, `help/page.tsx`?**
-  _High betweenness centrality (0.251) - this node is a cross-community bridge._
+  _High betweenness centrality (0.248) - this node is a cross-community bridge._
 - **Should `next` be split into smaller, more focused modules?**
   _Cohesion score 0.03956043956043956 - nodes in this community are weakly interconnected._
 - **Why does `@prisma/client` connect `@prisma/client` to `next`, `course-subgroup-utils.ts`, `capture-student-manual-v214.mjs`, `dependencies`, `xlsx`, `generate_consumables_excel.js`, `import_consumables.js`, `devDependencies`, `generate_sample_excel_reports.js`, `simulate_full_system.js`, `update_riester_omron.js`, `seed.js`, `restore-backup.mjs`, `reorder_sim_and_fms.js`, `ref_fs`, `borrow/[id]/route.ts`, `cleanup_demo_data.js`, `list_consumables.js`, `seed_august_ac_logs.js`, `sync_master_excel_from_db.js`, `seed_september_ac_logs.js`, `sync_master_excel_images.js`?**
-  _High betweenness centrality (0.107) - this node is a cross-community bridge._
+  _High betweenness centrality (0.106) - this node is a cross-community bridge._
 - **Should `inventory/page.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.10885341074020319 - nodes in this community are weakly interconnected._
 - **Why does `prisma` connect `next` to `executive/stats/route.ts`, `logActivity`, `chatbot-engine.ts`, `course-subgroup-utils.ts`, `academicTerm.ts`, `ac-memo-docx.ts`, `session.ts`, `notifications.ts`, `chatbot-gemini.ts`, `google-drive.ts`, `invalidateCache`, `notifications.ts`, `chatbot-sql-engine.ts`, `chatbot/route.ts`, `maintenance/[id]/route.ts`, `quick-action/route.ts`, `date-time-utils.ts`, `enrollments/route.ts`, `borrow/[id]/route.ts`, `practice/page.tsx`, `upload/route.ts`, `items/bulk/route.ts`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `chatbot.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.1273532668881506 - nodes in this community are weakly interconnected._
 - **Should `drawio_extract.py` be split into smaller, more focused modules?**

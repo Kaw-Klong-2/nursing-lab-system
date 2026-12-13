@@ -17,6 +17,14 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] แก้ไขบั๊กคลิกปุ่มลอยน้องพยาบาลแล้วไม่เปิดแชท (`setPointerCapture`) (`v2.14.4`)
+- **หมวดหมู่**: AI Copilot Launcher Bugfix (`v2.14.4`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.3` -> `v2.14.4`)**: รัน `node scripts/version-bump.mjs patch`
+  - **แก้ Root Cause (`src/components/chatbot/LabCopilotWidget.tsx`)**: เปลี่ยนจากการเรียก `e.currentTarget.setPointerCapture(e.pointerId)` บน `<div>` แม่ตอน `pointerdown` (ซึ่งแย่ง `pointerup` ทำให้เบราว์เซอร์ไม่ยิง `onClick` ที่ `<button>` ด้านใน) มาใช้ `window.addEventListener('pointermove' / 'pointerup')` แบบไม่แย่ง Pointer Capture พร้อม threshold การลาก 8px ทำให้คลิกเปิดแชท ย่อชิดขอบขวา และลากขึ้น-ลงทำงานครบ 100% ทั้งเมาส์และทัช
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/chatbot/LabCopilotWidget.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
 ### [2026-12-13] ปรับปุ่มลอย AI ผู้ช่วยแล็บเป็นน้องพยาบาล + ย่อเป็นแท็บชิดขอบขวา + ลากขึ้น-ลงได้ (`v2.14.3`)
 - **หมวดหมู่**: AI Copilot Launcher UX & Mascot Branding (`v2.14.3`)
 - **สิ่งที่ดำเนินการ**:

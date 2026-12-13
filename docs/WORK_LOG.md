@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] ปรับปุ่มลอย AI ผู้ช่วยแล็บเป็นน้องพยาบาล + ย่อเป็นแท็บชิดขอบขวา + ลากขึ้น-ลงได้ (`v2.14.3`)
+- **หมวดหมู่**: AI Copilot Launcher UX & Mascot Branding (`v2.14.3`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.2` -> `v2.14.3`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ปุ่มลอยน้องพยาบาลที่ย่อ-ขยายและลากขึ้น-ลงได้ (`src/components/chatbot/LabCopilotWidget.tsx`)**: เปลี่ยนไอคอนหุ่นยนต์เป็นมาสคอตน้องพยาบาล (`/images/nurse-mascot.png`) ทั้งบนปุ่มลอย แท็บขอบขวา และหัวหน้าต่างแชท เพิ่มปุ่มย่อ (`ChevronRight`) ให้หดเป็น **Edge Peek Tab** ชิดขอบขวาไม่บังปุ่มดำเนินการ พร้อมลากเลื่อนขึ้น-ลงได้ทั้งเมาส์และทัช และจดจำสถานะการย่อกับระดับความสูงใน `localStorage` ข้ามหน้าได้
+  - **นำปุ่ม AI ที่ซ้ำซ้อนออกจากแถบ Navbar ด้านบน (`src/components/layout/Navbar.tsx`)**: เหลือจุดเข้าใช้งานหลักที่ปุ่มลอยน้องพยาบาลเพียงจุดเดียวเพื่อความสะอาดตาของแถบหัวเว็บ
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/chatbot/LabCopilotWidget.tsx`, `src/components/layout/Navbar.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
 ### [2026-12-13] ย้ายปุ่มเรียก AI ผู้ช่วยแล็บขึ้นแถบ Navbar ด้านบนเพื่อไม่ให้บังปุ่มเนื้อหา (`v2.14.2`)
 - **หมวดหมู่**: AI Copilot UI & Navigation Layout (`v2.14.2`)
 - **สิ่งที่ดำเนินการ**:

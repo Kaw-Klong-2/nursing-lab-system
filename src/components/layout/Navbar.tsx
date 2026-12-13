@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth, UserRole } from '@/lib/auth-context';
 import { 
@@ -20,8 +20,6 @@ import {
   X,
   Store,
   Briefcase,
-  Bot,
-  Sparkles,
 } from 'lucide-react';
 import ProfileModal from '@/components/profile/ProfileModal';
 import QrScannerModal from '@/components/qrcode/QrScannerModal';
@@ -40,22 +38,6 @@ export default function Navbar({ onToggleMobileMenu, isMobileMenuOpen }: NavbarP
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
-  const [canUseCopilot, setCanUseCopilot] = useState(false);
-
-  useEffect(() => {
-    setCanUseCopilot(Boolean(isAdmin || isOfficer));
-  }, [isAdmin, isOfficer, currentUser?.id]);
-
-  useEffect(() => {
-    const handleAvailability = (e: Event) => {
-      const detail = (e as CustomEvent<{ canUseCopilot?: boolean }>).detail;
-      if (typeof detail?.canUseCopilot === 'boolean') {
-        setCanUseCopilot(detail.canUseCopilot);
-      }
-    };
-    window.addEventListener('lab-copilot-availability', handleAvailability);
-    return () => window.removeEventListener('lab-copilot-availability', handleAvailability);
-  }, []);
 
   const getRoleBadge = (role?: UserRole) => {
     switch (role) {
@@ -171,27 +153,6 @@ export default function Navbar({ onToggleMobileMenu, isMobileMenuOpen }: NavbarP
           <span className="text-base leading-none">㗊</span>
           <span className="hidden sm:inline">แอปพลิเคชัน</span>
         </button>
-
-        {/* Quick Lab AI Copilot Trigger (อยู่ใน Navbar ด้านบน ไม่บังปุ่มเนื้อหาในหน้าเว็บ) */}
-        {canUseCopilot && (
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('toggle-lab-copilot'));
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-indigo-600 hover:from-teal-500 hover:to-indigo-500 text-white text-xs font-bold transition shadow-xs cursor-pointer flex-shrink-0"
-            title="เปิด/ปิดผู้ช่วยอัจฉริยะ KUNurse+ Lab AI Copilot"
-          >
-            <span className="relative flex items-center">
-              <Bot className="w-3.5 h-3.5 text-white" />
-              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-emerald-300 rounded-full" />
-            </span>
-            <span className="hidden sm:inline">AI ผู้ช่วยแล็บ</span>
-            <Sparkles className="w-3 h-3 text-amber-300 hidden sm:inline" />
-          </button>
-        )}
 
         {/* Quick QR Scanner Button (Hidden on Mobile; accessible via floating center QR button in Bottom Nav) */}
         <button

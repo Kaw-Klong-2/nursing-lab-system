@@ -17,6 +17,14 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] เปิดใช้งานระบบจัดซื้อวัสดุและคลังคุณลักษณะเฉพาะ (TOR) เฉพาะแอดมินขึ้น Production (`v2.15.0`)
+- **หมวดหมู่**: Production Release (`v2.15.0`) — Admin-Only Procurement, TOR, Official DOCX & Supabase RLS Hardening
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.14.3` -> `v2.15.0`)**: รัน `node scripts/version-bump.mjs minor` และผสานโค้ด `origin/main` (`v2.14.3`) เข้ากับระบบจัดซื้อวัสดุและคลัง TOR เฉพาะแอดมินอย่างสมบูรณ์ (รวมถึงรักษาปุ่มคู่มือนิสิตใน `Sidebar.tsx` คู่กับการแก้บั๊ก `<button>` ซ้อน `<button>` รอบ `ThemeToggle`)
+  - **Supabase RLS Hardening ครบ 45/45 ตาราง**: รัน `node scripts/enable-rls.mjs` เปิด RLS และเพิกถอนสิทธิ์ `anon`/`authenticated` ครอบคลุมทั้ง 5 ตารางจัดซื้อใหม่ (`ProcurementMaterialTor`, `ProcurementVendor`, `ProcurementSignerProfile`, `ProcurementRound`, `ProcurementRoundItem`) ครบ 100% พร้อมตรวจสอบความสะอาดของรอบจัดซื้อในฐานข้อมูลก่อนขึ้น Production (`Rounds = 0`, คงคลัง TOR ตั้งต้น 40 รายการ + ร้านค้า + ผู้ลงนามครบถ้วน)
+- **ไฟล์สำคัญที่แก้ไข**: `package.json`, `src/lib/version.ts`, `src/components/layout/Sidebar.tsx`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `node scripts/enable-rls.mjs`, `graphify update .`)
+
 ### [2026-12-13] แยกโซนข้อมูลคณะฯ vs ร้านค้าในขั้นที่ 3 + วันที่ใบกำกับภาษีแยกรายร้าน (ปรับเนื้อความวันเดียวกัน/คนละวันอัตโนมัติ) + ใส่วงเล็บชื่อบนใบเสร็จ
 - **หมวดหมู่**: Admin-Only Procurement Step 3 UX & Dynamic Invoice Clause
 - **สิ่งที่ดำเนินการ**:

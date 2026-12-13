@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -21,6 +22,7 @@ import {
   type MonthlyAcApiPayload,
   buildAcMemoPrintHtml,
   buildMultiMonthAcAttachmentPrintHtml,
+  cleanAcSingleSpace,
   DEFAULT_AC_MEMO_CONFIG,
   downloadAcMemoDocx,
   enumerateMonthRange,
@@ -80,6 +82,7 @@ export default function AcMemoModal({
   );
 
   // Action states
+  const [highlightDynamic, setHighlightDynamic] = useState(true);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -914,7 +917,37 @@ export default function AcMemoModal({
           </div>
 
           {/* Right Side: Live A4 Paper Preview */}
-          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-950 p-3 sm:p-5 overflow-y-auto flex justify-center items-start">
+          <div className="lg:col-span-7 bg-slate-200/80 dark:bg-slate-950 p-3 sm:p-5 overflow-y-auto flex flex-col items-center gap-3">
+            {/* Proofreading Mode Toggle Bar */}
+            <div className="w-full max-w-[660px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+              <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                ตัวอย่างเอกสาร A4{' '}
+                {highlightDynamic && (
+                  <span className="text-violet-600 dark:text-violet-400">
+                    • สีม่วงคือจุดที่เปลี่ยนในแต่ละรอบ (ตอนดาวน์โหลด/พิมพ์เป็นสีดำล้วน)
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setHighlightDynamic((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                  highlightDynamic
+                    ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                }`}
+                title="ไฮไลต์ข้อมูลที่เปลี่ยนในแต่ละรอบเป็นสีม่วงเฉพาะในหน้าพรีวิว (ตอนดาวน์โหลด Word และสั่งพิมพ์เป็นสีดำล้วนเสมอ)"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    highlightDynamic ? 'bg-purple-600' : 'bg-slate-400'
+                  }`}
+                />
+                <Eye className="w-3.5 h-3.5" />
+                <span>{highlightDynamic ? 'โหมดตรวจทาน (สีม่วง)' : 'แสดงสีดำล้วน'}</span>
+              </button>
+            </div>
+
             <div
               className="w-full max-w-[660px] bg-white text-black shadow-xl border border-slate-300 rounded-sm px-8 py-7 sm:px-11 sm:py-9 select-text"
               style={{
@@ -943,37 +976,54 @@ export default function AcMemoModal({
               {/* Metadata Fields */}
               <div className="space-y-0.5">
                 <div>
-                  <span className="font-bold">ส่วนงาน</span>&nbsp;&nbsp;{d(config.departmentLine)}
+                  <span className="font-bold">ส่วนงาน</span>&nbsp;&nbsp;{cleanAcSingleSpace(d(config.departmentLine))}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <span className="font-bold">ที่</span>&nbsp;&nbsp;
-                    {d(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`)}
+                    <span className={highlightDynamic ? 'text-violet-600' : ''}>
+                      {cleanAcSingleSpace(d(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`))}
+                    </span>
                   </div>
                   <div>
                     <span className="font-bold">วันที่</span>&nbsp;&nbsp;
-                    <span className="whitespace-pre">{d(docDateText)}</span>
+                    <span className={`whitespace-pre ${highlightDynamic ? 'text-violet-600' : ''}`}>
+                      {d(docDateText)}
+                    </span>
                   </div>
                 </div>
                 <div>
-                  <span className="font-bold">เรื่อง</span>&nbsp;&nbsp;{d(config.subjectLine1)}
+                  <span className="font-bold">เรื่อง</span>&nbsp;&nbsp;{cleanAcSingleSpace(d(config.subjectLine1))}
                 </div>
                 <div className="pl-9 mb-3">
-                  ประจำเดือน {d(periodText)}
+                  ประจำเดือน{' '}
+                  <span className={highlightDynamic ? 'text-violet-600' : ''}>
+                    {cleanAcSingleSpace(d(periodText))}
+                  </span>
                 </div>
               </div>
 
               {/* Body */}
               <div className="mb-1.5">
-                <span className="font-bold">{d('๑. เรียน')}</span>&nbsp;&nbsp;{d(config.recipient1)}
+                <span className="font-bold">{d('๑. เรียน')}</span>&nbsp;&nbsp;{cleanAcSingleSpace(d(config.recipient1))}
               </div>
-              <p className="text-left indent-9 mb-1">{d(config.paragraph1).replace(/\s+/g, ' ').trim()}</p>
-              <p className="text-left indent-9 mb-1">
-                {`${d(config.paragraph2Prefix).trimEnd()} ${d(periodText)} ${d(config.paragraph2Suffix).trimStart()}`
-                  .replace(/\s+/g, ' ')
-                  .trim()}
+              <p
+                className="indent-9 mb-1"
+                style={{ textAlign: 'justify', textJustify: 'inter-character' }}
+              >
+                {cleanAcSingleSpace(d(config.paragraph1))}
               </p>
-              <p className="indent-9 mt-2.5 mb-3">{d(config.closingText)}</p>
+              <p
+                className="indent-9 mb-1"
+                style={{ textAlign: 'justify', textJustify: 'inter-character' }}
+              >
+                {cleanAcSingleSpace(d(config.paragraph2Prefix))}{' '}
+                <span className={highlightDynamic ? 'text-violet-600' : ''}>
+                  {cleanAcSingleSpace(d(periodText))}
+                </span>{' '}
+                {cleanAcSingleSpace(d(config.paragraph2Suffix))}
+              </p>
+              <p className="indent-9 mt-2.5 mb-3">{cleanAcSingleSpace(d(config.closingText))}</p>
 
               {/* 4-Step Signatory Table */}
               <table className="w-full border-collapse table-fixed">
@@ -985,8 +1035,8 @@ export default function AcMemoModal({
                   <tr>
                     <td></td>
                     <td className="pt-5 pb-3 text-center align-top">
-                      <div>{d(config.signer1Name)}</div>
-                      <div>{d(config.signer1Title)}</div>
+                      <div className={highlightDynamic ? 'text-violet-600' : ''}>{d(config.signer1Name)}</div>
+                      <div className={highlightDynamic ? 'text-violet-600' : ''}>{d(config.signer1Title)}</div>
                     </td>
                   </tr>
                   <tr>

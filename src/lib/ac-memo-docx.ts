@@ -144,6 +144,16 @@ export function formatDigits(input: string | number, useThaiDigits: boolean): st
   return useThaiDigits ? toThaiDigits(input) : toArabicDigits(input);
 }
 
+/**
+ * ยุบการเว้นวรรคซ้ำ (2 เคาะขึ้นไป) ให้เหลือ 1 เคาะในเนื้อความบันทึกข้อความ
+ */
+export function cleanAcSingleSpace(input: string): string {
+  return String(input || '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .join('\n');
+}
+
 export function formatThaiPeriodText(
   startMonth: number,
   startYearCE: number,
@@ -172,7 +182,7 @@ export function formatMemoDateText(opts: {
   const monthName = THAI_MONTHS[mIdx];
   const yearBE = formatDigits(opts.yearCE + 543, opts.useThaiDigits);
   if (opts.blankDay) {
-    return `\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${monthName}\u00A0\u00A0${yearBE}`;
+    return `\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${monthName} ${yearBE}`;
   }
   const dayStr = formatDigits(Math.min(Math.max(1, opts.day || 1), 31), opts.useThaiDigits);
   return `${dayStr} ${monthName} ${yearBE}`;
@@ -233,17 +243,17 @@ export async function generateAcMemoDocxBlob(
   const { config, periodText, docDateText } = params;
   const applyDigits = (val: string) => formatDigits(val, config.useThaiDigits);
 
-  const deptText = applyDigits(config.departmentLine);
-  const docNumText = applyDigits(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`);
-  const formattedDate = applyDigits(docDateText.replace(/\u00A0/g, ' '));
-  const periodFormatted = applyDigits(periodText);
-  const subject1 = applyDigits(config.subjectLine1);
-  const recipient1 = applyDigits(config.recipient1);
-  const p1 = applyDigits(config.paragraph1).replace(/\s+/g, ' ').trim();
-  const p2 = `${applyDigits(config.paragraph2Prefix).trimEnd()} ${periodFormatted} ${applyDigits(config.paragraph2Suffix).trimStart()}`
-    .replace(/\s+/g, ' ')
-    .trim();
-  const closing = applyDigits(config.closingText);
+  const deptText = cleanAcSingleSpace(applyDigits(config.departmentLine));
+  const docNumText = cleanAcSingleSpace(applyDigits(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`));
+  const formattedDate = applyDigits(docDateText);
+  const periodFormatted = cleanAcSingleSpace(applyDigits(periodText));
+  const subject1 = cleanAcSingleSpace(applyDigits(config.subjectLine1));
+  const recipient1 = cleanAcSingleSpace(applyDigits(config.recipient1));
+  const p1 = cleanAcSingleSpace(applyDigits(config.paragraph1));
+  const p2 = cleanAcSingleSpace(
+    `${applyDigits(config.paragraph2Prefix).trimEnd()} ${periodFormatted} ${applyDigits(config.paragraph2Suffix).trimStart()}`
+  );
+  const closing = cleanAcSingleSpace(applyDigits(config.closingText));
 
   const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const sigCellBorder = getBorderConfig(config.showSignatureBorders);
@@ -561,13 +571,13 @@ export async function generateAcMemoDocxBlob(
             ],
           }),
           new Paragraph({
-            alignment: AlignmentType.LEFT,
+            alignment: AlignmentType.THAI_DISTRIBUTE,
             indent: { firstLine: 720, right: 96 },
             spacing: { before: 0, after: 60, line: 240 },
             children: [makeRun(p1)],
           }),
           new Paragraph({
-            alignment: AlignmentType.LEFT,
+            alignment: AlignmentType.THAI_DISTRIBUTE,
             indent: { firstLine: 720, right: 96 },
             spacing: { before: 0, after: 60, line: 240 },
             children: [makeRun(p2)],
@@ -616,7 +626,6 @@ export function buildAcMemoPrintHtml(
   const { config, periodText, docDateText } = params;
   const d = (val: string) => escapeHtml(formatDigits(val, config.useThaiDigits));
 
-  const docNum = d(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`);
   const formattedDate = d(docDateText);
   const periodFormatted = d(periodText);
   const step1Label = d('๑. เรียน');
@@ -700,7 +709,8 @@ export function buildAcMemoPrintHtml(
       margin-bottom: 6px;
     }
     .memo-paragraph {
-      text-align: left;
+      text-align: justify;
+      text-justify: inter-character;
       word-break: normal;
       overflow-wrap: break-word;
       text-indent: 42px;
@@ -753,27 +763,27 @@ export function buildAcMemoPrintHtml(
     </div>
 
     <div class="meta-row">
-      <span class="meta-label">ส่วนงาน</span>&nbsp;&nbsp;${d(config.departmentLine)}
+      <span class="meta-label">ส่วนงาน</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(config.departmentLine, config.useThaiDigits)))}
     </div>
     <div class="meta-split">
-      <div><span class="meta-label">ที่</span>&nbsp;&nbsp;${docNum}</div>
+      <div><span class="meta-label">ที่</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(`${config.docNumberPrefix}${config.docNumberSuffix || ''}`, config.useThaiDigits)))}</div>
       <div><span class="meta-label">วันที่</span>&nbsp;&nbsp;<span style="white-space: pre;">${formattedDate}</span></div>
     </div>
     <div class="meta-row">
-      <span class="meta-label">เรื่อง</span>&nbsp;&nbsp;${d(config.subjectLine1)}
+      <span class="meta-label">เรื่อง</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(config.subjectLine1, config.useThaiDigits)))}
     </div>
-    <div class="subject-line2">ประจำเดือน ${periodFormatted}</div>
+    <div class="subject-line2">ประจำเดือน ${escapeHtml(cleanAcSingleSpace(formatDigits(periodText, config.useThaiDigits)))}</div>
 
     <div class="memo-recipient">
-      <span class="meta-label">${step1Label}</span>&nbsp;&nbsp;${d(config.recipient1)}
+      <span class="meta-label">${step1Label}</span>&nbsp;&nbsp;${escapeHtml(cleanAcSingleSpace(formatDigits(config.recipient1, config.useThaiDigits)))}
     </div>
-    <p class="memo-paragraph">${escapeHtml(formatDigits(config.paragraph1, config.useThaiDigits).replace(/\s+/g, ' ').trim())}</p>
+    <p class="memo-paragraph">${escapeHtml(cleanAcSingleSpace(formatDigits(config.paragraph1, config.useThaiDigits)))}</p>
     <p class="memo-paragraph">${escapeHtml(
-      `${formatDigits(config.paragraph2Prefix, config.useThaiDigits).trimEnd()} ${formatDigits(periodText, config.useThaiDigits)} ${formatDigits(config.paragraph2Suffix, config.useThaiDigits).trimStart()}`
-        .replace(/\s+/g, ' ')
-        .trim()
+      cleanAcSingleSpace(
+        `${formatDigits(config.paragraph2Prefix, config.useThaiDigits).trimEnd()} ${formatDigits(periodText, config.useThaiDigits)} ${formatDigits(config.paragraph2Suffix, config.useThaiDigits).trimStart()}`
+      )
     )}</p>
-    <p class="memo-closing">${d(config.closingText)}</p>
+    <p class="memo-closing">${escapeHtml(cleanAcSingleSpace(formatDigits(config.closingText, config.useThaiDigits)))}</p>
 
     <table class="sig-grid">
       <colgroup>

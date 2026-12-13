@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-13] อัปเกรดบันทึกข้อความการเปิด-ปิดแอร์ด้วยโหมดตรวจทานสีม่วง + จัดแนวกระจายแบบไทย (Thai Distributed) + ยุบช่องว่างซ้ำเหลือ 1 เคาะ (`v2.15.1`)
+- **หมวดหมู่**: Air Conditioning Memo Typography & Proofreading UX (`v2.15.1`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.0` -> `v2.15.1`)**: รัน `node scripts/version-bump.mjs patch`
+  - **โหมดตรวจทานสีม่วงในพรีวิว A4 (`src/components/ac/AcMemoModal.tsx`)**: เพิ่มแถบสวิตช์ `"โหมดตรวจทาน (สีม่วง)"` (เปิดเป็นค่าเริ่มต้น กดสลับดูสีดำล้วนได้) ไฮไลต์สีม่วง (`#7c3aed`) เฉพาะจุดที่เปลี่ยนในแต่ละรอบ ได้แก่ เลขที่หนังสือ (`ที่`), `วันที่`, ช่วงเวลารายงาน (`ประจำเดือน ...` ทั้งในหัวเรื่องและย่อหน้าที่ ๒) และชื่อ-ตำแหน่งผู้รายงาน (ขั้นที่ ๑) โดยตอนดาวน์โหลด Word (`.docx`) และสั่งพิมพ์ PDF เป็นสีดำ 100% เสมอ
+  - **จัดแนวกระจายแบบไทย (Thai Distributed) & ยุบช่องว่างซ้ำ (`src/lib/ac-memo-docx.ts`)**: เพิ่ม `cleanAcSingleSpace()`, ตั้งค่า `AlignmentType.THAI_DISTRIBUTE` ในไฟล์ `.docx` และ `text-align: justify; text-justify: inter-character` ในพรีวิว/หน้าพิมพ์สำหรับย่อหน้าเนื้อหาทั้ง 2 ย่อหน้า ปรับระยะห่างเดือนกับ พ.ศ. เหลือ 1 เคาะ และคงเว้น 2 เคาะเฉพาะหลังคำหัวบันทึกข้อความ (`ส่วนงาน  `, `ที่  `, `วันที่  `, `เรื่อง  `, `๑. เรียน  `, `๒. เรียน  `, `๓. เรียน  `)
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/ac-memo-docx.ts`, `src/components/ac/AcMemoModal.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-13] เปิดใช้งานระบบจัดซื้อวัสดุและคลังคุณลักษณะเฉพาะ (TOR) เฉพาะแอดมินขึ้น Production (`v2.15.0`)
 - **หมวดหมู่**: Production Release (`v2.15.0`) — Admin-Only Procurement, TOR, Official DOCX & Supabase RLS Hardening
 - **สิ่งที่ดำเนินการ**:

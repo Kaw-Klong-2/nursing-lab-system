@@ -11,7 +11,7 @@ const DEFAULT_AI_CONFIG = {
   enableForTeachers: false,
   enableForStudents: false,
   enableForExecutives: true,
-  defaultModelMode: 'fast',
+  defaultModelMode: 'auto',
 };
 
 /**
@@ -47,7 +47,12 @@ export async function getAiCopilotConfigForActor(
     canUseCopilot = false;
   }
 
-  const defaultModelMode: AiModelMode = config.defaultModelMode === 'deep' ? 'deep' : 'fast';
+  const defaultModelMode: AiModelMode =
+    config.defaultModelMode === 'deep'
+      ? 'deep'
+      : config.defaultModelMode === 'fast'
+      ? 'fast'
+      : 'auto';
 
   return {
     enableForTeachers: config.enableForTeachers,

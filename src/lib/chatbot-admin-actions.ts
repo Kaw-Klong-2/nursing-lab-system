@@ -8,22 +8,49 @@
 import { prisma } from './prisma';
 import { invalidateCache } from './cache';
 import { logActivity } from './activity-log';
-import { createNotification, dispatchBroadcastMessage } from './notifications';
+import { createNotification, dispatchBroadcastMessage, notifyAdvisorByName, notifyRoles } from './notifications';
 import { calculateUsageHours } from './chatbot-nlu';
 import { AdminActionType, PendingAdminAction, SuggestedLink } from '@/types/chatbot';
 import { ToolActor } from './chatbot-tools';
+import { canUserApprove, getEffectiveScopes } from './approval-scope';
+import { validateStudentCourseEnrollment, COURSE_ENROLLMENT_FORBIDDEN_MESSAGE } from './course-enrollment';
+import {
+  DEFAULT_AC_PRESERVATION_ROOM_CODES,
+  expandSmartDateList,
+  formatThaiShortDate,
+  resolveRoomsBySmartAliases,
+} from './chatbot-domain-brain';
+import {
+  USER_ACTION_TOOL_DECLARATIONS,
+  proposeUserScopedAction,
+  executeConfirmedUserScopedAction,
+} from './chatbot-user-actions';
 
-const WRITE_TOOL_NAMES = new Set<string>([
+const USER_SCOPED_TOOL_NAMES = new Set<string>([
+  'propose_practice_booking',
+  'propose_borrow_requisition',
+  'propose_report_issue',
+  'propose_cancel_my_request',
+]);
+
+const STAFF_ONLY_TOOL_NAMES = new Set<string>([
   'propose_batch_ac_logs',
+  'propose_delete_ac_logs',
+  'propose_sync_ac_from_bookings',
   'propose_manage_holiday',
-  'propose_review_approvals',
-  'propose_overdue_reminders',
-  'propose_room_booking',
   'propose_toggle_practice_slot',
   'propose_send_broadcast',
   'propose_update_issue_report',
   'propose_course_enrollment',
   'propose_stock_adjustment',
+]);
+
+const WRITE_TOOL_NAMES = new Set<string>([
+  ...Array.from(STAFF_ONLY_TOOL_NAMES),
+  'propose_review_approvals',
+  'propose_overdue_reminders',
+  'propose_room_booking',
+  ...Array.from(USER_SCOPED_TOOL_NAMES),
 ]);
 
 export function isAdminWriteTool(toolName: string): boolean {
@@ -34,23 +61,41 @@ export const ADMIN_ACTION_TOOL_DECLARATIONS = [
   {
     name: 'propose_batch_ac_logs',
     description:
-      'เตรียมบันทึกการเปิด-ปิดเครื่องปรับอากาศแบบกลุ่ม (หลายห้อง หลายวัน หรือหลายช่วงเวลา) เพื่อแสดงการ์ดสรุปให้แอดมิน/เจ้าหน้าที่กดยืนยันก่อนบันทึกจริง',
+      'เตรียมบันทึกหรือแก้ไขการเปิด-ปิดเครื่องปรับอากาศแบบกลุ่มหรือหลายเงื่อนไขพร้อมกัน (รองรับทั้งส่ง rooms/dates แบบชุดเดียว หรือ entries[] สำหรับหลายกลุ่มห้อง/หลายวัน/หลายช่วงเวลา) เพื่อแสดงการ์ดยืนยันก่อนบันทึกจริง',
     parameters: {
       type: 'OBJECT',
       properties: {
+        entries: {
+          type: 'ARRAY',
+          description:
+            'ใช้เมื่อคำสั่งมีหลายเงื่อนไขในประโยคเดียว (เช่น คนละห้อง/คนละวัน/คนละเวลา/คนละวัตถุประสงค์) แต่ละรายการระบุ rooms, dates, openTime, closeTime, temperature, purpose, note',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              rooms: { type: 'ARRAY', items: { type: 'STRING' } },
+              dates: { type: 'ARRAY', items: { type: 'STRING' } },
+              openTime: { type: 'STRING' },
+              closeTime: { type: 'STRING' },
+              temperature: { type: 'NUMBER' },
+              purpose: { type: 'STRING' },
+              note: { type: 'STRING' },
+            },
+          },
+        },
         rooms: {
           type: 'ARRAY',
           items: { type: 'STRING' },
-          description: 'รายชื่อหรือรหัสห้อง เช่น ["LAB1/3", "2/3", "3/3", "LAB-3", "LAB-5", "CS", "SIM MOM"]',
+          description:
+            'รายชื่อ/รหัส/ชื่อเล่นห้อง เช่น ["1/3", "2/3", "LAB-3", "CS", "EQ", "SIM MAN", "LAB-8", "ทุกห้อง", "ชุดรักษาอุปกรณ์"] (ถ้าเปิดเพื่อรักษาอุปกรณ์แล้วผู้ใช้ไม่ได้ระบุห้อง เว้นว่างได้ ระบบจะใช้ชุดประจำ 4 ห้อง)',
         },
         dates: {
           type: 'ARRAY',
           items: { type: 'STRING' },
-          description: 'รายการวันที่รูปแบบ YYYY-MM-DD (ค.ศ.) เช่น ["2026-11-26", "2026-11-27"]',
+          description: 'รายการวันที่รูปแบบ YYYY-MM-DD (ค.ศ.) เช่น ["2026-12-02", "2026-12-09"] หรือ "today", "yesterday", "every_wednesday:2026-12"',
         },
-        openTime: { type: 'STRING', description: 'เวลาเปิด เช่น "09:00"' },
-        closeTime: { type: 'STRING', description: 'เวลาปิด เช่น "16:00"' },
-        temperature: { type: 'NUMBER', description: 'อุณหภูมิ (°C) ค่าเริ่มต้น 24.0 หรือ 22.0' },
+        openTime: { type: 'STRING', description: 'เวลาเปิด เช่น "10:00" หรือ "09:00" (เปิดเพื่อรักษาอุปกรณ์ค่าเริ่มต้น 10:00)' },
+        closeTime: { type: 'STRING', description: 'เวลาปิด เช่น "14:00" หรือ "16:00" (เปิดเพื่อรักษาอุปกรณ์ค่าเริ่มต้น 14:00)' },
+        temperature: { type: 'NUMBER', description: 'อุณหภูมิ (°C) ค่าเริ่มต้น 22.0 สำหรับเปิดเพื่อรักษาอุปกรณ์ และ 24.0 สำหรับงานทั่วไป' },
         purpose: {
           type: 'STRING',
           description:
@@ -72,10 +117,52 @@ export const ADMIN_ACTION_TOOL_DECLARATIONS = [
               purpose: { type: 'STRING' },
             },
           },
-          description: 'รายการหลายช่วงเวลาภายในวัน (ถ้ามี)',
+          description: 'รายการหลายช่วงเวลาภายในวันเดียวกันของห้องชุดนี้ (ถ้ามี)',
         },
       },
-      required: ['rooms', 'dates', 'openTime', 'closeTime'],
+    },
+  },
+  {
+    name: 'propose_delete_ac_logs',
+    description:
+      'เตรียมลบบันทึกการเปิด-ปิดเครื่องปรับอากาศเดิม (AcOperationLog) ตามห้องและวันที่ระบุ แสดงการ์ดยืนยันความเสี่ยงสูงก่อนลบจริง',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        rooms: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'รหัสหรือชื่อเล่นห้องที่ต้องการลบ (เช่น ["LAB-CS", "2/3"] หรือ ["ทุกห้อง"])',
+        },
+        dates: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'วันที่ต้องการลบ รูปแบบ YYYY-MM-DD (ค.ศ.) เช่น ["2026-12-02"]',
+        },
+      },
+      required: ['dates'],
+    },
+  },
+  {
+    name: 'propose_sync_ac_from_bookings',
+    description:
+      'เตรียมดึงรายการจองห้องปฏิบัติการที่อนุมัติแล้ว (RoomBooking APPROVED) ในช่วงวันที่ระบุ มาสร้างบันทึกเปิด-ปิดแอร์อัตโนมัติ (24°C) พร้อมแสดงการ์ดยืนยัน',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        dates: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'รายการวันที่ต้องการซิงก์ รูปแบบ YYYY-MM-DD (ค.ศ.) หรือช่วงวัน "2026-12-14..2026-12-18" หรือ "today"',
+        },
+        rooms: {
+          type: 'ARRAY',
+          items: { type: 'STRING' },
+          description: 'กรองเฉพาะบางห้อง (ไม่ระบุ = ซิงก์ทุกห้องที่มีตารางจองอนุมัติในวันนั้น)',
+        },
+        temperature: { type: 'NUMBER', description: 'อุณหภูมิ (°C) ค่าเริ่มต้น 24.0' },
+      },
+      required: ['dates'],
     },
   },
   {
@@ -239,6 +326,38 @@ function assertStaffActor(actor: ToolActor): boolean {
   return role === 'ADMIN' || role === 'OFFICER';
 }
 
+function isTeacherOrApproverActor(actor: ToolActor): boolean {
+  const role = (actor.role || 'USER').toUpperCase();
+  return role === 'TEACHER' || role === 'APPROVER' || role === 'ADMIN' || role === 'OFFICER';
+}
+
+/**
+ * คืนรายการ Tool ปฏิบัติการ (Write/Propose) เฉพาะที่บทบาทของผู้ใช้งานปัจจุบันมีสิทธิ์เข้าถึงเท่านั้น
+ */
+export function getActionDeclarationsForActor(actor: ToolActor): any[] {
+  const role = (actor.role || 'USER').toUpperCase();
+  if (role === 'VIEWER' || role === 'EXECUTIVE') {
+    return [];
+  }
+  if (role === 'ADMIN' || role === 'OFFICER') {
+    return [...ADMIN_ACTION_TOOL_DECLARATIONS, ...USER_ACTION_TOOL_DECLARATIONS];
+  }
+  if (role === 'TEACHER' || role === 'APPROVER') {
+    const allowedNames = new Set<string>(['propose_room_booking', 'propose_overdue_reminders']);
+    if (getEffectiveScopes(actor).length > 0) {
+      allowedNames.add('propose_review_approvals');
+    }
+    const adminSubset = ADMIN_ACTION_TOOL_DECLARATIONS.filter((d) => allowedNames.has(d.name));
+    const userSubset = USER_ACTION_TOOL_DECLARATIONS.filter((d) =>
+      ['propose_borrow_requisition', 'propose_report_issue', 'propose_cancel_my_request'].includes(d.name)
+    );
+    return [...adminSubset, ...userSubset];
+  }
+  // USER (นิสิต)
+  const roomDecl = ADMIN_ACTION_TOOL_DECLARATIONS.filter((d) => d.name === 'propose_room_booking');
+  return [...roomDecl, ...USER_ACTION_TOOL_DECLARATIONS];
+}
+
 function normalizeRoomToken(raw: string): string {
   const trimmed = (raw || '').trim();
   const upper = trimmed.toUpperCase();
@@ -253,36 +372,12 @@ function normalizeRoomToken(raw: string): string {
   if (upper === 'CS' || upper === 'LABCS' || upper === 'LAB-CS') return 'LAB-CS';
   if (upper === 'EQ' || upper === 'LABEQ' || upper === 'LAB-EQ') return 'LAB-EQ';
   if (/^SIM[\s-]*MAN$/i.test(upper) || upper === 'LAB-SIM-MAN') return 'LAB-SIM-MAN';
-  if (/^SIM[\s-]*MOM$/i.test(upper) || upper === 'LAB-SIM-MOM') return 'LAB-SIM-MOM';
+  if (/^SIM[\s-]*MOM$/i.test(upper) || /^LAB[\s-]*8$/i.test(upper) || upper === 'LAB-SIM-MOM') return 'LAB-SIM-MOM';
   return trimmed;
 }
 
 async function resolveRoomsByAliases(rawRooms: string[]) {
-  const allRooms = await prisma.practiceRoom.findMany({
-    where: { isActive: true },
-    select: { id: true, code: true, name: true },
-    orderBy: { code: 'asc' },
-  });
-
-  const matched: Array<{ id: string; code: string; name: string }> = [];
-  const unmatched: string[] = [];
-
-  for (const token of rawRooms) {
-    const normalized = normalizeRoomToken(token);
-    const found = allRooms.find(
-      (r) =>
-        r.code.toLowerCase() === normalized.toLowerCase() ||
-        r.name.toLowerCase().includes(normalized.toLowerCase()) ||
-        r.code.toLowerCase() === token.trim().toLowerCase()
-    );
-    if (found) {
-      if (!matched.some((m) => m.id === found.id)) matched.push(found);
-    } else {
-      unmatched.push(token);
-    }
-  }
-
-  return { matched, unmatched, allRooms };
+  return resolveRoomsBySmartAliases(rawRooms);
 }
 
 function makeActionId(): string {
@@ -323,16 +418,29 @@ function sanitizeAcNote(rawNote: string, normalizedPurpose: string): string {
 
 /**
  * สร้างแผนการดำเนินการ (Preview & Impact Card) โดยยังไม่แก้ไขข้อมูลจริงในฐานข้อมูล
+ * ตรวจสอบสิทธิ์ตามบทบาทอย่างเคร่งครัดในทุกคำสั่ง
  */
 export async function proposeAdminAction(
   toolName: string,
   rawArgs: Record<string, any> | undefined,
   actor: ToolActor
 ): Promise<{ pendingAction?: PendingAdminAction; error?: string; message: string }> {
-  if (!assertStaffActor(actor)) {
+  const role = (actor.role || 'USER').toUpperCase();
+  if (role === 'VIEWER' || role === 'EXECUTIVE') {
     return {
       error: 'FORBIDDEN',
-      message: 'ปฏิเสธสิทธิ์: คำสั่งแก้ไขข้อมูลระบบสงวนสิทธิ์เฉพาะเจ้าหน้าที่ห้องปฏิบัติการและผู้ดูแลระบบเท่านั้นครับ',
+      message: 'ปฏิเสธสิทธิ์: บทบาทนี้ใช้งานได้เฉพาะโหมดสอบถามและวิเคราะห์ข้อมูลเท่านั้นครับ',
+    };
+  }
+
+  if (USER_SCOPED_TOOL_NAMES.has(toolName)) {
+    return proposeUserScopedAction(toolName, rawArgs, actor);
+  }
+
+  if (STAFF_ONLY_TOOL_NAMES.has(toolName) && !assertStaffActor(actor)) {
+    return {
+      error: 'FORBIDDEN',
+      message: 'ปฏิเสธสิทธิ์: คำสั่งนี้สงวนสิทธิ์เฉพาะเจ้าหน้าที่ห้องปฏิบัติการและผู้ดูแลระบบเท่านั้นครับ',
     };
   }
 
@@ -340,49 +448,335 @@ export async function proposeAdminAction(
 
   switch (toolName) {
     case 'propose_batch_ac_logs': {
-      const rawRooms: string[] = Array.isArray(args.rooms) ? args.rooms : [];
-      const dates: string[] = Array.isArray(args.dates)
-        ? args.dates.filter((d: any) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
-        : [];
-      const openTime = typeof args.openTime === 'string' ? args.openTime : '09:00';
-      const closeTime = typeof args.closeTime === 'string' ? args.closeTime : '16:00';
-      const temperature = typeof args.temperature === 'number' ? args.temperature : 24.0;
-      const purpose = normalizeAcPurpose(typeof args.purpose === 'string' ? args.purpose : '');
-      const note = sanitizeAcNote(typeof args.note === 'string' ? args.note : '', purpose);
+      // รองรับทั้งรูปแบบหลายเงื่อนไข (entries[]) และรูปแบบเดี่ยว (rooms + dates)
+      const rawEntries: Array<Record<string, any>> =
+        Array.isArray(args.entries) && args.entries.length > 0 ? args.entries : [args];
 
-      if (rawRooms.length === 0 || dates.length === 0) {
-        return { error: 'INVALID_ARGS', message: 'กรุณาระบุรายชื่อห้องและวันที่ (YYYY-MM-DD) ให้ครบถ้วนครับ' };
+      type ResolvedAcRow = {
+        roomId: string;
+        roomCode: string;
+        dateStr: string;
+        openTime: string;
+        closeTime: string;
+        usageHours: number;
+        temperature: number;
+        purpose: string;
+        note: string | null;
+        sessions: Array<{
+          openTime: string;
+          closeTime: string;
+          hours: number;
+          temperature: number;
+          purpose: string;
+        }>;
+      };
+
+      const mergedByKey = new Map<string, ResolvedAcRow>();
+      const allUnmatched = new Set<string>();
+      const warnings: string[] = [];
+      let usedDefaultPreservationRooms = false;
+
+      for (const entry of rawEntries) {
+        const purpose = normalizeAcPurpose(typeof entry.purpose === 'string' ? entry.purpose : args.purpose);
+        const isPreservation = purpose === 'เปิดเพื่อรักษาอุปกรณ์';
+
+        let rawRooms: string[] = Array.isArray(entry.rooms) && entry.rooms.length > 0
+          ? entry.rooms
+          : Array.isArray(args.rooms) && args.rooms.length > 0
+          ? args.rooms
+          : [];
+
+        if (rawRooms.length === 0 && isPreservation) {
+          rawRooms = [...DEFAULT_AC_PRESERVATION_ROOM_CODES];
+          usedDefaultPreservationRooms = true;
+        }
+
+        const rawDates: string[] = Array.isArray(entry.dates) && entry.dates.length > 0
+          ? entry.dates
+          : Array.isArray(args.dates)
+          ? args.dates
+          : [];
+        const dates = expandSmartDateList(rawDates);
+
+        if (rawRooms.length === 0 || dates.length === 0) {
+          return {
+            error: 'INVALID_ARGS',
+            message: 'กรุณาระบุรายชื่อห้องและวันที่ให้ครบถ้วนครับ (เช่น ห้อง 1/3, CS, EQ วันที่ 2 และ 9 ธ.ค.)',
+          };
+        }
+
+        const openTime =
+          typeof entry.openTime === 'string' && entry.openTime.trim()
+            ? entry.openTime.trim()
+            : typeof args.openTime === 'string' && args.openTime.trim()
+            ? args.openTime.trim()
+            : isPreservation
+            ? '10:00'
+            : '09:00';
+        const closeTime =
+          typeof entry.closeTime === 'string' && entry.closeTime.trim()
+            ? entry.closeTime.trim()
+            : typeof args.closeTime === 'string' && args.closeTime.trim()
+            ? args.closeTime.trim()
+            : isPreservation
+            ? '14:00'
+            : '16:00';
+        const temperature =
+          typeof entry.temperature === 'number'
+            ? entry.temperature
+            : typeof args.temperature === 'number'
+            ? args.temperature
+            : isPreservation
+            ? 22.0
+            : 24.0;
+        const note = sanitizeAcNote(
+          typeof entry.note === 'string' ? entry.note : typeof args.note === 'string' ? args.note : '',
+          purpose
+        );
+
+        const { matched, unmatched, allRooms } = await resolveRoomsByAliases(rawRooms);
+        for (const u of unmatched) allUnmatched.add(u);
+        if (matched.length === 0) {
+          return {
+            error: 'NO_ROOMS',
+            message: `ไม่พบห้องที่ระบุ (${unmatched.join(', ')}) ห้องที่มีในระบบคือ: ${allRooms.map((r) => r.code).join(', ')}`,
+          };
+        }
+
+        const entrySessions =
+          Array.isArray(entry.sessions) && entry.sessions.length > 0
+            ? entry.sessions.map((s: any) => {
+                const sp = normalizeAcPurpose(s.purpose || purpose);
+                const so = s.openTime || openTime;
+                const sc = s.closeTime || closeTime;
+                return {
+                  openTime: so,
+                  closeTime: sc,
+                  hours: calculateUsageHours(so, sc),
+                  temperature: typeof s.temperature === 'number' ? s.temperature : sp === 'เปิดเพื่อรักษาอุปกรณ์' ? 22.0 : temperature,
+                  purpose: sp,
+                };
+              })
+            : [
+                {
+                  openTime,
+                  closeTime,
+                  hours: calculateUsageHours(openTime, closeTime),
+                  temperature,
+                  purpose,
+                },
+              ];
+
+        const entryHours = Math.round(entrySessions.reduce((sum: number, s: any) => sum + (s.hours || 0), 0) * 10) / 10;
+        if (entryHours <= 0) {
+          return { error: 'INVALID_TIME', message: `เวลาปิด (${closeTime}) ต้องมากกว่าเวลาเปิด (${openTime}) ครับ` };
+        }
+
+        for (const dStr of dates) {
+          for (const rm of matched) {
+            const key = `${rm.id}__${dStr}`;
+            const existingRow = mergedByKey.get(key);
+            if (!existingRow) {
+              const sortedSessions = [...entrySessions].sort((a, b) => a.openTime.localeCompare(b.openTime));
+              mergedByKey.set(key, {
+                roomId: rm.id,
+                roomCode: rm.code,
+                dateStr: dStr,
+                openTime: sortedSessions[0].openTime,
+                closeTime: sortedSessions[sortedSessions.length - 1].closeTime,
+                usageHours: entryHours,
+                temperature: sortedSessions[0].temperature,
+                purpose: sortedSessions[0].purpose,
+                note: note || null,
+                sessions: sortedSessions,
+              });
+            } else {
+              // รวมหลายช่วงเวลาในวันและห้องเดียวกันเข้า sessionsJson เดียวกัน
+              const combinedSessions = [...existingRow.sessions, ...entrySessions].sort((a, b) =>
+                a.openTime.localeCompare(b.openTime)
+              );
+              const mergedHours =
+                Math.round(combinedSessions.reduce((sum, s) => sum + (s.hours || 0), 0) * 10) / 10;
+              const mergedNote = [existingRow.note, note].filter(Boolean).join(', ') || null;
+              mergedByKey.set(key, {
+                ...existingRow,
+                openTime: combinedSessions[0].openTime,
+                closeTime: combinedSessions[combinedSessions.length - 1].closeTime,
+                usageHours: mergedHours,
+                note: mergedNote,
+                sessions: combinedSessions,
+              });
+            }
+          }
+        }
       }
 
-      const { matched, unmatched, allRooms } = await resolveRoomsByAliases(rawRooms);
-      if (matched.length === 0) {
+      const records = Array.from(mergedByKey.values()).sort((a, b) =>
+        a.dateStr === b.dateStr ? a.roomCode.localeCompare(b.roomCode) : a.dateStr.localeCompare(b.dateStr)
+      );
+
+      if (records.length === 0) {
+        return { error: 'EMPTY', message: 'ไม่พบรายการเปิด-ปิดแอร์ที่จะบันทึกครับ' };
+      }
+
+      const uniqueRoomIds = Array.from(new Set(records.map((r) => r.roomId)));
+      const uniqueDates = Array.from(new Set(records.map((r) => r.dateStr)));
+      const dateObjs = uniqueDates.map((d) => {
+        const [y, m, day] = d.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, day, 0, 0, 0, 0));
+      });
+
+      const existingCount = await prisma.acOperationLog.count({
+        where: {
+          roomId: { in: uniqueRoomIds },
+          date: { in: dateObjs },
+        },
+      });
+
+      if (usedDefaultPreservationRooms) {
+        warnings.push(
+          `ไม่ได้ระบุชื่อห้อง ระบบเลือกชุดเปิดเพื่อรักษาอุปกรณ์ประจำ 4 ห้อง (${DEFAULT_AC_PRESERVATION_ROOM_CODES.join(', ')}) ให้โดยอัตโนมัติ — พิมพ์แก้ชื่อห้องได้ก่อนยืนยัน`
+        );
+      }
+      if (allUnmatched.size > 0) {
+        warnings.push(`ไม่พบห้องในระบบ: ${Array.from(allUnmatched).join(', ')}`);
+      }
+      if (existingCount > 0) {
+        warnings.push(`พบข้อมูลเดิมอยู่แล้ว ${existingCount} รายการ — การยืนยันจะอัปเดตทับรายการเดิม`);
+      }
+
+      const totalHoursAll = Math.round(records.reduce((s, r) => s + r.usageHours, 0) * 10) / 10;
+      const uniqueRoomCodes = Array.from(new Set(records.map((r) => r.roomCode)));
+
+      // สรุปกลุ่มตาม (วันที่ + ช่วงเวลา + วัตถุประสงค์) เพื่อแสดงบน Preview Card ให้อ่านง่ายสุดๆ
+      const groupLines: string[] = [];
+      const groupMap = new Map<string, string[]>();
+      for (const r of records) {
+        const sessSummary = r.sessions
+          .map((s) => `${s.openTime}-${s.closeTime} น. (${s.temperature}°C • ${s.purpose})`)
+          .join(' + ');
+        const gKey = `${formatThaiShortDate(r.dateStr)} | ${sessSummary}${r.note ? ` [${r.note}]` : ''}`;
+        const list = groupMap.get(gKey) || [];
+        list.push(r.roomCode);
+        groupMap.set(gKey, list);
+      }
+      for (const [k, rms] of groupMap.entries()) {
+        groupLines.push(`${k} → ${rms.join(', ')}`);
+      }
+
+      const pendingAction: PendingAdminAction = {
+        actionId: makeActionId(),
+        actionType: 'BATCH_LOG_AC',
+        title: `บันทึกเปิด–ปิดแอร์ (${records.length} รายการ)`,
+        summary: `${uniqueRoomCodes.length} ห้อง • ${uniqueDates.length} วัน • รวม ${totalHoursAll} ชั่วโมง`,
+        severity: records.length >= 10 ? 'MEDIUM' : 'LOW',
+        impactCount: records.length,
+        details: [
+          { label: 'ห้องทั้งหมด', value: uniqueRoomCodes.join(', '), highlight: true },
+          { label: 'วันที่', value: uniqueDates.map(formatThaiShortDate).join(', ') },
+          { label: 'สรุปรายละเอียดแต่ละชุด', value: groupLines.slice(0, 6).join(' | ') + (groupLines.length > 6 ? ` (+อีก ${groupLines.length - 6} ชุด)` : '') },
+          { label: 'ยอดรวมชั่วโมงทั้งหมด', value: `${totalHoursAll} ชั่วโมง` },
+        ],
+        warnings: warnings.length > 0 ? warnings : undefined,
+        payload: {
+          records: records.map((r) => ({
+            roomId: r.roomId,
+            roomCode: r.roomCode,
+            dateStr: r.dateStr,
+            openTime: r.openTime,
+            closeTime: r.closeTime,
+            usageHours: r.usageHours,
+            temperature: r.temperature,
+            purpose: r.purpose,
+            note: r.note,
+            sessionsJson: JSON.stringify(r.sessions),
+          })),
+          roomCodes: uniqueRoomCodes,
+          dates: uniqueDates,
+        },
+        createdAt: Date.now(),
+      };
+
+      return { pendingAction, message: `เตรียมรายการบันทึกแอร์ ${records.length} รายการเรียบร้อย กรุณาตรวจสอบการ์ดยืนยัน` };
+    }
+
+    case 'propose_delete_ac_logs': {
+      const rawRooms: string[] = Array.isArray(args.rooms) && args.rooms.length > 0 ? args.rooms : ['ALL_LABS'];
+      const dates = expandSmartDateList(Array.isArray(args.dates) ? args.dates : []);
+      if (dates.length === 0) {
+        return { error: 'INVALID_DATES', message: 'กรุณาระบุวันที่ของบันทึกแอร์ที่ต้องการลบครับ' };
+      }
+
+      const { matched } = await resolveRoomsByAliases(rawRooms);
+      const dateObjs = dates.map((d) => {
+        const [y, m, day] = d.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, day, 0, 0, 0, 0));
+      });
+
+      const foundLogs = await prisma.acOperationLog.findMany({
+        where: {
+          date: { in: dateObjs },
+          ...(matched.length > 0 ? { roomId: { in: matched.map((r) => r.id) } } : {}),
+        },
+        include: { room: { select: { code: true } } },
+        orderBy: [{ date: 'asc' }, { room: { code: 'asc' } }],
+        take: 100,
+      });
+
+      if (foundLogs.length === 0) {
         return {
-          error: 'NO_ROOMS',
-          message: `ไม่พบห้องที่ระบุ (${unmatched.join(', ')}) ห้องที่มีในระบบคือ: ${allRooms.map((r) => r.code).join(', ')}`,
+          error: 'NOT_FOUND',
+          message: `ไม่พบบันทึกเปิด-ปิดแอร์ในวันที่ ${dates.map(formatThaiShortDate).join(', ')} ตามเงื่อนไขที่ระบุครับ`,
         };
       }
 
-      const rawSessions = Array.isArray(args.sessions) && args.sessions.length > 0
-        ? args.sessions.map((s: any) => ({
-            openTime: s.openTime || openTime,
-            closeTime: s.closeTime || closeTime,
-            hours: calculateUsageHours(s.openTime || openTime, s.closeTime || closeTime),
-            temperature: typeof s.temperature === 'number' ? s.temperature : temperature,
-            purpose: normalizeAcPurpose(s.purpose || purpose),
-          }))
-        : [
-            {
-              openTime,
-              closeTime,
-              hours: calculateUsageHours(openTime, closeTime),
-              temperature,
-              purpose,
-            },
-          ];
+      const targets = foundLogs.map((l) => ({
+        id: l.id,
+        roomCode: l.room.code,
+        dateStr: l.date.toISOString().slice(0, 10),
+        timeRange: `${l.openTime || '-'}-${l.closeTime || '-'}`,
+        usageHours: l.usageHours,
+      }));
 
-      const totalHoursPerRoomDay = Math.round(rawSessions.reduce((sum: number, s: any) => sum + (s.hours || 0), 0) * 10) / 10;
-      if (totalHoursPerRoomDay <= 0) {
-        return { error: 'INVALID_TIME', message: 'เวลาปิดต้องมากกว่าเวลาเปิดครับ' };
+      const pendingAction: PendingAdminAction = {
+        actionId: makeActionId(),
+        actionType: 'DELETE_AC_LOGS',
+        title: `ลบบันทึกเปิด–ปิดแอร์ (${targets.length} รายการ)`,
+        summary: `ลบข้อมูลแอร์ถาวรจำนวน ${targets.length} รายการ`,
+        severity: 'HIGH',
+        impactCount: targets.length,
+        details: [
+          { label: 'จำนวนที่จะลบ', value: `${targets.length} รายการ`, highlight: true },
+          {
+            label: 'รายการที่ถูกลบ',
+            value:
+              targets
+                .slice(0, 6)
+                .map((t) => `${t.roomCode} (${formatThaiShortDate(t.dateStr)} ${t.timeRange})`)
+                .join(', ') + (targets.length > 6 ? ` และอีก ${targets.length - 6} รายการ` : ''),
+          },
+        ],
+        warnings: ['การลบจะนำบันทึกเปิด–ปิดแอร์เหล่านี้ออกจากฐานข้อมูลและรายงานประจำเดือนทันที'],
+        payload: { targets },
+        createdAt: Date.now(),
+      };
+
+      return { pendingAction, message: `พบบันทึกแอร์ที่จะลบ ${targets.length} รายการ กรุณาตรวจสอบและยืนยันครับ` };
+    }
+
+    case 'propose_sync_ac_from_bookings': {
+      const dates = expandSmartDateList(Array.isArray(args.dates) ? args.dates : []);
+      const temperature = typeof args.temperature === 'number' ? args.temperature : 24.0;
+      if (dates.length === 0) {
+        return { error: 'INVALID_DATES', message: 'กรุณาระบุวันที่หรือช่วงวันที่ที่ต้องการดึงจากตารางจองห้องครับ' };
+      }
+
+      let roomIdsFilter: string[] | undefined;
+      if (Array.isArray(args.rooms) && args.rooms.length > 0) {
+        const resolved = await resolveRoomsByAliases(args.rooms);
+        if (resolved.matched.length > 0) {
+          roomIdsFilter = resolved.matched.map((r) => r.id);
+        }
       }
 
       const dateObjs = dates.map((d) => {
@@ -390,53 +784,115 @@ export async function proposeAdminAction(
         return new Date(Date.UTC(y, m - 1, day, 0, 0, 0, 0));
       });
 
+      const approvedBookings = await prisma.roomBooking.findMany({
+        where: {
+          bookingDate: { in: dateObjs },
+          status: 'APPROVED',
+          ...(roomIdsFilter ? { roomId: { in: roomIdsFilter } } : {}),
+        },
+        include: { room: { select: { id: true, code: true } } },
+        orderBy: [{ bookingDate: 'asc' }, { startTime: 'asc' }],
+        take: 120,
+      });
+
+      if (approvedBookings.length === 0) {
+        const dateLabel =
+          dates.length > 5
+            ? `${formatThaiShortDate(dates[0])} ถึง ${formatThaiShortDate(dates[dates.length - 1])} (${dates.length} วัน)`
+            : dates.map(formatThaiShortDate).join(', ');
+        return {
+          error: 'NO_BOOKINGS',
+          message: `ไม่พบรายการจองห้องที่อนุมัติแล้ว (APPROVED) ในวันที่ ${dateLabel} ครับ`,
+        };
+      }
+
+      const byRoomDate = new Map<
+        string,
+        {
+          roomId: string;
+          roomCode: string;
+          dateStr: string;
+          sessions: Array<{ openTime: string; closeTime: string; hours: number; temperature: number; purpose: string }>;
+          titles: string[];
+        }
+      >();
+
+      for (const b of approvedBookings) {
+        const dStr = b.bookingDate.toISOString().slice(0, 10);
+        const key = `${b.roomId}__${dStr}`;
+        const hours = calculateUsageHours(b.startTime, b.endTime);
+        if (hours <= 0) continue;
+        const entry = byRoomDate.get(key) || {
+          roomId: b.roomId,
+          roomCode: b.room.code,
+          dateStr: dStr,
+          sessions: [],
+          titles: [],
+        };
+        entry.sessions.push({
+          openTime: b.startTime,
+          closeTime: b.endTime,
+          hours,
+          temperature,
+          purpose: b.purpose || 'การเรียนการสอน',
+        });
+        if (b.title && !entry.titles.includes(b.title)) entry.titles.push(b.title);
+        byRoomDate.set(key, entry);
+      }
+
+      const records = Array.from(byRoomDate.values()).map((g) => {
+        const sorted = [...g.sessions].sort((a, b) => a.openTime.localeCompare(b.openTime));
+        const totalHrs = Math.round(sorted.reduce((sum, s) => sum + s.hours, 0) * 10) / 10;
+        return {
+          roomId: g.roomId,
+          roomCode: g.roomCode,
+          dateStr: g.dateStr,
+          openTime: sorted[0].openTime,
+          closeTime: sorted[sorted.length - 1].closeTime,
+          usageHours: totalHrs,
+          temperature,
+          purpose: sorted[0].purpose,
+          note: g.titles.slice(0, 2).join(', ') || null,
+          sessionsJson: JSON.stringify(sorted),
+        };
+      });
+
       const existingCount = await prisma.acOperationLog.count({
         where: {
-          roomId: { in: matched.map((r) => r.id) },
+          roomId: { in: Array.from(new Set(records.map((r) => r.roomId))) },
           date: { in: dateObjs },
         },
       });
 
-      const impactCount = matched.length * dates.length;
-      const warnings: string[] = [];
-      if (unmatched.length > 0) {
-        warnings.push(`ไม่พบห้องในระบบ: ${unmatched.join(', ')} (ระบบข้ามห้องนี้ให้ หรือพิมพ์ระบุชื่อห้องแทนได้ครับ)`);
-      }
-      if (existingCount > 0) {
-        warnings.push(`พบข้อมูลเดิมอยู่แล้ว ${existingCount} รายการ — การยืนยันจะอัปเดตทับรายการเดิม`);
-      }
-
+      const totalHours = Math.round(records.reduce((s, r) => s + r.usageHours, 0) * 10) / 10;
       const pendingAction: PendingAdminAction = {
         actionId: makeActionId(),
-        actionType: 'BATCH_LOG_AC',
-        title: `บันทึกเปิด–ปิดแอร์แบบกลุ่ม (${impactCount} รายการ)`,
-        summary: `บันทึก ${matched.length} ห้อง × ${dates.length} วัน รวม ${Math.round(totalHoursPerRoomDay * impactCount * 10) / 10} ชั่วโมง`,
-        severity: impactCount >= 10 ? 'MEDIUM' : 'LOW',
-        impactCount,
+        actionType: 'SYNC_AC_FROM_BOOKINGS',
+        title: `ซิงก์บันทึกแอร์จากตารางจองห้อง (${records.length} รายการ)`,
+        summary: `ดึงจากตารางจองห้องที่อนุมัติแล้ว ${approvedBookings.length} รอบ รวม ${totalHours} ชั่วโมง (${temperature}°C)`,
+        severity: existingCount > 0 ? 'MEDIUM' : 'LOW',
+        impactCount: records.length,
         details: [
-          { label: 'ห้องที่บันทึก', value: matched.map((r) => r.code).join(', '), highlight: true },
-          { label: 'วันที่', value: dates.join(', ') },
-          { label: 'ช่วงเวลา', value: `${openTime} - ${closeTime} น. (${totalHoursPerRoomDay} ชม./วัน)` },
-          { label: 'อุณหภูมิ / วัตถุประสงค์', value: `${temperature}°C • ${purpose}${note ? ` (${note})` : ''}` },
-          { label: 'ยอดรวมชั่วโมงทั้งหมด', value: `${Math.round(totalHoursPerRoomDay * impactCount * 10) / 10} ชั่วโมง` },
+          { label: 'วันที่ซิงก์', value: Array.from(new Set(records.map((r) => r.dateStr))).map(formatThaiShortDate).join(', '), highlight: true },
+          { label: 'ห้องที่มีการใช้งาน', value: Array.from(new Set(records.map((r) => r.roomCode))).join(', ') },
+          {
+            label: 'ตัวอย่างรอบที่ดึงมา',
+            value: records
+              .slice(0, 5)
+              .map((r) => `${r.roomCode} ${formatThaiShortDate(r.dateStr)} (${r.openTime}-${r.closeTime})`)
+              .join(' | '),
+          },
+          { label: 'ชั่วโมงรวมทั้งหมด', value: `${totalHours} ชั่วโมง` },
         ],
-        warnings: warnings.length > 0 ? warnings : undefined,
-        payload: {
-          roomIds: matched.map((r) => r.id),
-          roomCodes: matched.map((r) => r.code),
-          dates,
-          openTime,
-          closeTime,
-          usageHours: totalHoursPerRoomDay,
-          temperature,
-          purpose,
-          note: note || null,
-          sessionsJson: JSON.stringify(rawSessions),
-        },
+        warnings:
+          existingCount > 0
+            ? [`พบข้อมูลแอร์เดิมอยู่แล้ว ${existingCount} รายการในวันดังกล่าว — การยืนยันจะอัปเดตทับรายการเดิม`]
+            : undefined,
+        payload: { records },
         createdAt: Date.now(),
       };
 
-      return { pendingAction, message: `เตรียมรายการบันทึกแอร์ ${impactCount} รายการเรียบร้อย กรุณาตรวจสอบการ์ดยืนยัน` };
+      return { pendingAction, message: `ดึงตารางจองห้องมาเตรียมบันทึกแอร์ ${records.length} รายการเรียบร้อยครับ` };
     }
 
     case 'propose_manage_holiday': {
@@ -478,6 +934,20 @@ export async function proposeAdminAction(
     }
 
     case 'propose_review_approvals': {
+      if (!isTeacherOrApproverActor(actor)) {
+        return {
+          error: 'FORBIDDEN',
+          message: 'ปฏิเสธสิทธิ์: การพิจารณาอนุมัติคำขอสงวนสิทธิ์เฉพาะอาจารย์ ผู้อนุมัติ เจ้าหน้าที่ และผู้ดูแลระบบเท่านั้นครับ',
+        };
+      }
+      const allowedScopes = getEffectiveScopes(actor);
+      if (allowedScopes.length === 0) {
+        return {
+          error: 'NO_APPROVAL_SCOPE',
+          message: 'บัญชีของคุณยังไม่ได้รับมอบหมายขอบเขตการอนุมัติ (approvalScopes) กรุณาติดต่อผู้ดูแลระบบครับ',
+        };
+      }
+
       const decision = String(args.decision || 'APPROVE').toUpperCase() === 'REJECT' ? 'REJECT' : 'APPROVE';
       const entityType = String(args.entityType || 'ALL').toUpperCase();
       const codes: string[] = Array.isArray(args.referenceCodes)
@@ -490,32 +960,47 @@ export async function proposeAdminAction(
       }
 
       const codeFilter = codes.length > 0 ? { in: codes } : undefined;
+      // สำหรับ TEACHER (ที่ไม่ใช่ ADMIN/OFFICER/APPROVER) กรองเฉพาะคำขอในรายวิชาที่ตนสอนหรือระบุชื่ออาจารย์
+      const teacherCourseScope =
+        role === 'TEACHER'
+          ? {
+              OR: [
+                { advisorName: { contains: actor.name, mode: 'insensitive' as const } },
+                { course: { instructorName: { contains: actor.name, mode: 'insensitive' as const } } },
+              ],
+            }
+          : {};
+
+      const canBorrow = allowedScopes.includes('BORROW') && (entityType === 'ALL' || entityType === 'BORROW');
+      const canReq = allowedScopes.includes('REQUISITION') && (entityType === 'ALL' || entityType === 'REQUISITION');
+      const canRoom = allowedScopes.includes('ROOM') && (entityType === 'ALL' || entityType === 'ROOM');
+      const canPractice = allowedScopes.includes('PRACTICE') && (entityType === 'ALL' || entityType === 'PRACTICE');
 
       const [borrows, requisitions, rooms, practices] = await Promise.all([
-        entityType === 'ALL' || entityType === 'BORROW'
+        canBorrow
           ? prisma.borrowRequest.findMany({
-              where: { status: 'PENDING', ...(codeFilter ? { requestNumber: codeFilter } : {}) },
+              where: { status: 'PENDING', ...teacherCourseScope, ...(codeFilter ? { requestNumber: codeFilter } : {}) },
               include: { user: { select: { name: true } } },
               take: 30,
             })
           : [],
-        entityType === 'ALL' || entityType === 'REQUISITION'
+        canReq
           ? prisma.requisitionRequest.findMany({
-              where: { status: 'PENDING', ...(codeFilter ? { requestNumber: codeFilter } : {}) },
+              where: { status: 'PENDING', ...teacherCourseScope, ...(codeFilter ? { requestNumber: codeFilter } : {}) },
               include: { user: { select: { name: true } } },
               take: 30,
             })
           : [],
-        entityType === 'ALL' || entityType === 'ROOM'
+        canRoom
           ? prisma.roomBooking.findMany({
-              where: { status: 'PENDING', ...(codeFilter ? { bookingNumber: codeFilter } : {}) },
+              where: { status: 'PENDING', ...teacherCourseScope, ...(codeFilter ? { bookingNumber: codeFilter } : {}) },
               include: { user: { select: { name: true } }, room: { select: { code: true } } },
               take: 30,
             })
           : [],
-        entityType === 'ALL' || entityType === 'PRACTICE'
+        canPractice
           ? prisma.practiceBooking.findMany({
-              where: { status: 'PENDING', ...(codeFilter ? { bookingNumber: codeFilter } : {}) },
+              where: { status: 'PENDING', ...teacherCourseScope, ...(codeFilter ? { bookingNumber: codeFilter } : {}) },
               include: { user: { select: { name: true } } },
               take: 30,
             })
@@ -554,15 +1039,31 @@ export async function proposeAdminAction(
     }
 
     case 'propose_overdue_reminders': {
+      if (!isTeacherOrApproverActor(actor)) {
+        return {
+          error: 'FORBIDDEN',
+          message: 'ปฏิเสธสิทธิ์: การส่งแจ้งเตือนทวงคืนพัสดุสงวนสิทธิ์เฉพาะอาจารย์ ผู้อนุมัติ เจ้าหน้าที่ และผู้ดูแลระบบเท่านั้นครับ',
+        };
+      }
       const requestNumbers: string[] = Array.isArray(args.requestNumbers)
         ? args.requestNumbers.map((x: any) => String(x).trim()).filter(Boolean)
         : [];
       const now = new Date();
+      const teacherScope =
+        role === 'TEACHER'
+          ? {
+              OR: [
+                { advisorName: { contains: actor.name, mode: 'insensitive' as const } },
+                { course: { instructorName: { contains: actor.name, mode: 'insensitive' as const } } },
+              ],
+            }
+          : {};
 
       const overdue = await prisma.borrowRequest.findMany({
         where: {
           status: 'BORROWED',
           expectedReturnDate: { lt: now },
+          ...teacherScope,
           ...(requestNumbers.length > 0 ? { requestNumber: { in: requestNumbers } } : {}),
         },
         include: {
@@ -608,15 +1109,13 @@ export async function proposeAdminAction(
 
     case 'propose_room_booking': {
       const rawRooms: string[] = Array.isArray(args.rooms) ? args.rooms : [];
-      const dates: string[] = Array.isArray(args.dates)
-        ? args.dates.filter((d: any) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
-        : [];
+      const dates: string[] = expandSmartDateList(Array.isArray(args.dates) ? args.dates : []);
       const startTime = typeof args.startTime === 'string' ? args.startTime : '';
       const endTime = typeof args.endTime === 'string' ? args.endTime : '';
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const purpose = typeof args.purpose === 'string' && args.purpose.trim() ? args.purpose.trim() : 'การเรียนการสอน';
       const attendeesCount = typeof args.attendeesCount === 'number' ? args.attendeesCount : 10;
-      const autoApprove = args.autoApprove !== false;
+      const autoApprove = assertStaffActor(actor) && args.autoApprove !== false;
 
       if (rawRooms.length === 0 || dates.length === 0 || !startTime || !endTime || !title) {
         return { error: 'INVALID_ARGS', message: 'กรุณาระบุห้อง, วันที่, ช่วงเวลา และหัวข้อการใช้ห้องให้ครบถ้วนครับ' };
@@ -644,7 +1143,11 @@ export async function proposeAdminAction(
           });
           for (const c of conflicts) {
             if (startTime < c.endTime && endTime > c.startTime) {
-              warnings.push(`เวลาชน: ${rm.code} วันที่ ${dStr} มี "${c.title}" (${c.startTime}-${c.endTime}) อยู่แล้ว`);
+              warnings.push(
+                assertStaffActor(actor)
+                  ? `เวลาชน: ${rm.code} วันที่ ${dStr} มี "${c.title}" (${c.startTime}-${c.endTime}) อยู่แล้ว`
+                  : `เวลาชน: ${rm.code} วันที่ ${dStr} ช่วง ${c.startTime}-${c.endTime} น. มีผู้จองใช้งานแล้ว`
+              );
             }
           }
         }
@@ -662,6 +1165,12 @@ export async function proposeAdminAction(
           },
           select: { id: true, code: true, name: true, instructorName: true },
         });
+        if (course && role === 'USER') {
+          const enrollCheck = await validateStudentCourseEnrollment({ userId: actor.id, courseId: course.id });
+          if (!enrollCheck.ok) {
+            return { error: 'NOT_ENROLLED', message: COURSE_ENROLLMENT_FORBIDDEN_MESSAGE };
+          }
+        }
       }
 
       const impactCount = matched.length * dates.length;
@@ -1074,10 +1583,16 @@ export async function proposeAdminAction(
 function getActionSuggestedLinks(actionType: AdminActionType): SuggestedLink[] {
   const map: Record<AdminActionType, SuggestedLink[]> = {
     BATCH_LOG_AC: [{ label: 'เปิดดูตารางแอร์', href: '/air-conditioning' }],
+    DELETE_AC_LOGS: [{ label: 'เปิดดูตารางแอร์', href: '/air-conditioning' }],
+    SYNC_AC_FROM_BOOKINGS: [{ label: 'เปิดดูตารางแอร์', href: '/air-conditioning' }],
     MANAGE_HOLIDAY: [{ label: 'เปิดดูตารางแอร์/วันหยุด', href: '/air-conditioning' }],
     REVIEW_APPROVALS: [{ label: 'ศูนย์อนุมัติคำขอ', href: '/approvals' }],
     SEND_OVERDUE_REMINDERS: [{ label: 'รายการยืม-คืน', href: '/borrow' }],
     CREATE_ROOM_BOOKING: [{ label: 'ปฏิทินห้องแล็บ', href: '/schedule' }],
+    CREATE_PRACTICE_BOOKING: [{ label: 'รอบฝึกทักษะปฏิบัติการ', href: '/practice' }],
+    CREATE_BORROW_REQUISITION: [{ label: 'รายการยืม-คืนของฉัน', href: '/borrow' }],
+    REPORT_ISSUE: [{ label: 'แจ้งอุปกรณ์ชำรุด', href: '/maintenance/report' }],
+    CANCEL_MY_REQUEST: [{ label: 'ติดตามคำขอของฉัน', href: '/borrow' }],
     TOGGLE_PRACTICE_SLOT: [{ label: 'จัดการรอบฝึกทักษะ', href: '/practice' }],
     SEND_BROADCAST: [{ label: 'ตั้งค่าการแจ้งเตือน', href: '/settings/notifications' }],
     UPDATE_ISSUE_REPORT: [{ label: 'จัดการซ่อมบำรุง', href: '/maintenance' }],
@@ -1087,8 +1602,28 @@ function getActionSuggestedLinks(actionType: AdminActionType): SuggestedLink[] {
   return map[actionType] || [];
 }
 
+const STAFF_ONLY_ACTION_TYPES = new Set<AdminActionType>([
+  'BATCH_LOG_AC',
+  'DELETE_AC_LOGS',
+  'SYNC_AC_FROM_BOOKINGS',
+  'MANAGE_HOLIDAY',
+  'TOGGLE_PRACTICE_SLOT',
+  'SEND_BROADCAST',
+  'UPDATE_ISSUE_REPORT',
+  'MANAGE_COURSE_ENROLLMENT',
+  'ADJUST_STOCK_LOT',
+]);
+
+const USER_SCOPED_ACTION_TYPES = new Set<AdminActionType>([
+  'CREATE_PRACTICE_BOOKING',
+  'CREATE_BORROW_REQUISITION',
+  'REPORT_ISSUE',
+  'CANCEL_MY_REQUEST',
+]);
+
 /**
  * ดำเนินการจริงลงฐานข้อมูลเมื่อผู้ใช้กดยืนยันบน Preview & Impact Card
+ * บังคับตรวจสอบสิทธิ์ RBAC ซ้ำทุกครั้งก่อนเขียนลง DB
  */
 export async function executeConfirmedAdminAction(
   pendingAction: PendingAdminAction,
@@ -1099,10 +1634,32 @@ export async function executeConfirmedAdminAction(
   executionResult?: { success: boolean; referenceCode?: string; viewUrl?: string };
   suggestedLinks?: SuggestedLink[];
 }> {
-  if (!assertStaffActor(actor)) {
+  const role = (actor.role || 'USER').toUpperCase();
+  if (role === 'VIEWER' || role === 'EXECUTIVE') {
+    return {
+      success: false,
+      replyText: '❌ ปฏิเสธการดำเนินการ: บทบาทนี้ไม่ได้รับอนุญาตให้แก้ไขข้อมูลในระบบครับ',
+    };
+  }
+
+  if (USER_SCOPED_ACTION_TYPES.has(pendingAction.actionType)) {
+    return executeConfirmedUserScopedAction(pendingAction, actor);
+  }
+
+  if (STAFF_ONLY_ACTION_TYPES.has(pendingAction.actionType) && !assertStaffActor(actor)) {
     return {
       success: false,
       replyText: '❌ ปฏิเสธการดำเนินการ: เฉพาะเจ้าหน้าที่ห้องปฏิบัติการและผู้ดูแลระบบเท่านั้นที่มีสิทธิ์ยืนยันคำสั่งนี้ครับ',
+    };
+  }
+
+  if (
+    (pendingAction.actionType === 'REVIEW_APPROVALS' || pendingAction.actionType === 'SEND_OVERDUE_REMINDERS') &&
+    !isTeacherOrApproverActor(actor)
+  ) {
+    return {
+      success: false,
+      replyText: '❌ ปฏิเสธการดำเนินการ: สงวนสิทธิ์เฉพาะอาจารย์ ผู้อนุมัติ เจ้าหน้าที่ และผู้ดูแลระบบเท่านั้นครับ',
     };
   }
 
@@ -1110,10 +1667,85 @@ export async function executeConfirmedAdminAction(
 
   try {
     switch (pendingAction.actionType) {
-      case 'BATCH_LOG_AC': {
+      case 'BATCH_LOG_AC':
+      case 'SYNC_AC_FROM_BOOKINGS': {
+        const isSync = pendingAction.actionType === 'SYNC_AC_FROM_BOOKINGS';
+        const records: Array<{
+          roomId: string;
+          roomCode: string;
+          dateStr: string;
+          openTime: string;
+          closeTime: string;
+          usageHours: number;
+          temperature: number;
+          purpose: string;
+          note: string | null;
+          sessionsJson: string;
+        }> = Array.isArray(p.records) ? p.records : [];
+
+        let savedCount = 0;
+
+        if (records.length > 0) {
+          await prisma.$transaction(async (tx) => {
+            for (const rec of records) {
+              const [y, m, d] = rec.dateStr.split('-').map(Number);
+              const recordDate = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+              await tx.acOperationLog.upsert({
+                where: { roomId_date: { roomId: rec.roomId, date: recordDate } },
+                update: {
+                  openTime: rec.openTime,
+                  closeTime: rec.closeTime,
+                  usageHours: rec.usageHours,
+                  temperature: rec.temperature,
+                  purpose: rec.purpose,
+                  sessionsJson: rec.sessionsJson,
+                  recordedById: actor.id,
+                  recordedName: actor.name,
+                  note: rec.note || null,
+                },
+                create: {
+                  roomId: rec.roomId,
+                  date: recordDate,
+                  openTime: rec.openTime,
+                  closeTime: rec.closeTime,
+                  usageHours: rec.usageHours,
+                  temperature: rec.temperature,
+                  purpose: rec.purpose,
+                  sessionsJson: rec.sessionsJson,
+                  recordedById: actor.id,
+                  recordedName: actor.name,
+                  note: rec.note || null,
+                },
+              });
+              savedCount += 1;
+            }
+          });
+
+          const roomCodes = Array.from(new Set(records.map((r) => r.roomCode)));
+          const dates = Array.from(new Set(records.map((r) => r.dateStr)));
+          const totalHrs = Math.round(records.reduce((s, r) => s + (r.usageHours || 0), 0) * 10) / 10;
+
+          await logActivity({
+            userId: actor.id,
+            userName: actor.name,
+            userRole: actor.role,
+            action: 'UPDATE',
+            entityType: 'SYSTEM',
+            entityTitle: `${isSync ? 'ซิงก์บันทึกแอร์จากตารางห้องผ่าน AI' : 'บันทึกการเปิด-ปิดแอร์ผ่าน AI'} (${savedCount} รายการ)`,
+            details: `${roomCodes.join(', ')} วันที่ ${dates.join(', ')} (รวม ${totalHrs} ชม.)`,
+          });
+
+          return {
+            success: true,
+            replyText: `✅ **${isSync ? 'ซิงก์บันทึกแอร์จากตารางจองห้อง' : 'บันทึกการเปิด–ปิดแอร์'}สำเร็จ ${savedCount} รายการ!**\n• ห้อง: ${roomCodes.join(', ')}\n• วันที่: ${dates.map(formatThaiShortDate).join(', ')}\n• ชั่วโมงรวมทั้งหมด: **${totalHrs} ชั่วโมง**`,
+            executionResult: { success: true, viewUrl: '/air-conditioning' },
+            suggestedLinks: getActionSuggestedLinks(pendingAction.actionType),
+          };
+        }
+
+        // รองรับ payload รุ่นเดิม (legacy flat)
         const roomIds: string[] = p.roomIds || [];
         const dates: string[] = p.dates || [];
-        let savedCount = 0;
 
         await prisma.$transaction(async (tx) => {
           for (const dStr of dates) {
@@ -1170,6 +1802,31 @@ export async function executeConfirmedAdminAction(
         };
       }
 
+      case 'DELETE_AC_LOGS': {
+        const targets: Array<{ id: string; roomCode: string; dateStr: string }> = p.targets || [];
+        const ids = targets.map((t) => t.id).filter(Boolean);
+        const del = await prisma.acOperationLog.deleteMany({
+          where: { id: { in: ids } },
+        });
+
+        await logActivity({
+          userId: actor.id,
+          userName: actor.name,
+          userRole: actor.role,
+          action: 'DELETE',
+          entityType: 'SYSTEM',
+          entityTitle: `ลบบันทึกการเปิด-ปิดแอร์ผ่าน AI (${del.count} รายการ)`,
+          details: targets.map((t) => `${t.roomCode}:${t.dateStr}`).join(', ').slice(0, 300),
+        });
+
+        return {
+          success: true,
+          replyText: `🗑️ **ลบบันทึกเปิด–ปิดแอร์สำเร็จ ${del.count} รายการแล้วครับ**`,
+          executionResult: { success: true, viewUrl: '/air-conditioning' },
+          suggestedLinks: getActionSuggestedLinks('DELETE_AC_LOGS'),
+        };
+      }
+
       case 'MANAGE_HOLIDAY': {
         if (p.action === 'DELETE') {
           await prisma.customHoliday.delete({ where: { dateStr: p.dateStr } });
@@ -1200,7 +1857,14 @@ export async function executeConfirmedAdminAction(
       }
 
       case 'REVIEW_APPROVALS': {
-        const targets: Array<{ type: string; id: string; code: string; userId: string }> = p.targets || [];
+        const targets: Array<{ type: 'BORROW' | 'REQUISITION' | 'ROOM' | 'PRACTICE'; id: string; code: string; userId: string }> =
+          (p.targets || []).filter((t: any) => canUserApprove(actor, t.type));
+        if (targets.length === 0) {
+          return {
+            success: false,
+            replyText: '❌ ปฏิเสธการดำเนินการ: คุณไม่มีสิทธิ์อนุมัติรายการในขอบเขตนี้ครับ',
+          };
+        }
         const isApprove = p.decision === 'APPROVE';
         const now = new Date();
 
@@ -1302,6 +1966,7 @@ export async function executeConfirmedAdminAction(
       case 'CREATE_ROOM_BOOKING': {
         const rooms: Array<{ id: string; code: string; name: string }> = p.rooms || [];
         const dates: string[] = p.dates || [];
+        const canAutoApprove = assertStaffActor(actor) && Boolean(p.autoApprove);
         const batchGroupId = rooms.length * dates.length > 1 ? `BATCH-${Date.now()}` : null;
         const baseCount = await prisma.roomBooking.count();
         const createdNumbers: string[] = [];
@@ -1329,8 +1994,8 @@ export async function executeConfirmedAdminAction(
                   attendeesCount: p.attendeesCount || 10,
                   courseId: p.courseId || null,
                   advisorName: p.advisorName || null,
-                  status: p.autoApprove ? 'APPROVED' : 'PENDING',
-                  ...(p.autoApprove ? { approverId: actor.id, approvedAt: now } : {}),
+                  status: canAutoApprove ? 'APPROVED' : 'PENDING',
+                  ...(canAutoApprove ? { approverId: actor.id, approvedAt: now } : {}),
                 },
               });
               createdNumbers.push(`${num} (${rm.code})`);
@@ -1340,6 +2005,23 @@ export async function executeConfirmedAdminAction(
 
         invalidateCache('room-bookings:');
         invalidateCache('dashboard:');
+
+        if (!canAutoApprove) {
+          notifyRoles(['ADMIN', 'OFFICER'], {
+            title: `คำขอจองห้องปฏิบัติการใหม่ [${createdNumbers[0]}]`,
+            message: `${actor.name} ขอจองห้อง (${createdNumbers.join(', ')}) เวลา ${p.startTime}-${p.endTime} น.`,
+            type: 'REQUEST_SUBMITTED',
+            linkUrl: '/approvals',
+          }).catch(() => {});
+          if (p.advisorName) {
+            notifyAdvisorByName(p.advisorName, {
+              title: `คำขอจองห้องปฏิบัติการ [${createdNumbers[0]}]`,
+              message: `${actor.name} ขอจองห้อง (${createdNumbers.join(', ')}) เวลา ${p.startTime}-${p.endTime} น.`,
+              type: 'INSTRUCTOR_ACK',
+              linkUrl: '/approvals',
+            }).catch(() => {});
+          }
+        }
 
         await logActivity({
           userId: actor.id,
@@ -1353,7 +2035,7 @@ export async function executeConfirmedAdminAction(
 
         return {
           success: true,
-          replyText: `🏢 **จองห้องปฏิบัติการสำเร็จ ${createdNumbers.length} รายการ!**\n• รหัส: ${createdNumbers.join(', ')}\n• เวลา: ${p.startTime} - ${p.endTime} น.`,
+          replyText: `🏢 **${canAutoApprove ? 'จองและอนุมัติห้องปฏิบัติการสำเร็จ' : 'ส่งคำขอจองห้องปฏิบัติการเรียบร้อย'} ${createdNumbers.length} รายการ!**\n• รหัส: ${createdNumbers.join(', ')}\n• เวลา: ${p.startTime} - ${p.endTime} น.${canAutoApprove ? '' : '\n• สถานะ: รออนุมัติ (PENDING)'}`,
           executionResult: { success: true, referenceCode: createdNumbers[0], viewUrl: '/schedule' },
           suggestedLinks: getActionSuggestedLinks('CREATE_ROOM_BOOKING'),
         };

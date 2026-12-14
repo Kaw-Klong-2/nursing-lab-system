@@ -26,7 +26,12 @@ export async function PUT(req: Request) {
     const enableForTeachers = Boolean(body.enableForTeachers);
     const enableForStudents = Boolean(body.enableForStudents);
     const enableForExecutives = body.enableForExecutives !== false;
-    const defaultModelMode = body.defaultModelMode === 'deep' ? 'deep' : 'fast';
+    const defaultModelMode =
+      body.defaultModelMode === 'deep'
+        ? 'deep'
+        : body.defaultModelMode === 'fast'
+        ? 'fast'
+        : 'auto';
 
     const updated = await prisma.aiCopilotConfig.upsert({
       where: { id: 'default' },

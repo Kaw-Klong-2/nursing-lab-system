@@ -79,7 +79,7 @@ export default function LabCopilotWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [quickReplies, setQuickReplies] = useState<QuickReplyOption[]>([]);
   const [sessionState, setSessionState] = useState<ChatSessionState | null>(null);
-  const [modelMode, setModelMode] = useState<AiModelMode>('fast');
+  const [modelMode, setModelMode] = useState<AiModelMode>('auto');
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(true);
   const [hasOpenAiFallback, setHasOpenAiFallback] = useState<boolean>(false);
   const [briefing, setBriefing] = useState<DailyBriefingData | null>(null);
@@ -345,7 +345,13 @@ export default function LabCopilotWidget() {
     setMessages((prev) => [...prev, userMsg]);
     if (!confirmAction && !textToSend) setInputText('');
     setIsLoading(true);
-    setStreamingStatus(modelMode === 'deep' ? '🧠 กำลังวิเคราะห์เชิงลึก...' : '⚡ กำลังประมวลผล...');
+    setStreamingStatus(
+      modelMode === 'deep'
+        ? '🧠 กำลังวิเคราะห์เชิงลึก...'
+        : modelMode === 'fast'
+        ? '⚡ กำลังประมวลผล...'
+        : '✨ กำลังวิเคราะห์คำสั่งอัตโนมัติ...'
+    );
     setStreamingText('');
 
     try {
@@ -526,8 +532,19 @@ export default function LabCopilotWidget() {
             </div>
 
             <div className="flex items-center gap-1">
-              {/* สวิตช์โหมดเร็ว / คิดลึก */}
+              {/* สวิตช์โหมด อัตโนมัติ / เร็ว / คิดลึก */}
               <div className="flex items-center bg-black/20 rounded-lg p-0.5 mr-1">
+                <button
+                  type="button"
+                  onClick={() => setModelMode('auto')}
+                  title="โหมดอัตโนมัติ (คำถามง่ายตอบไว คำสั่งซับซ้อนสลับคิดลึกเอง)"
+                  className={`px-1.5 py-1 rounded-md text-[10px] font-bold flex items-center gap-0.5 transition cursor-pointer ${
+                    modelMode === 'auto' ? 'bg-white text-teal-700 shadow-xs' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>ออโต้</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setModelMode('fast')}

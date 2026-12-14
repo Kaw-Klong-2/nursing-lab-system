@@ -95,7 +95,7 @@ export default function AdminChatbotCommandCenterPage() {
   const [inputText, setInputText] = useState('');
   const [quickReplies, setQuickReplies] = useState<QuickReplyOption[]>([]);
   const [sessionState, setSessionState] = useState<ChatSessionState | null>(null);
-  const [modelMode, setModelMode] = useState<AiModelMode>('fast');
+  const [modelMode, setModelMode] = useState<AiModelMode>('auto');
   const [briefing, setBriefing] = useState<DailyBriefingData | null>(null);
   const [isRefreshingBriefing, setIsRefreshingBriefing] = useState(false);
 
@@ -229,7 +229,13 @@ export default function AdminChatbotCommandCenterPage() {
     setMessages((prev) => [...prev, userMsg]);
     if (!confirmAction && !textToSend) setInputText('');
     setIsLoading(true);
-    setStreamingStatus(modelMode === 'deep' ? '🧠 กำลังวิเคราะห์เชิงลึก...' : '⚡ กำลังประมวลผล...');
+    setStreamingStatus(
+      modelMode === 'deep'
+        ? '🧠 กำลังวิเคราะห์เชิงลึก...'
+        : modelMode === 'fast'
+        ? '⚡ กำลังประมวลผล...'
+        : '✨ กำลังวิเคราะห์คำสั่งอัตโนมัติ...'
+    );
     setStreamingText('');
 
     try {
@@ -502,6 +508,7 @@ export default function AdminChatbotCommandCenterPage() {
                 onChange={(e) => handleSaveConfig({ defaultModelMode: e.target.value as AiModelMode })}
                 className="text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1"
               >
+                <option value="auto">✨ อัตโนมัติ (แนะนำ)</option>
                 <option value="fast">⚡ เร็ว</option>
                 <option value="deep">🧠 คิดลึก</option>
               </select>
@@ -533,13 +540,26 @@ export default function AdminChatbotCommandCenterPage() {
               </span>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Streaming Live • Hybrid RBAC Analytics SQL + 10 Read Tools + 10 Admin Action Tools</span>
+                <span>Streaming Live • Auto Smart Routing • RBAC Analytics SQL • Role-Scoped Action Engine</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="flex items-center bg-slate-200/70 dark:bg-slate-700/70 rounded-xl p-0.5">
+              <button
+                type="button"
+                onClick={() => setModelMode('auto')}
+                title="โหมดอัตโนมัติ (เลือกเร็ว/คิดลึกตามความซับซ้อนอัตโนมัติ)"
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                  modelMode === 'auto'
+                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>อัตโนมัติ</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setModelMode('fast')}

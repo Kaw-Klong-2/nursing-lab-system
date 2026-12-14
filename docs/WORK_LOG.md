@@ -17,6 +17,18 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-14] อัปเกรด KUNurse+ Lab AI Copilot สู่ Domain Brain อัจฉริยะ + Multi-Condition AC + All-Role Action Copilot + Auto Smart Routing (`v2.16.0`)
+- **หมวดหมู่**: KUNurse+ Lab AI Copilot (`v2.16.0`) — Thai Lab Domain Brain, Advanced AC Operations, RBAC Action Copilot & Auto Routing
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.4` -> `v2.16.0`)**: รัน `node scripts/version-bump.mjs minor` และอัปเดต `AiCopilotConfig.defaultModelMode = 'auto'` ในฐานข้อมูล (คงสถานะสวิตช์เปิด-ปิดรายบทบาทเดิมไว้ครบถ้วน)
+  - **Thai Lab Domain Brain (`src/lib/chatbot-domain-brain.ts`)**: สร้างสมองความรู้เฉพาะทางห้องแล็บพยาบาล ประกอบด้วยปฏิทินอ้างอิง 3 เดือน (อดีต/ปัจจุบัน/อนาคต + แปลง พ.ศ./ค.ศ. อัตโนมัติ), พจนานุกรมชื่อเล่นทั้ง 12 ห้องแล็บ (`1/3`, `2/3`, `3/3`, `LAB-8`=`LAB-SIM-MOM`, `CS`, `EQ`, `จิตเวช`=`LAB-3`, `มารดา`=`LAB-4`, `เด็ก`=`LAB-5`, `ผู้ใหญ่`=`LAB-6`, `debrief`=`LAB-7`, `ห้องหุ่น`, `ชุดรักษาอุปกรณ์`), ตัวขยายวันที่แบบช่วง/วันประจำสัปดาห์ (`every_wednesday:YYYY-MM`), และ `resolveEffectiveModelMode()` ที่สลับโหมด `auto` -> `fast` (คำถามสั้น) หรือ `deep` (คำสั่งซับซ้อน/หลายเงื่อนไข/วิเคราะห์) อัตโนมัติ
+  - **อัปเกรดคำสั่งแอร์เต็มรูปแบบ (`src/lib/chatbot-admin-actions.ts`)**: รองรับ `entries[]` หลายเงื่อนไขในประโยคเดียว (คนละห้อง/วัน/เวลา/วัตถุประสงค์ + รวมหลายช่วงเวลาในวันเดียวกันเข้า `sessionsJson`), ค่าเริ่มต้นชุดเปิดเพื่อรักษาอุปกรณ์ 4 ห้องประจำ (`10:00–14:00`, `22°C`, `"เปิดเพื่อรักษาอุปกรณ์"`, ล้าง `note` ซ้ำ), เพิ่ม `propose_delete_ac_logs` และ `propose_sync_ac_from_bookings` พร้อมรองรับพิมพ์แก้ไขต่อจากการ์ดยืนยันเดิมก่อนกดบันทึก
+  - **All-Role Action Copilot ภายใต้ RBAC เข้มงวด (`src/lib/chatbot-user-actions.ts`, `src/lib/chatbot-admin-actions.ts`)**: เปิดเครื่องมือสั่งงานผ่านการ์ดยืนยันตามสิทธิ์จริงของแต่ละบทบาท — นิสิต (`USER`) จองห้องแล็บ (บังคับ `PENDING` + ตรวจ `CourseEnrollment`), จองฝึกทักษะ, เบิก-ยืมพัสดุ (ตรวจสต็อกและรายวิชา), แจ้งซ่อมครุภัณฑ์ และยกเลิกคำขอ `PENDING` ของตนเองเท่านั้น; อาจารย์/ผู้อนุมัติ (`TEACHER`/`APPROVER`) อนุมัติคำขอตาม `approvalScopes` + รายวิชาที่รับผิดชอบ และแจ้งเตือนทวงคืนพัสดุ; ผู้บริหาร (`EXECUTIVE`) อ่านและวิเคราะห์ภาพรวม Zero-PII เท่านั้น (0 Write Tools)
+  - **ขยาย RBAC SQL Sandbox ครบ 45 ตาราง (`src/lib/chatbot-sql-engine.ts`)**: เพิ่ม `CourseSubGroup` และ 5 ตารางจัดซื้อวัสดุ/TOR (`Procurement*` เฉพาะ `STAFF` เท่านั้น)
+  - **UI & API (`LabCopilotWidget.tsx`, `/admin/chatbot`, `/api/chatbot/*`)**: เพิ่มตัวเลือกโหมด 3 ระดับ (`✨ ออโต้` / `⚡ เร็ว` / `🧠 ลึก`) และส่ง `approvalScopes` เข้าระบบตรวจสิทธิ์ทุกคำขอ พร้อมเพิ่ม `.venv` และ `graphify-out` ใน `tsconfig.json` `exclude`
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/chatbot-domain-brain.ts`, `src/lib/chatbot-user-actions.ts`, `src/lib/chatbot-admin-actions.ts`, `src/lib/chatbot-gemini.ts`, `src/lib/chatbot-engine.ts`, `src/lib/chatbot-sql-engine.ts`, `src/lib/chatbot-tools.ts`, `src/lib/chatbot-briefing.ts`, `src/types/chatbot.ts`, `src/app/api/chatbot/route.ts`, `src/app/api/chatbot/stream/route.ts`, `src/app/api/chatbot/config/route.ts`, `src/components/chatbot/LabCopilotWidget.tsx`, `src/app/admin/chatbot/page.tsx`, `tsconfig.json`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (ชุดทดสอบ E2E + RBAC + Live Gemini 18/18 ผ่านทั้งหมด, `tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
 ### [2026-12-14] ล้างหมายเหตุแอร์ซ้ำซ้อนวันที่ 2 และ 9 ธ.ค. 69 และกัน AI เติม `note` ซ้ำอัตโนมัติ (`v2.15.4`)
 - **หมวดหมู่**: Air Conditioning Logs & AI Copilot Admin Actions (`v2.15.4`)
 - **สิ่งที่ดำเนินการ**:

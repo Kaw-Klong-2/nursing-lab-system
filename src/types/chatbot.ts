@@ -133,14 +133,20 @@ export interface SuggestedLink {
   href: string;
 }
 
-export type AiModelMode = 'fast' | 'deep';
+export type AiModelMode = 'auto' | 'fast' | 'deep';
 
 export type AdminActionType =
   | 'BATCH_LOG_AC'
+  | 'DELETE_AC_LOGS'
+  | 'SYNC_AC_FROM_BOOKINGS'
   | 'MANAGE_HOLIDAY'
   | 'REVIEW_APPROVALS'
   | 'SEND_OVERDUE_REMINDERS'
   | 'CREATE_ROOM_BOOKING'
+  | 'CREATE_PRACTICE_BOOKING'
+  | 'CREATE_BORROW_REQUISITION'
+  | 'REPORT_ISSUE'
+  | 'CANCEL_MY_REQUEST'
   | 'TOGGLE_PRACTICE_SLOT'
   | 'SEND_BROADCAST'
   | 'UPDATE_ISSUE_REPORT'
@@ -204,11 +210,17 @@ export const CHATBOT_TOOL_LABELS: Record<string, string> = {
   get_practice_kits: '🩺 ชุดฝึกปฏิบัติการ (Kits)',
   search_system_guide: '📖 คู่มือการใช้งานระบบ',
   run_rbac_analytics_query: '📊 วิเคราะห์ฐานข้อมูลเชิงลึก (RBAC SQL)',
-  propose_batch_ac_logs: '❄️ เตรียมบันทึกแอร์แบบกลุ่ม',
+  propose_batch_ac_logs: '❄️ เตรียมบันทึกแอร์แบบกลุ่ม/หลายเงื่อนไข',
+  propose_delete_ac_logs: '🗑️ เตรียมลบบันทึกเปิด-ปิดแอร์',
+  propose_sync_ac_from_bookings: '🔄 เตรียมซิงก์บันทึกแอร์จากตารางจองห้อง',
   propose_manage_holiday: '🗓️ เตรียมจัดการวันหยุดพิเศษ',
   propose_review_approvals: '✅ เตรียมอนุมัติ/ปฏิเสธคำขอ',
   propose_overdue_reminders: '🔔 เตรียมแจ้งเตือนทวงคืนพัสดุ',
   propose_room_booking: '🏢 เตรียมจองห้องปฏิบัติการ',
+  propose_practice_booking: '🩺 เตรียมจองรอบฝึกทักษะปฏิบัติการ',
+  propose_borrow_requisition: '🛒 เตรียมคำขอยืม-เบิกพัสดุ',
+  propose_report_issue: '🔧 เตรียมแจ้งครุภัณฑ์ชำรุด',
+  propose_cancel_my_request: '❌ เตรียมยกเลิกคำขอของตนเอง',
   propose_toggle_practice_slot: '🩺 เตรียมเปิด/ปิดรอบฝึกทักษะ',
   propose_send_broadcast: '📢 เตรียมส่งประกาศแจ้งเตือน',
   propose_update_issue_report: '🔧 เตรียมอัปเดตงานแจ้งซ่อม',
@@ -269,6 +281,7 @@ export interface ChatbotTurnResponse {
   suggestedLinks?: SuggestedLink[];
   source?: ChatbotResponseSource;
   modelUsed?: string;
+  routedMode?: 'fast' | 'deep';
   queryTraces?: QueryTraceItem[];
   fallbackReason?: string;
   providerUsed?: 'GEMINI' | 'OPENAI_COMPATIBLE' | 'FALLBACK';

@@ -39,6 +39,7 @@ const MAX_RESULT_ROWS = 100;
 const ALL_PRISMA_TABLES = new Set([
   'User',
   'Course',
+  'CourseSubGroup',
   'CourseEnrollment',
   'Category',
   'Item',
@@ -76,6 +77,11 @@ const ALL_PRISMA_TABLES = new Set([
   'SystemFeedback',
   'SystemFeedbackConfig',
   'AiCopilotConfig',
+  'ProcurementVendor',
+  'ProcurementMaterialTor',
+  'ProcurementSignerProfile',
+  'ProcurementRound',
+  'ProcurementRoundItem',
 ]);
 
 const ALL_PRISMA_TABLES_LOWER = new Map<string, string>(
@@ -686,6 +692,7 @@ const TEACHER_COMMON_TABLES = new Set([
   'EquipmentIssueReport',
   'User',
   'Course',
+  'CourseSubGroup',
   'CourseEnrollment',
   'BorrowRequest',
   'BorrowItem',
@@ -822,6 +829,12 @@ function buildSecurityCteForTable(
       ActivityLog: `SELECT "id", "userId", "userName", "userRole", "action", "entityType", "entityId", "entityTitle", "details", "metadata", "createdAt" FROM public."ActivityLog"`,
       SystemFeedback: `SELECT "id", "userId", "userName", "userRole", "rating", "easeOfUseRating", "speedRating", "category", "actionLabel", "pagePath", "quickTags", "comment", "isAnonymous", "isEditedByAdmin", "createdAt", "updatedAt" FROM public."SystemFeedback"`,
       SystemFeedbackConfig: `SELECT "id", "isEnabled", "randomChancePercent", "cooldownHoursAfterSubmit", "promptTitle", "promptSubtitle", "updatedAt" FROM public."SystemFeedbackConfig"`,
+      CourseSubGroup: `SELECT "id", "courseId", "name", "code", "groupType", "instructorName", "description", "sortOrder", "isActive", "createdAt" FROM public."CourseSubGroup"`,
+      ProcurementVendor: `SELECT "id", "name", "taxId", "address", "phone", "note", "isActive", "createdAt" FROM public."ProcurementVendor"`,
+      ProcurementMaterialTor: `SELECT "id", "code", "name", "categoryLabel", "specification", "defaultUnit", "defaultQty", "linkedItemId", "lastReceiptName", "lastUnitPrice", "lastActualUnit", "lastVendorId", "lastPurchasedAt", "usageCount", "isActive", "note", "createdAt" FROM public."ProcurementMaterialTor"`,
+      ProcurementSignerProfile: `SELECT "id", "roleType", "fullName", "positionInCenter", "officialPosition", "affiliation", "isDefault" FROM public."ProcurementSignerProfile"`,
+      ProcurementRound: `SELECT "id", "roundCode", "title", "materialCategory", "budgetSource", "fiscalYear", "academicTermText", "budgetLimit", "estimatedTotal", "actualTotal", "status", "currentStep", "step1DocNo", "step1DocDate", "approvalDocNo", "step2DocNo", "loanAmount", "loanDueDate", "step3DocNo", "purchaseDate", "deliveryDate", "cashReturnAmount", "createdAt" FROM public."ProcurementRound"`,
+      ProcurementRoundItem: `SELECT "id", "roundId", "torMaterialId", "linkedItemId", "sortOrder", "name", "requestedQty", "requestedUnit", "isPurchased", "receiptName", "actualQty", "actualUnit", "unitPrice", "lineTotal", "vendorName", "stockedIn", "stockedInAt" FROM public."ProcurementRoundItem"`,
     };
     const q = staffDefs[table];
     return q || null;
@@ -916,6 +929,13 @@ function buildSecurityCteForTable(
           }
           const nameParam = p.useActorName();
           return `SELECT "id", "code", "name", "targetYear", "semester", "academicYear", "instructorName", "description", "allocatedBudget", "studentCount", "status", "createdAt" FROM public."Course" WHERE "instructorName" ILIKE '%' || ${nameParam} || '%'`;
+        }
+        case 'CourseSubGroup': {
+          if (isApprover) {
+            return `SELECT sg."id", sg."courseId", sg."name", sg."code", sg."groupType", sg."instructorName", sg."description", sg."sortOrder", sg."isActive" FROM public."CourseSubGroup" sg INNER JOIN public."Course" c ON c."id" = sg."courseId" WHERE c."status" = 'ACTIVE'`;
+          }
+          const nameParam = p.useActorName();
+          return `SELECT sg."id", sg."courseId", sg."name", sg."code", sg."groupType", sg."instructorName", sg."description", sg."sortOrder", sg."isActive" FROM public."CourseSubGroup" sg INNER JOIN public."Course" c ON c."id" = sg."courseId" WHERE c."instructorName" ILIKE '%' || ${nameParam} || '%'`;
         }
         case 'CourseEnrollment': {
           if (isApprover) {
@@ -1345,5 +1365,6 @@ export function getSchemaCheatSheetForActor(actor: { role: string; isExecutive?:
 - คลังพัสดุ & สต็อก: \`"Category"\`("id", "code", "name", "type"), \`"Item"\`("id", "code", "name", "type", "categoryId", "unit", "usageUnit", "conversionRatio", "minStockAlert", "brand", "model", "location", "status", "isBorrowable", "storageLocationId"), \`"StorageLocation"\`("id", "code", "name", "type", "roomId", "roomName", "floor", "building"), \`"EquipmentAsset"\`("id", "itemId", "assetCode", "govAssetCode", "brand", "model", "serialNumber", "supplier", "cost", "status", "condition", "location", "lastInspectedAt", "nextInspectionDue", "storageLocationId"), \`"StockLot"\`("id", "itemId", "lotNumber", "brand", "packSize", "packageUnit", "totalPieces", "piecesRemaining", "quantityInitial", "quantityRemaining", "openPackRemainder", "unitCost", "expiryDate", "receivedDate", "supplier"), \`"StockTransaction"\`("id", "itemId", "lotId", "type", "quantity", "unitCost", "totalCost", "courseId", "referenceNumber", "createdById", "note", "createdAt"), \`"StockLotBox"\`, \`"RepackRecord"\`, \`"RepackPackItem"\`
 - คำขอยืม/เบิก: \`"BorrowRequest"\`("id", "requestNumber", "userId", "courseId", "purpose", "useTarget", "borrowDate", "expectedReturnDate", "actualReturnDate", "status", "requestType", "targetLocation", "advisorName", "instructorAcknowledged", "checkedOutAt", "checkedInAt", "createdAt"), \`"BorrowItem"\`("borrowRequestId", "itemId", "assetId", "quantity", "isReturned", "returnCondition"), \`"RequisitionRequest"\`("id", "requestNumber", "userId", "courseId", "purpose", "useTarget", "dateNeeded", "status", "advisorName", "dispensedAt", "totalCost", "createdAt"), \`"RequisitionItem"\`("requisitionRequestId", "itemId", "quantityRequested", "quantityDispensed", "quantityReturned", "returnCondition", "requestedUnit", "isSubUnit", "unitCost", "totalCost")
 - ห้องแล็บ/ฝึกทักษะ/แอร์: \`"PracticeRoom"\`("id", "code", "name", "location", "capacity", "isActive", "closeReason"), \`"RoomBooking"\`("id", "bookingNumber", "roomId", "userId", "title", "purpose", "isTimetable", "bookingDate", "startTime", "endTime", "attendeesCount", "courseId", "advisorName", "status", "createdAt"), \`"PracticeSlot"\`("id", "roomId", "date", "startTime", "endTime", "maxCapacity", "isOpen", "availableSkills"), \`"PracticeBooking"\`("id", "bookingNumber", "userId", "slotId", "skillTopic", "courseId", "practiceKitId", "status", "checkInTime", "checkOutTime", "actualMinutes", "createdAt"), \`"PracticeKit"\`, \`"PracticeKitItem"\`, \`"AcOperationLog"\`("id", "roomId", "date", "openTime", "closeTime", "usageHours", "temperature", "purpose", "recordedName", "note"), \`"CustomHoliday"\`("dateStr", "name")
-- ซ่อมบำรุง/ตรวจนับ/บันทึก/ฟีดแบ็ก: \`"MaintenanceLog"\`("id", "assetId", "issue", "sentDate", "completedDate", "repairShop", "repairCost", "status"), \`"EquipmentIssueReport"\`("id", "reportNumber", "assetId", "reporterName", "reporterRole", "issueDescription", "urgency", "status", "createdAt"), \`"InspectionPlan"\`, \`"InspectionPlanItem"\`, \`"InspectionLog"\`, \`"ActivityLog"\`("userName", "userRole", "action", "entityType", "entityTitle", "details", "createdAt"), \`"BroadcastMessage"\`, \`"SystemFeedback"\`("userRole", "rating", "easeOfUseRating", "speedRating", "category", "actionLabel", "quickTags", "comment", "createdAt")`;
+- ซ่อมบำรุง/ตรวจนับ/บันทึก/ฟีดแบ็ก: \`"MaintenanceLog"\`("id", "assetId", "issue", "sentDate", "completedDate", "repairShop", "repairCost", "status"), \`"EquipmentIssueReport"\`("id", "reportNumber", "assetId", "reporterName", "reporterRole", "issueDescription", "urgency", "status", "createdAt"), \`"InspectionPlan"\`, \`"InspectionPlanItem"\`, \`"InspectionLog"\`, \`"ActivityLog"\`("userName", "userRole", "action", "entityType", "entityTitle", "details", "createdAt"), \`"BroadcastMessage"\`, \`"SystemFeedback"\`("userRole", "rating", "easeOfUseRating", "speedRating", "category", "actionLabel", "quickTags", "comment", "createdAt")
+- จัดซื้อวัสดุ (Admin Only) & กลุ่มย่อยรายวิชา: \`"CourseSubGroup"\`("id", "courseId", "name", "code", "groupType", "instructorName", "isActive"), \`"ProcurementRound"\`("id", "roundCode", "title", "fiscalYear", "status", "currentStep", "budgetLimit", "estimatedTotal", "actualTotal", "loanAmount", "createdAt"), \`"ProcurementRoundItem"\`("roundId", "name", "requestedQty", "actualQty", "unitPrice", "lineTotal", "vendorName", "stockedIn"), \`"ProcurementVendor"\`("id", "name", "phone", "isActive"), \`"ProcurementMaterialTor"\`("id", "code", "name", "categoryLabel", "defaultUnit", "lastUnitPrice", "usageCount")\``;
 }

@@ -17,6 +17,15 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-14] ล้างหมายเหตุแอร์ซ้ำซ้อนวันที่ 2 และ 9 ธ.ค. 69 และกัน AI เติม `note` ซ้ำอัตโนมัติ (`v2.15.4`)
+- **หมวดหมู่**: Air Conditioning Logs & AI Copilot Admin Actions (`v2.15.4`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.3` -> `v2.15.4`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ทำความสะอาดฐานข้อมูล (`AcOperationLog`)**: ล้างช่อง `note` ของห้อง `LAB-01-2` และ `LAB-CS` วันที่ 2 และ 9 ธ.ค. 69 และปรับ `purpose` (รวมถึงใน `sessionsJson`) ของทั้ง 8 รายการ (`LAB-01-2`, `LAB-CS`, `LAB-EQ`, `LAB-SIM-MAN`) เป็นค่ามาตรฐาน `"เปิดเพื่อรักษาอุปกรณ์"`
+  - **ป้องกัน AI เติม `note` ซ้ำในอนาคต (`src/lib/chatbot-admin-actions.ts`)**: เพิ่ม `normalizeAcPurpose` (แปลง `"รักษาอุปกรณ์"` -> `"เปิดเพื่อรักษาอุปกรณ์"` อัตโนมัติ) และ `sanitizeAcNote` (กรองข้อความสรุปวัน/เวลาซ้ำออก เหลือไว้เฉพาะหมายเหตุกิจกรรมจริง เช่น `Open house`) พร้อมปรับคำอธิบาย Schema ของ `propose_batch_ac_logs`
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/chatbot-admin-actions.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
 ### [2026-12-13] ปรับหัวข้อ "เรื่อง" บันทึกเปิด-ปิดแอร์ให้อยู่แถวเดียวเมื่อเป็นเดือนเดียว และขึ้นบรรทัดใหม่ตรงแนวเมื่อเป็น 2 เดือนขึ้นไป (`v2.15.3`)
 - **หมวดหมู่**: Air Conditioning Memo Subject Layout (`v2.15.3`)
 - **สิ่งที่ดำเนินการ**:

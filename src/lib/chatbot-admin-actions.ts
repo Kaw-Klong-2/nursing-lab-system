@@ -51,8 +51,16 @@ export const ADMIN_ACTION_TOOL_DECLARATIONS = [
         openTime: { type: 'STRING', description: 'เวลาเปิด เช่น "09:00"' },
         closeTime: { type: 'STRING', description: 'เวลาปิด เช่น "16:00"' },
         temperature: { type: 'NUMBER', description: 'อุณหภูมิ (°C) ค่าเริ่มต้น 24.0 หรือ 22.0' },
-        purpose: { type: 'STRING', description: 'วัตถุประสงค์ เช่น "เปิดเพื่อรักษาอุปกรณ์", "การเรียนการสอน", "อื่นๆ"' },
-        note: { type: 'STRING', description: 'หมายเหตุเพิ่มเติม เช่น "Open house", "รับรองการตรวจเยี่ยมจากสถาบันพี่เลี้ยง"' },
+        purpose: {
+          type: 'STRING',
+          description:
+            'วัตถุประสงค์มาตรฐาน เลือกใช้ให้ตรงค่าจริง: "เปิดเพื่อรักษาอุปกรณ์", "การเรียนการสอน", "สอบประเมินทักษะ", "ประชุม/อบรม", หรือ "อื่นๆ" (ถ้าผู้ใช้บอกรักษาอุปกรณ์ให้ใช้ "เปิดเพื่อรักษาอุปกรณ์" เสมอ)',
+        },
+        note: {
+          type: 'STRING',
+          description:
+            'หมายเหตุเพิ่มเติมเฉพาะกรณีที่ผู้ใช้ระบุกิจกรรมพิเศษชัดเจน เช่น "Open house", "รับรองการตรวจเยี่ยมจากสถาบันพี่เลี้ยง" — ห้ามใส่สรุปวันที่ เวลา หรือคำซ้ำอย่าง "เปิดรักษาอุปกรณ์" ลงในช่องนี้ หากไม่มีหมายเหตุพิเศษให้เว้นว่าง/ไม่ต้องส่ง',
+        },
         sessions: {
           type: 'ARRAY',
           items: {
@@ -282,6 +290,38 @@ function makeActionId(): string {
 }
 
 /**
+ * ปรับข้อความวัตถุประสงค์การเปิดแอร์ให้ตรงค่ามาตรฐานของตาราง (/air-conditioning)
+ */
+function normalizeAcPurpose(raw?: string): string {
+  const val = (raw || '').trim();
+  if (!val) return 'อื่นๆ';
+  if (/^(?:เปิด)?(?:แอร์)?(?:เพื่อ)?(?:ถนอม)?รักษาอุปกรณ์$/i.test(val) || val === 'รักษาอุปกรณ์') {
+    return 'เปิดเพื่อรักษาอุปกรณ์';
+  }
+  return val;
+}
+
+/**
+ * กรองหมายเหตุซ้ำซ้อนที่ AI เผลอสรุปวัน/เวลา/วัตถุประสงค์เองออก (เก็บไว้เฉพาะหมายเหตุกิจกรรมจริง)
+ */
+function sanitizeAcNote(rawNote: string, normalizedPurpose: string): string {
+  const trimmed = (rawNote || '').trim();
+  if (!trimmed) return '';
+  if (trimmed === normalizedPurpose) return '';
+  // หากเป็นข้อความซ้ำของ "เปิดรักษาอุปกรณ์ ช่วง HH:mm - HH:mm น. (วันที่ ...)" ให้ล้างออก
+  const strippedRedundant = trimmed
+    .replace(/(?:เปิด)?(?:แอร์)?(?:เพื่อ)?(?:ถนอม)?รักษาอุปกรณ์/gi, '')
+    .replace(/ช่วงเวลา|ช่วง|เวลา|วันที่|และ|น\.|ชม\.|ชั่วโมง|preset/gi, '')
+    .replace(/\d{1,2}[:.]\d{2}/g, '')
+    .replace(/\d+/g, '')
+    .replace(/(?:ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)/g, '')
+    .replace(/[\s\-–—().,/:°cC]+/g, '')
+    .trim();
+  if (!strippedRedundant) return '';
+  return trimmed;
+}
+
+/**
  * สร้างแผนการดำเนินการ (Preview & Impact Card) โดยยังไม่แก้ไขข้อมูลจริงในฐานข้อมูล
  */
 export async function proposeAdminAction(
@@ -307,8 +347,8 @@ export async function proposeAdminAction(
       const openTime = typeof args.openTime === 'string' ? args.openTime : '09:00';
       const closeTime = typeof args.closeTime === 'string' ? args.closeTime : '16:00';
       const temperature = typeof args.temperature === 'number' ? args.temperature : 24.0;
-      const purpose = typeof args.purpose === 'string' && args.purpose.trim() ? args.purpose.trim() : 'อื่นๆ';
-      const note = typeof args.note === 'string' ? args.note.trim() : '';
+      const purpose = normalizeAcPurpose(typeof args.purpose === 'string' ? args.purpose : '');
+      const note = sanitizeAcNote(typeof args.note === 'string' ? args.note : '', purpose);
 
       if (rawRooms.length === 0 || dates.length === 0) {
         return { error: 'INVALID_ARGS', message: 'กรุณาระบุรายชื่อห้องและวันที่ (YYYY-MM-DD) ให้ครบถ้วนครับ' };
@@ -328,7 +368,7 @@ export async function proposeAdminAction(
             closeTime: s.closeTime || closeTime,
             hours: calculateUsageHours(s.openTime || openTime, s.closeTime || closeTime),
             temperature: typeof s.temperature === 'number' ? s.temperature : temperature,
-            purpose: s.purpose || purpose,
+            purpose: normalizeAcPurpose(s.purpose || purpose),
           }))
         : [
             {

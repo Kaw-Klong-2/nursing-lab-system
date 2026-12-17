@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797479424.0600538,
-    "seen": 1797479615.0792263,
-    "ast_hash": "9c2d2e7d93d3d119da62c9633dec0f0a",
+    "mtime": 1797489794.974,
+    "seen": 1797489906.0232604,
+    "ast_hash": "0fa6862e0deb55d2a0a8427c99c04851",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "src/lib/version.ts": {
-    "mtime": 1797479424.062596,
-    "seen": 1797479615.0842075,
-    "ast_hash": "e50cfa1a947e568a703fadf9ecf449fe",
+    "mtime": 1797489794.975,
+    "seen": 1797489906.0236726,
+    "ast_hash": "9eb83f7b9ca4fe92615f464a8044046a",
     "semantic_hash": ""
   },
   "src/lib/viewer-guard.ts": {
@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797479438.001762,
-    "seen": 1797479615.087301,
-    "ast_hash": "25d639606ccb165a01c3abc9a122ce66",
+    "mtime": 1797489808.04444,
+    "seen": 1797489906.0239232,
+    "ast_hash": "485979e115716cce89ab4920545baec9",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3942,15 +3942,15 @@
     "semantic_hash": ""
   },
   "src/lib/procurement-docx.ts": {
-    "mtime": 1797479356.256317,
-    "seen": 1797479615.084166,
-    "ast_hash": "ca046c8f8f58ed01a5c43aadcf94bf9d",
+    "mtime": 1797489784.0143747,
+    "seen": 1797489906.0236578,
+    "ast_hash": "cc842a0854be3f0c46bb1a9c08579f72",
     "semantic_hash": ""
   },
   "src/lib/procurement-preview-html.ts": {
-    "mtime": 1797148831.511031,
-    "seen": 1797148909.9894454,
-    "ast_hash": "b6346fd3deaff83de59aba99400f1947",
+    "mtime": 1797489784.3578935,
+    "seen": 1797489906.0236588,
+    "ast_hash": "9314bec6c485221f8a5b2dcf1ba767a7",
     "semantic_hash": ""
   },
   "src/lib/procurement-seed-data.ts": {

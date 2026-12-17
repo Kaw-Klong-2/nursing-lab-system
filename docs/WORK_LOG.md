@@ -17,6 +17,16 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-17] ปรับการตัดหน้าตารางเอกสารจัดซื้อไม่ให้ตัดกลางข้อ (ยกทั้งข้อขึ้นหน้าถัดไปพร้อมหัวตารางซ้ำ) (`v2.16.2`)
+- **หมวดหมู่**: Admin Procurement — Table Pagination & Header Formatting (`v2.16.2`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.16.1` -> `v2.16.2`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ห้ามตัดแถวกลางข้อใน Word (`src/lib/procurement-docx.ts`)**: ตั้ง `cantSplit: true` ในทุก `TableRow` ของตารางคุณลักษณะเฉพาะ (TOR ขั้น 1), ตารางสรุปผลการจัดซื้อ (ขั้น 3), และตารางใบสำคัญรับเงิน พร้อม `tableHeader: true` ให้ซ้ำหัวตารางบนหน้าถัดไปอัตโนมัติ และ `keepNext: true` ที่ชื่อหัวตารางไม่ให้ค้างอยู่ท้ายหน้า
+  - **หัวตารางอยู่บรรทัดเดียวไม่ตกคำ**: ขยายคอลัมน์ `ลำดับที่` (`960` / `880` DXA) และ `หน่วยนับ` (`980` DXA) ให้แสดงบนบรรทัดเดียวไม่ตกเป็น `ลำดับ/ที่` หรือ `หน่วย/นับ`
+  - **พรีวิวและพิมพ์ PDF ตรงกัน (`src/lib/procurement-preview-html.ts`)**: เพิ่ม `display: table-header-group`, `break-inside: avoid` ให้ทุก `tr`, `white-space: nowrap` ที่หัวตาราง และ `.keep-with-table` พร้อมปรับสัดส่วนคอลัมน์ให้ตรงกับไฟล์ Word
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/procurement-docx.ts`, `src/lib/procurement-preview-html.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-17] แก้ไขบั๊กตำแหน่งผู้รับผิดชอบจัดซื้อ/ผู้ยืมเงินในเอกสารไม่เปลี่ยนตามสมุดรายชื่อ (`v2.16.1`)
 - **หมวดหมู่**: Admin Procurement — Borrower Profile Sync Fix (`v2.16.1`)
 - **สิ่งที่ดำเนินการ**:

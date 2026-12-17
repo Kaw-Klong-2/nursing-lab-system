@@ -94,8 +94,11 @@ const A4_BASE_CSS = `
   .sig-name { text-align: center; margin-top: 34px; }
   .sig-nowrap { white-space: nowrap; font-size: 14.5pt; }
   table.official { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14pt; }
+  table.official thead, table.rcp-tbl thead { display: table-header-group; }
+  table.official tr, table.rcp-tbl tr { page-break-inside: avoid; break-inside: avoid; }
   table.official th, table.official td { border: 1px solid #000; padding: 5px 6px; vertical-align: top; }
-  table.official th { background: transparent; text-align: center; font-weight: 700; }
+  table.official th { background: transparent; text-align: center; font-weight: 700; white-space: nowrap; }
+  .keep-with-table { page-break-after: avoid; break-after: avoid; }
   table.kong { width: 100%; border-collapse: collapse; font-size: 14.5pt; line-height: 1.38; }
   table.kong td, table.kong th { border: 1px solid #000; padding: 5px 8px; vertical-align: top; }
   table.kong-back { width: 100%; border-collapse: collapse; font-size: 13.5pt; line-height: 1.25; }
@@ -319,11 +322,11 @@ export function renderProcurementPreviewHtml(
           : dyn(f(item.requestedUnit));
         return `
           <tr>
-            <td class="center" style="width:7%">${f(idx + 1)}</td>
-            <td style="width:24%">${dyn(escapeHtml(cleanSingleSpace(formatDigits(item.name, useThai))))}</td>
-            <td class="thai-dist" style="width:51%">${subLines}${dyn(escapeHtml(cleanSingleSpace(formatDigits(item.specification, useThai))).replace(/\n/g, '<br/>'))}</td>
+            <td class="center" style="width:10%">${f(idx + 1)}</td>
+            <td style="width:23%">${dyn(escapeHtml(cleanSingleSpace(formatDigits(item.name, useThai))))}</td>
+            <td class="thai-dist" style="width:48%">${subLines}${dyn(escapeHtml(cleanSingleSpace(formatDigits(item.specification, useThai))).replace(/\n/g, '<br/>'))}</td>
             <td class="center" style="width:9%">${qtyCell}</td>
-            <td class="center" style="width:9%">${unitCell}</td>
+            <td class="center" style="width:10%">${unitCell}</td>
           </tr>
         `;
       })
@@ -331,16 +334,16 @@ export function renderProcurementPreviewHtml(
 
     pages.push(`
       <div class="page">
-        <div class="center bold" style="font-size:17pt">รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน</div>
-        <div class="center bold" style="font-size:17pt;margin-bottom:10px">การจัดซื้อ${catHtml} จำนวน ${countHtml} รายการ</div>
+        <div class="center bold keep-with-table" style="font-size:17pt">รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน</div>
+        <div class="center bold keep-with-table" style="font-size:17pt;margin-bottom:10px">การจัดซื้อ${catHtml} จำนวน ${countHtml} รายการ</div>
         <table class="official">
           <thead>
             <tr>
-              <th>ลำดับที่</th>
-              <th>รายการ</th>
-              <th>คุณลักษณะเฉพาะของวัสดุ</th>
-              <th>จำนวน</th>
-              <th>หน่วยนับ</th>
+              <th style="width:10%">ลำดับที่</th>
+              <th style="width:23%">รายการ</th>
+              <th style="width:48%">คุณลักษณะเฉพาะของวัสดุ</th>
+              <th style="width:9%">จำนวน</th>
+              <th style="width:10%">หน่วยนับ</th>
             </tr>
           </thead>
           <tbody>${torRowsHtml}</tbody>
@@ -675,12 +678,12 @@ export function renderProcurementPreviewHtml(
           <p class="indent thai-dist">ผู้รับผิดชอบได้ดำเนินการจัดซื้อกับผู้ประกอบการที่มีอาชีพโดยตรง เรียบร้อยแล้ว จึงขอรายงานสรุปผลการจัดซื้อวัสดุตามรายละเอียดดังต่อไปนี้</p>
           <div class="sub-indent bold">${f('1. ชื่อผู้ประกอบการ')}</div>
           ${vendorListHtml || '<div class="sub-indent2">1.1 ............................</div>'}
-          <div class="sub-indent bold" style="margin-top:6px">${f('2. รายการ จำนวน และจำนวนเงินที่ได้จัดซื้อ')}</div>
+          <div class="sub-indent bold keep-with-table" style="margin-top:6px">${f('2. รายการ จำนวน และจำนวนเงินที่ได้จัดซื้อ')}</div>
           <table class="official">
             <thead>
               <tr>
-                <th style="width:7%">ลำดับที่</th>
-                <th style="width:34%">รายการจัดซื้อ</th>
+                <th style="width:9%">ลำดับที่</th>
+                <th style="width:32%">รายการจัดซื้อ</th>
                 <th style="width:7%">จำนวน</th>
                 <th style="width:8%">หน่วย</th>
                 <th style="width:11%">ราคาต่อหน่วย</th>

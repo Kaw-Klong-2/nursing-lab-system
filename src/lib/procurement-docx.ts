@@ -596,17 +596,18 @@ function buildTorSummaryParagraphs(round: ProcurementRoundDTO, useThaiDigits: bo
 function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: boolean): (Paragraph | Table)[] {
   const f = (s: string | number) => formatDigits(s, useThaiDigits);
   const normalizedItems = round.items.map(normalizeItemForDocument);
-  const colWidths = [800, 2400, 4687, 850, 850]; // sum = 9587
+  const colWidths = [960, 2240, 4587, 820, 980]; // sum = 9587 (ลำดับที่/หน่วยนับอยู่บรรทัดเดียวไม่ตก)
 
   const headerRow = new TableRow({
     tableHeader: true,
+    cantSplit: true,
     children: ['ลำดับที่', 'รายการ', 'คุณลักษณะเฉพาะของวัสดุ', 'จำนวน', 'หน่วยนับ'].map(
       (label, i) =>
         new TableCell({
           width: { size: colWidths[i], type: WidthType.DXA },
           verticalAlign: VerticalAlign.CENTER,
           borders: CELL_BORDERS,
-          margins: { top: 80, bottom: 80, left: 80, right: 80 },
+          margins: { top: 80, bottom: 80, left: 60, right: 60 },
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
@@ -691,7 +692,7 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
         ];
 
     return new TableRow({
-      cantSplit: false,
+      cantSplit: true,
       children: [
         new TableCell({
           width: { size: colWidths[0], type: WidthType.DXA },
@@ -754,11 +755,13 @@ function buildTorDetailTableBlocks(round: ProcurementRoundDTO, useThaiDigits: bo
     new Paragraph({ children: [new PageBreak()] }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
+      keepNext: true,
       spacing: { before: 40, after: 20, line: LINE_SPACING },
       children: [run('รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน', { bold: true, size: 34 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
+      keepNext: true,
       spacing: { before: 0, after: 140, line: LINE_SPACING },
       children: [
         run(
@@ -1346,14 +1349,16 @@ export async function generateStep3SettlementBundleDocxBlob(
     children.push(
       new Paragraph({
         indent: { left: 720 },
+        keepNext: true,
         spacing: { before: 60, after: 80, line: LINE_SPACING },
         children: [run(f('2. รายการ จำนวน และจำนวนเงินที่ได้จัดซื้อ'), { bold: true, size: 32 })],
       })
     );
 
-    const pCols = [700, 3287, 700, 750, 1050, 1250, 1850]; // sum = 9587
+    const pCols = [880, 3107, 700, 750, 1050, 1250, 1850]; // sum = 9587
     const pHeader = new TableRow({
       tableHeader: true,
+      cantSplit: true,
       children: ['ลำดับที่', 'รายการจัดซื้อ', 'จำนวน', 'หน่วย', 'ราคาต่อหน่วย', 'จำนวนเงิน (บาท)', 'หมายเหตุ'].map(
         (h, i) =>
           new TableCell({
@@ -1487,6 +1492,7 @@ export async function generateStep3SettlementBundleDocxBlob(
         : item.vendorName || '';
 
       return new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: pCols[0], type: WidthType.DXA },
@@ -1787,6 +1793,8 @@ export async function generateStep3SettlementBundleDocxBlob(
       columnWidths: [rCol0, rCol1],
       rows: [
         new TableRow({
+          tableHeader: true,
+          cantSplit: true,
           height: { value: 710, rule: 'atLeast' },
           children: [
             new TableCell({
@@ -1822,6 +1830,7 @@ export async function generateStep3SettlementBundleDocxBlob(
           ],
         }),
         new TableRow({
+          cantSplit: true,
           children: [
             new TableCell({
               width: { size: rCol0, type: WidthType.DXA },
@@ -1861,6 +1870,7 @@ export async function generateStep3SettlementBundleDocxBlob(
           ],
         }),
         new TableRow({
+          cantSplit: true,
           height: { value: 585, rule: 'atLeast' },
           children: [
             new TableCell({

@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic';
 
 const MAX_PARSE_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
 const PARSE_MODELS = [
-  'gemini-2.5-flash',
   'gemini-3-flash-preview',
-  'gemini-2.0-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
 ];
 
 const ALLOWED_PARSE_MIMES = new Set([

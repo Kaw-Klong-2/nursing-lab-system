@@ -17,6 +17,24 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-17] แก้ไขโมเดล Gemini หมดอายุ (404) ใน AI ร่างข้อความ TOR และ AI อ่านใบแจ้งซ่อมบำรุง (`v2.16.1`)
+- **หมวดหมู่**: Procurement AI TOR Draft & Maintenance OCR (`v2.16.1`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.16.0` -> `v2.16.1`)**: รัน `node scripts/version-bump.mjs patch`
+  - **แก้ Error 502 ใน `/api/admin/procurement/tor/ai-draft`**: เปลี่ยนรายการโมเดลจาก `['gemini-2.5-flash', 'gemini-2.0-flash']` (ซึ่ง Google ปิดให้บริการส่งคืน 404 แล้ว) เป็น `['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview']`, เพิ่ม `maxOutputTokens` เป็น `1200` และกรอง `thought` parts ออกเพื่อไม่ให้ข้อความภาษาไทยถูกตัดกลางประโยค
+  - **อัปเดตโมเดลใน `/api/maintenance/parse-service-record`**: เปลี่ยน `PARSE_MODELS` จากโมเดล 2.5/2.0 ที่หมดอายุ เป็น `['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']` เพื่อลดความล่าช้าและกันล้มเหลว
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/api/admin/procurement/tor/ai-draft/route.ts`, `src/app/api/maintenance/parse-service-record/route.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (ทดสอบยิงจริง `"กระดาษทิชชู่"` ได้ HTTP 200 `FINISH_REASON: STOP`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
+### [2026-12-14] สร้างบัญชีนิสิตจำลองสำหรับสาธิตการใช้งาน (`6123456789`) และสคริปต์รีเซ็ต/ลบข้อมูลทดสอบ
+- **หมวดหมู่**: Users, Auth & Demo Operations (`scripts/manage-demo-student.mjs`)
+- **สิ่งที่ดำเนินการ**:
+  - สร้างบัญชีนิสิตจำลอง (`role: USER`, `status: ACTIVE`) ชื่อ `"นางสาวสาธิต ระบบแล็บ (บัญชีจำลอง)"` รหัสนิสิต `6123456789` อีเมล `demo.student@ku.th` รหัสผ่าน `demo1234` (เข้ารหัส bcryptjs cost 10) ในสภาพบัญชีเปล่า (0 คำขอค้าง) สำหรับเปิดสาธิตการใช้งานระบบให้นิสิตดูหน้าห้อง
+  - ลงทะเบียนรายวิชา (`CourseEnrollment`) เข้าทั้ง 2 รายวิชา `ACTIVE` ปัจจุบัน (`01980122-69 การพยาบาลพื้นฐาน I` และ `01980225-69 ปฏิบัติการพยาบาลผู้ใหญ่และผู้สูงอายุ`)
+  - เพิ่มสคริปต์ [`scripts/manage-demo-student.mjs`](file:///d:/LAB-system/scripts/manage-demo-student.mjs) พร้อมคำสั่งลัดใน `package.json` (`demo:student:create`, `demo:student:reset`, `demo:student:delete`) สำหรับล้างเฉพาะข้อมูลคำขอ/การจอง/แจ้งเตือนของบัญชีจำลองหลังจบการสาธิตได้อย่างปลอดภัย
+- **ไฟล์สำคัญที่แก้ไข**: `scripts/manage-demo-student.mjs`, `package.json`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/librarian-audit.mjs` และ `graphify update .`)
+
 ### [2026-12-14] อัปเกรด KUNurse+ Lab AI Copilot สู่ Domain Brain อัจฉริยะ + Multi-Condition AC + All-Role Action Copilot + Auto Smart Routing (`v2.16.0`)
 - **หมวดหมู่**: KUNurse+ Lab AI Copilot (`v2.16.0`) — Thai Lab Domain Brain, Advanced AC Operations, RBAC Action Copilot & Auto Routing
 - **สิ่งที่ดำเนินการ**:

@@ -1,6 +1,6 @@
 {
   "name": "nursing-lab-system",
-  "version": "2.16.0",
+  "version": "2.16.1",
   "description": "KUNurse+Lab — Nursing Simulation Lab & Resource Management Platform",
   "author": "KIy{d6]K",
   "license": "UNLICENSED",
@@ -20,6 +20,9 @@
     "prisma:seed": "node prisma/seed.js",
     "librarian:audit": "node scripts/librarian-audit.mjs",
     "librarian:search": "node scripts/librarian-audit.mjs --search",
+    "demo:student:create": "node scripts/manage-demo-student.mjs --create",
+    "demo:student:reset": "node scripts/manage-demo-student.mjs --reset",
+    "demo:student:delete": "node scripts/manage-demo-student.mjs --delete",
     "graphify": "node scripts/graphify.mjs",
     "graphify:build": "node scripts/graphify.mjs extract . --code-only && node scripts/graphify.mjs cluster-only . --no-label",
     "graphify:update": "node scripts/graphify.mjs update .",

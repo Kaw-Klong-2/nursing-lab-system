@@ -851,7 +851,7 @@ export default function AdminProcurementPage() {
                     onClick={() =>
                       setEditingBorrower({
                         fullName: '',
-                        positionInCenter: 'รองประธานคณะกรรมการบริหาร',
+                        positionInCenter: '',
                         officialPosition: '',
                         affiliation: 'คณะพยาบาลศาสตร์',
                         province: 'กรุงเทพมหานคร',

@@ -166,8 +166,18 @@ export default function ProcurementRoundWorkspace({
   const hasSelectedBorrower = Boolean(draft.borrowerSnapshot?.fullName?.trim());
   const borrower: ProcurementBorrowerSnapshot = hasSelectedBorrower
     ? {
-        ...DEFAULT_BORROWER_PROFILE,
-        ...(draft.borrowerSnapshot || {}),
+        fullName: draft.borrowerSnapshot?.fullName ?? '',
+        positionInCenter: draft.borrowerSnapshot?.positionInCenter ?? '',
+        centerName: draft.borrowerSnapshot?.centerName || DEFAULT_BORROWER_PROFILE.centerName,
+        officialPosition: draft.borrowerSnapshot?.officialPosition ?? '',
+        affiliation: draft.borrowerSnapshot?.affiliation || 'คณะพยาบาลศาสตร์',
+        province: draft.borrowerSnapshot?.province || 'กรุงเทพมหานคร',
+        phone: draft.borrowerSnapshot?.phone ?? '',
+        email: draft.borrowerSnapshot?.email ?? '',
+        addressNo: draft.borrowerSnapshot?.addressNo ?? '',
+        subdistrict: draft.borrowerSnapshot?.subdistrict ?? '',
+        district: draft.borrowerSnapshot?.district ?? '',
+        addressProvince: draft.borrowerSnapshot?.addressProvince ?? '',
       }
     : {
         fullName: '',
@@ -256,9 +266,9 @@ export default function ProcurementRoundWorkspace({
         borrowerProfileId: found.id,
         borrowerSnapshot: {
           fullName: found.fullName,
-          positionInCenter: found.positionInCenter || DEFAULT_BORROWER_PROFILE.positionInCenter,
+          positionInCenter: found.positionInCenter ?? '',
           centerName: DEFAULT_BORROWER_PROFILE.centerName,
-          officialPosition: found.officialPosition || DEFAULT_BORROWER_PROFILE.officialPosition,
+          officialPosition: found.officialPosition ?? '',
           affiliation: found.affiliation || 'คณะพยาบาลศาสตร์',
           province: found.province || 'กรุงเทพมหานคร',
           phone: found.phone || '',

@@ -185,8 +185,18 @@ export function getRoundBorrower(round: ProcurementRoundDTO): ProcurementBorrowe
     };
   }
   return {
-    ...DEFAULT_BORROWER_PROFILE,
-    ...snap,
+    fullName: snap.fullName ?? '',
+    positionInCenter: snap.positionInCenter ?? '',
+    centerName: snap.centerName || DEFAULT_BORROWER_PROFILE.centerName,
+    officialPosition: snap.officialPosition ?? '',
+    affiliation: snap.affiliation || 'คณะพยาบาลศาสตร์',
+    province: snap.province || 'กรุงเทพมหานคร',
+    phone: snap.phone ?? '',
+    email: snap.email ?? '',
+    addressNo: snap.addressNo ?? '',
+    subdistrict: snap.subdistrict ?? '',
+    district: snap.district ?? '',
+    addressProvince: snap.addressProvince ?? '',
   };
 }
 

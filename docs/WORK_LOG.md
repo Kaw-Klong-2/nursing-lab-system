@@ -17,6 +17,16 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-17] แก้ไขบั๊กตำแหน่งผู้รับผิดชอบจัดซื้อ/ผู้ยืมเงินในเอกสารไม่เปลี่ยนตามสมุดรายชื่อ (`v2.16.1`)
+- **หมวดหมู่**: Admin Procurement — Borrower Profile Sync Fix (`v2.16.1`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.16.0` -> `v2.16.1`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ซิงก์ข้อมูลผู้รับผิดชอบไปยังรอบจัดซื้อที่ยังไม่ปิดจบอัตโนมัติ (`src/app/api/admin/procurement/profiles/route.ts`)**: เมื่อแก้ไขโปรไฟล์ `BORROWER` ผ่าน `PATCH` ให้ซิงก์ `borrowerSnapshot` ไปยังทุกรอบ `ProcurementRound` ที่อ้างอิง `borrowerProfileId` นั้นและยังมีสถานะไม่ใช่ `COMPLETED` (คงรอบ `COMPLETED` เดิมไว้เพื่อความถูกต้องย้อนหลัง)
+  - **ป้องกันค่าเริ่มต้นค้าง (`src/components/procurement/ProcurementRoundWorkspace.tsx`, `src/lib/procurement-docx.ts`, `src/app/admin/procurement/page.tsx`)**: ถอดการ fallback `positionInCenter` / `officialPosition` กลับไปใช้ค่าของ `DEFAULT_BORROWER_PROFILE` (`รองประธานคณะกรรมการบริหาร`) เมื่อเว้นว่าง และไม่ใส่ค่าตำแหน่งเดิมล่วงหน้าตอนกดเพิ่มรายชื่อใหม่ในสมุดรายชื่อ
+  - **ซิงก์รอบปัจจุบัน**: ซิงก์ `PO-2570-001` ให้ตรงกับตำแหน่งล่าสุด (`ประธานคณะกรรมการ ฯ`) เรียบร้อยแล้ว
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/api/admin/procurement/profiles/route.ts`, `src/components/procurement/ProcurementRoundWorkspace.tsx`, `src/lib/procurement-docx.ts`, `src/app/admin/procurement/page.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-14] เพิ่มระบบออกบันทึกข้อความและเอกสารแนบสรุปการใช้วัสดุสิ้นเปลืองรายวิชาเฉพาะแอดมินในหน้าจัดการรายวิชาต้นทุน (`/courses`) (`v2.16.0`)
 - **หมวดหมู่**: Courses Cost Analytics — Admin-Only Consumable Summary Memo & Multi-Course Attachment (`v2.16.0`)
 - **สิ่งที่ดำเนินการ**:

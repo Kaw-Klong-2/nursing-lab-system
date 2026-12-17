@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { requireActiveActor } from '@/lib/viewer-guard';
 import { ensureProcurementSeeded } from '@/lib/procurement-server';
-import { DEFAULT_SIGNERS_CONFIG } from '@/lib/procurement-types';
+import { DEFAULT_BORROWER_PROFILE, DEFAULT_SIGNERS_CONFIG } from '@/lib/procurement-types';
 import { formatUserName } from '@/lib/user-utils';
 
 export const dynamic = 'force-dynamic';
@@ -178,6 +178,35 @@ export async function PATCH(req: Request) {
         ...(body.isDefault !== undefined ? { isDefault: Boolean(body.isDefault) } : {}),
       },
     });
+
+    // ซิงก์ข้อมูลผู้รับผิดชอบจัดซื้อ/ผู้ยืมเงินล่าสุดไปยังทุกรอบจัดซื้อที่ยังไม่ปิดจบ (คงรอบ COMPLETED ไว้ตามประวัติเดิม)
+    if (updated.roleType === 'BORROWER') {
+      const syncedSnapshot = {
+        fullName: updated.fullName,
+        positionInCenter: updated.positionInCenter ?? '',
+        centerName: DEFAULT_BORROWER_PROFILE.centerName,
+        officialPosition: updated.officialPosition ?? '',
+        affiliation: updated.affiliation || 'คณะพยาบาลศาสตร์',
+        province: updated.province || 'กรุงเทพมหานคร',
+        phone: updated.phone ?? '',
+        email: updated.email ?? '',
+        addressNo: updated.addressNo ?? '',
+        subdistrict: updated.subdistrict ?? '',
+        district: updated.district ?? '',
+        addressProvince: updated.addressProvince ?? '',
+      };
+
+      await prisma.procurementRound.updateMany({
+        where: {
+          borrowerProfileId: updated.id,
+          status: { not: 'COMPLETED' },
+        },
+        data: {
+          borrowerSnapshot: syncedSnapshot as unknown as Prisma.InputJsonValue,
+        },
+      });
+    }
+
     return NextResponse.json(updated);
   } catch (error) {
     console.error('PATCH /api/admin/procurement/profiles error:', error);

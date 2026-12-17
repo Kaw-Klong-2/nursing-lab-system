@@ -23,6 +23,7 @@ export async function POST(req: Request) {
       role: true,
       department: true,
       isExecutive: true,
+      approvalScopes: true,
     },
   });
 
@@ -68,12 +69,17 @@ export async function POST(req: Request) {
               ? 'กำลังประมวลผลคำยืนยัน...'
               : modelMode === 'deep'
               ? '🧠 กำลังเปิดโหมดคิดวิเคราะห์เชิงลึก...'
-              : '⚡ กำลังเตรียมคำตอบ...',
+              : modelMode === 'fast'
+              ? '⚡ กำลังเตรียมคำตอบ...'
+              : '✨ กำลังวิเคราะห์คำสั่งอัตโนมัติ...',
           })
         );
 
         const response = await processChatbotTurn(message || '', sessionState || null, currentUser, {
-          modelMode: modelMode === 'deep' || modelMode === 'fast' ? modelMode : config.defaultModelMode,
+          modelMode:
+            modelMode === 'deep' || modelMode === 'fast' || modelMode === 'auto'
+              ? modelMode
+              : config.defaultModelMode,
           confirmAction: confirmAction === 'CONFIRM' || confirmAction === 'CANCEL' ? confirmAction : undefined,
           onProgress: (evt) => {
             if (evt.type === 'status' && evt.message) {

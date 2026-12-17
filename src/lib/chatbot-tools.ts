@@ -15,6 +15,7 @@ export interface ToolActor {
   role: string;
   email?: string;
   isExecutive?: boolean;
+  approvalScopes?: string | null;
 }
 
 export const TOOL_DISPLAY_LABELS: Record<string, string> = {

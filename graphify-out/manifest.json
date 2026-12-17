@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797493611.361526,
-    "seen": 1797493706.0207212,
-    "ast_hash": "e303a9c46ee283f4762f0290c5d3f58b",
+    "mtime": 1797494178.8923464,
+    "seen": 1797494292.074627,
+    "ast_hash": "b332c0acc928b2748b661ed7b837327b",
     "semantic_hash": ""
   },
   "postcss.config.mjs": {
@@ -402,9 +402,9 @@
     "semantic_hash": ""
   },
   "src/app/admin/chatbot/page.tsx": {
-    "mtime": 1797066788.5807505,
-    "seen": 1797069588.170262,
-    "ast_hash": "ee5f6af5e07cbd6bdf853868f3159bb0",
+    "mtime": 1797494141.703333,
+    "seen": 1797494292.074768,
+    "ast_hash": "48f9b142858e5d22d45ee84f4ea11442",
     "semantic_hash": ""
   },
   "src/app/admin/error.tsx": {
@@ -612,9 +612,9 @@
     "semantic_hash": ""
   },
   "src/app/api/chatbot/route.ts": {
-    "mtime": 1797066788.8224926,
-    "seen": 1797069588.170394,
-    "ast_hash": "0084ed2e9c13d878baf70abf3e114701",
+    "mtime": 1797494141.7232654,
+    "seen": 1797494292.0748634,
+    "ast_hash": "13709c6b4b1ecb5362770624b2a5929e",
     "semantic_hash": ""
   },
   "src/app/api/courses/[id]/route.ts": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "src/components/chatbot/LabCopilotWidget.tsx": {
-    "mtime": 1797153674.15887,
-    "seen": 1797153719.3998036,
-    "ast_hash": "7d0b2b32dc90a6e863e6e5352d872330",
+    "mtime": 1797494141.7425053,
+    "seen": 1797494292.0751228,
+    "ast_hash": "7c2ece87a483da7eb8254a8b536a47ec",
     "semantic_hash": ""
   },
   "src/components/common/LoadingSpinner.tsx": {
@@ -1620,15 +1620,15 @@
     "semantic_hash": ""
   },
   "src/lib/chatbot-engine.ts": {
-    "mtime": 1797066789.9101195,
-    "seen": 1797069588.1710699,
-    "ast_hash": "a77d629108af86ce7fa0d410d0e337f4",
+    "mtime": 1797494141.7705712,
+    "seen": 1797494292.0752587,
+    "ast_hash": "39d30c53178d93b4146f529332e777e7",
     "semantic_hash": ""
   },
   "src/lib/chatbot-gemini.ts": {
-    "mtime": 1797066789.9189568,
-    "seen": 1797069588.1710725,
-    "ast_hash": "41762300a015cbbbb259d9c8302cbca7",
+    "mtime": 1797494141.778252,
+    "seen": 1797494292.0752604,
+    "ast_hash": "50558b02705a5c67200e141fb5f74105",
     "semantic_hash": ""
   },
   "src/lib/chatbot-knowledge.ts": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "src/lib/version.ts": {
-    "mtime": 1797493611.3637075,
-    "seen": 1797493706.0211759,
-    "ast_hash": "14fd9e59e08cf1434b141c38822240b4",
+    "mtime": 1797494152.7665272,
+    "seen": 1797494292.0753455,
+    "ast_hash": "311ca3b70c2d6d893869e9ed53efd2b0",
     "semantic_hash": ""
   },
   "src/lib/viewer-guard.ts": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "src/types/chatbot.ts": {
-    "mtime": 1797066790.118866,
-    "seen": 1797069588.1712077,
-    "ast_hash": "4d1f2378b2d8e1b0ff86bb887ec742f7",
+    "mtime": 1797494141.816939,
+    "seen": 1797494292.075354,
+    "ast_hash": "4cc80ebe450737dbec6d468efb7a8b50",
     "semantic_hash": ""
   },
   "tailwind.config.ts": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": "1c78ae36c554d482a769a6ab474863dd"
   },
   "tsconfig.json": {
-    "mtime": 1797066790.4587388,
-    "seen": 1797069588.171213,
-    "ast_hash": "1db4e68e9c060d2c763a0f18772aee0e",
+    "mtime": 1797494141.8247187,
+    "seen": 1797494292.0753574,
+    "ast_hash": "a1346b0e5ca823f7240688df9d1a4fe0",
     "semantic_hash": ""
   },
   "vercel.json": {
@@ -3240,15 +3240,15 @@
     "semantic_hash": ""
   },
   "LIBRARY_CATALOG.md": {
-    "mtime": 1797186181.6159227,
-    "seen": 1797186289.5920086,
-    "ast_hash": "0a11644cf3ec14442e34fe2c0d6d7a25",
+    "mtime": 1797494141.5743258,
+    "seen": 1797494292.0759583,
+    "ast_hash": "b13644a12e107b6e5f2005b657f0aeb2",
     "semantic_hash": ""
   },
   "docs/WORK_LOG.md": {
-    "mtime": 1797493630.689579,
-    "seen": 1797493706.0214517,
-    "ast_hash": "08a5ede33e4b2329e3e1557b0ae9d88e",
+    "mtime": 1797494179.154962,
+    "seen": 1797494292.075961,
+    "ast_hash": "e1c697a268a38ec7043f5433cd1c8540",
     "semantic_hash": ""
   },
   "graphify-out/converted/NSS_Lab_System_Flow_Architecture_da210c5a.md": {
@@ -3636,9 +3636,9 @@
     "semantic_hash": ""
   },
   "src/lib/chatbot-tools.ts": {
-    "mtime": 1797066789.9658725,
-    "seen": 1797069588.1710858,
-    "ast_hash": "6b290f5116a08439e8b8531d3779017a",
+    "mtime": 1797494141.791478,
+    "seen": 1797494292.0752695,
+    "ast_hash": "45467fd0631e591d35d24615dfe09869",
     "semantic_hash": ""
   },
   "src/lib/dispense-helpers.ts": {
@@ -3654,15 +3654,15 @@
     "semantic_hash": ""
   },
   "src/app/api/chatbot/config/route.ts": {
-    "mtime": 1797066788.8003645,
-    "seen": 1797069588.1703885,
-    "ast_hash": "0e62afffd6d5ff50855f8379c3540fb0",
+    "mtime": 1797494141.7174587,
+    "seen": 1797494292.0748594,
+    "ast_hash": "359dd003097d2c2fed4d065e4085cd80",
     "semantic_hash": ""
   },
   "src/app/api/chatbot/stream/route.ts": {
-    "mtime": 1797066788.8321152,
-    "seen": 1797069588.170396,
-    "ast_hash": "bee39b0a7690222b2f12152d495cece2",
+    "mtime": 1797494141.7302718,
+    "seen": 1797494292.0748649,
+    "ast_hash": "b4995a575b890d82c6acaaa820258e8f",
     "semantic_hash": ""
   },
   "src/components/chatbot/DailyBriefingCard.tsx": {
@@ -3678,15 +3678,15 @@
     "semantic_hash": ""
   },
   "src/lib/chatbot-admin-actions.ts": {
-    "mtime": 1797066789.8736956,
-    "seen": 1797069588.171062,
-    "ast_hash": "af8ed47a1fd70d62894f4c1a606946f7",
+    "mtime": 1797494141.751759,
+    "seen": 1797494292.0752506,
+    "ast_hash": "f9fd1235ed99fe2f2cb1456b018406af",
     "semantic_hash": ""
   },
   "src/lib/chatbot-briefing.ts": {
-    "mtime": 1797066789.8912842,
-    "seen": 1797069588.1710646,
-    "ast_hash": "f918e97665d44ce7d8a1fbfc1efed8d8",
+    "mtime": 1797494141.7577662,
+    "seen": 1797494292.0752525,
+    "ast_hash": "d6124e2d12a02f4f586cec67863dfb72",
     "semantic_hash": ""
   },
   "src/lib/chatbot-stream-client.ts": {
@@ -3708,9 +3708,9 @@
     "semantic_hash": ""
   },
   "src/lib/chatbot-sql-engine.ts": {
-    "mtime": 1797066789.9356046,
-    "seen": 1797069588.1710806,
-    "ast_hash": "b629356d8e0bffe9b992662bdd3a7184",
+    "mtime": 1797494141.7852511,
+    "seen": 1797494292.075266,
+    "ast_hash": "7200ea0f73853294cccd85f40345419a",
     "semantic_hash": ""
   },
   "src/app/api/maintenance/attachments/route.ts": {
@@ -3768,9 +3768,9 @@
     "semantic_hash": ""
   },
   "src/app/api/maintenance/parse-service-record/route.ts": {
-    "mtime": 1797066789.0383773,
-    "seen": 1797069588.1706011,
-    "ast_hash": "8f3bbb851d5e37b5282d23dd8003a76c",
+    "mtime": 1797494141.736612,
+    "seen": 1797494292.0749302,
+    "ast_hash": "ad322ba73022df3bc2f2e1040e7bbe3e",
     "semantic_hash": ""
   },
   "src/components/maintenance/AssetRepairHistoryModal.tsx": {
@@ -3894,9 +3894,9 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/procurement/tor/ai-draft/route.ts": {
-    "mtime": 1797068525.54872,
-    "seen": 1797069588.170323,
-    "ast_hash": "97a1ca69d474acd0c08cb93b31d6caf3",
+    "mtime": 1797494141.7099216,
+    "seen": 1797494292.0748086,
+    "ast_hash": "ef454b1c277ff73050766d63896ce3b5",
     "semantic_hash": ""
   },
   "src/app/api/admin/procurement/tor/route.ts": {
@@ -4161,6 +4161,18 @@
     "mtime": 1797185953.133067,
     "seen": 1797186289.5911856,
     "ast_hash": "0120c8f35b4c9d2c4cd32c23d372f1dc",
+    "semantic_hash": ""
+  },
+  "src/lib/chatbot-domain-brain.ts": {
+    "mtime": 1797494141.7640586,
+    "seen": 1797494292.0752566,
+    "ast_hash": "68363fbc5db851e865a248e38226030e",
+    "semantic_hash": ""
+  },
+  "src/lib/chatbot-user-actions.ts": {
+    "mtime": 1797494141.7973115,
+    "seen": 1797494292.0752711,
+    "ast_hash": "b50c50a0729d16db0db78b522b9f15b6",
     "semantic_hash": ""
   },
   "package-lock.json": {

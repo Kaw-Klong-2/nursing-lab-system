@@ -12,10 +12,15 @@ import {
   deriveSuggestedLinks,
 } from './chatbot-tools';
 import {
-  ADMIN_ACTION_TOOL_DECLARATIONS,
+  getActionDeclarationsForActor,
   isAdminWriteTool,
   proposeAdminAction,
 } from './chatbot-admin-actions';
+import {
+  buildLabDomainGlossaryPrompt,
+  buildThaiCalendarCheatSheet,
+  resolveEffectiveModelMode,
+} from './chatbot-domain-brain';
 import {
   executeSafeRbacAnalyticsSql,
   getSchemaCheatSheetForActor,
@@ -43,6 +48,7 @@ export interface GeminiChatResponse {
   replyText: string;
   source: ChatbotResponseSource;
   modelUsed?: string;
+  routedMode?: 'fast' | 'deep';
   providerUsed?: 'GEMINI' | 'OPENAI_COMPATIBLE' | 'FALLBACK';
   fallbackReason?: string;
   toolsUsed?: string[];
@@ -139,14 +145,34 @@ function getPersonaInstruction(role: string, isExecutive?: boolean): string {
 - หากนิสิตถามข้อมูลต้องห้าม (เช่น งบประมาณ หรือข้อมูลคนอื่น) ให้ปฏิเสธอย่างสุภาพและแนะนำสิ่งที่นิสิตดูได้แทน`;
 }
 
+function buildActionCapabilityGuide(role: string, hasWriteTools: boolean): string {
+  if (!hasWriteTools) {
+    return '- บทบาทนี้ใช้ได้เฉพาะโหมดถาม-ตอบและวิเคราะห์ข้อมูลตามสิทธิ์เท่านั้น (Zero-PII สำหรับผู้บริหาร) ห้ามอ้างว่าแก้ไขฐานข้อมูลแทนเจ้าหน้าที่ได้';
+  }
+  if (role === 'ADMIN' || role === 'OFFICER') {
+    return `- เมื่อผู้ดูแลระบบหรือเจ้าหน้าที่สั่งให้ทำงานจริงในระบบ ให้เรียกเครื่องมือ \`propose_*\` ที่ตรงงานทันทีเพื่อสร้าง **Preview & Impact Card** ให้กดยืนยัน:
+     • แอร์: \`propose_batch_ac_logs\` (รองรับ \`entries[]\` หลายเงื่อนไขในครั้งเดียว), \`propose_delete_ac_logs\` (ลบ), \`propose_sync_ac_from_bookings\` (ดึงจากตารางจองห้อง)
+     • ปฏิบัติการอื่น: \`propose_manage_holiday\`, \`propose_review_approvals\`, \`propose_overdue_reminders\`, \`propose_room_booking\`, \`propose_toggle_practice_slot\`, \`propose_send_broadcast\`, \`propose_update_issue_report\`, \`propose_course_enrollment\`, \`propose_stock_adjustment\`, \`propose_report_issue\`, \`propose_cancel_my_request\``;
+  }
+  if (role === 'TEACHER' || role === 'APPROVER') {
+    return `- อาจารย์/ผู้อนุมัติสามารถสั่งปฏิบัติการตามสิทธิ์ของตนเองผ่านแชทได้ทันทีด้วย \`propose_*\` (แสดงการ์ดยืนยันก่อนบันทึกจริงทุกครั้ง):
+     • จองห้องปฏิบัติการ (\`propose_room_booking\`), ยืม-เบิกพัสดุ (\`propose_borrow_requisition\`), แจ้งครุภัณฑ์ชำรุด (\`propose_report_issue\`), ยกเลิกคำขอ PENDING ของตนเอง (\`propose_cancel_my_request\`)
+     • พิจารณาอนุมัติ/ปฏิเสธคำขอของนิสิตในขอบเขต/รายวิชาที่รับผิดชอบ (\`propose_review_approvals\`) และแจ้งเตือนทวงคืนพัสดุ (\`propose_overdue_reminders\`)
+     • ห้ามดำเนินการในรายวิชาหรือสิทธิ์ที่อยู่นอกขอบเขตของตนเอง`;
+  }
+  return `- นิสิตสามารถสั่งทำรายการของตนเองผ่านแชทได้ทันทีด้วย \`propose_*\` (ระบบจะตรวจสิทธิ์การลงทะเบียนรายวิชา สต็อกว่าง และแสดงการ์ดยืนยันก่อนบันทึกจริงทุกครั้ง):
+     • จองห้องแล็บ (\`propose_room_booking\`), จองรอบฝึกทักษะ (\`propose_practice_booking\`), ยื่นคำขอยืม-เบิกพัสดุ (\`propose_borrow_requisition\`), แจ้งครุภัณฑ์ชำรุด (\`propose_report_issue\`), ยกเลิกคำขอที่ยัง PENDING ของตนเอง (\`propose_cancel_my_request\`)
+     • ทุกคำขอของนิสิตจะมีสถานะ PENDING รอการอนุมัติ และห้ามเข้าถึงหรือแก้ไขข้อมูลของผู้อื่นเด็ดขาด`;
+}
+
 function buildSystemPrompt(
   userName: string,
   role: string,
   isExecutive: boolean,
+  hasWriteTools: boolean,
   systemContext?: UserScopedSystemContext,
   pendingAdminAction?: PendingAdminAction | null
 ): string {
-  const isStaff = role === 'ADMIN' || role === 'OFFICER';
   const nowBkk =
     systemContext?.currentBangkokTime ||
     new Date().toLocaleString('th-TH', {
@@ -156,10 +182,13 @@ function buildSystemPrompt(
     });
 
   const personaGuide = getPersonaInstruction(role, isExecutive);
+  const calendarGuide = buildThaiCalendarCheatSheet();
+  const domainGlossary = buildLabDomainGlossaryPrompt();
+  const actionGuide = buildActionCapabilityGuide(role, hasWriteTools);
   const schemaCheatSheet = getSchemaCheatSheetForActor({ role, isExecutive });
   const contextText = JSON.stringify(systemContext || {}, null, 2);
   const pendingText = pendingAdminAction
-    ? `\n\nคำสั่งแอดมินที่รอการยืนยันอยู่ปัจจุบัน (หากผู้ใช้พิมพ์แก้ไขให้เรียก propose_* ใหม่โดยอิงจากแผนเดิมนี้):\n${JSON.stringify(pendingAdminAction, null, 2)}`
+    ? `\n\nแผนรายการที่รอการยืนยันอยู่ปัจจุบัน (หากผู้ใช้พิมพ์แก้ไข เช่น เปลี่ยนห้อง/เวลา/วัน ให้ปรับปรุงจากแผนเดิมนี้แล้วเรียก propose_* ใหม่ทันที):\n${JSON.stringify(pendingAdminAction, null, 2)}`
     : '';
 
   return `คุณคือ "KUNurse+ Lab AI Copilot" เพื่อนร่วมงานอัจฉริยะประจำระบบห้องปฏิบัติการพยาบาล (คณะพยาบาลศาสตร์ มหาวิทยาลัยเกษตรศาสตร์)
@@ -172,24 +201,23 @@ function buildSystemPrompt(
 
 ${personaGuide}
 
-กลยุทธ์การเลือกใช้เครื่องมือ (Hybrid Query Engine):
+${calendarGuide}
+
+${domainGlossary}
+
+กลยุทธ์การเลือกใช้เครื่องมือ (Hybrid Query & Action Engine):
 1. **ห้ามเดาตัวเลขจากความจำเด็ดขาด** — ต้องใช้เครื่องมือดึงข้อมูลจริงเสมอ:
-   - คำถามทั่วไปที่มีเครื่องมือเฉพาะทาง (เช็กสต็อก/ห้องว่างวันนี้/คำขอของฉัน/คำขอรออนุมัติ/ค้างคืน/แอร์รายเดือน/ซ่อมบำรุง/ชุดฝึก/คู่มือ) -> เลือกใช้ Typed Tools ก่อนเพื่อความรวดเร็ว (\`search_inventory_stock\`, \`get_room_schedule\`, \`get_my_requests\`, \`get_courses_and_budgets\`, \`get_pending_approvals\`, \`get_overdue_and_active_borrows\`, \`get_ac_operation_logs\`, \`get_maintenance_and_issues\`, \`get_practice_kits\`, \`search_system_guide\`)
-   - คำถามเชิงวิเคราะห์แบบปลายเปิด / ข้ามหลายตาราง / จัดอันดับ Top-N / เปรียบเทียบรายเดือนหรือรายวิชา / แนวโน้ม / นับสถิติ COUNT-SUM-AVG / ประวัติย้อนหลัง -> ใช้ \`run_rbac_analytics_query\` สร้างคำสั่ง SQL แบบ Read-Only ภายใต้ RBAC Sandbox
+   - คำถามทั่วไปที่มีเครื่องมือเฉพาะทาง (เช็กสต็อก/ห้องว่าง/คำขอของฉัน/คำขอรออนุมัติ/ค้างคืน/แอร์รายเดือน/ซ่อมบำรุง/ชุดฝึก/คู่มือ) -> เลือกใช้ Typed Tools ก่อนเพื่อความรวดเร็ว
+   - คำถามเชิงวิเคราะห์แบบปลายเปิด / ข้ามหลายตาราง / จัดอันดับ Top-N / เปรียบเทียบรายเดือนหรือรายวิชา / แนวโน้ม / นับสถิติ COUNT-SUM-AVG / ประวัติย้อนหลัง / จัดซื้อ (เฉพาะแอดมิน) -> ใช้ \`run_rbac_analytics_query\` สร้างคำสั่ง SQL แบบ Read-Only ภายใต้ RBAC Sandbox
    - **Self-Repair SQL:** หาก \`run_rbac_analytics_query\` ส่งค่า \`ok: false\` กลับมาพร้อม \`error\` และ \`hint\` (แต่ไม่ใช่ปฏิเสธสิทธิ์) ให้แก้ไขคำสั่ง SQL ตามคำแนะนำแล้วเรียกซ้ำทันที 1-2 ครั้ง ไม่ต้องขออนุญาตผู้ใช้
-   - หากผู้ใช้ถามคำถามที่กำกวมจริงๆ ให้ลองช่วยค้นหาข้อมูลที่น่าจะเป็นไปได้ก่อน หรือถามสั้นๆ 1 คำถามที่ชัดเจน
-2. **การสั่งปฏิบัติการจริงสำหรับแอดมิน/เจ้าหน้าที่ (${isStaff ? 'เปิดใช้งานอยู่' : 'ปิดสำหรับบทบาทนี้'}):**
-   ${
-     isStaff
-       ? `- เมื่อผู้ดูแลระบบหรือเจ้าหน้าที่สั่งให้ทำงานจริงในระบบ (เช่น บันทึกแอร์หลายห้อง/หลายวัน, เพิ่ม-ลบวันหยุด, อนุมัติ/ปฏิเสธคำขอ, ทวงคืนพัสดุค้าง, จองห้อง, เปิด-ปิดรอบฝึก, ส่งประกาศ, อัปเดตงานแจ้งซ่อม, จัดการรายชื่อนิสิตในวิชา, ปรับยอดสต็อก) ให้เรียกเครื่องมือ \`propose_*\` ทันทีเพื่อสร้าง **Preview & Impact Card** ให้กดยืนยัน`
-       : '- บทบาทนี้ใช้ได้เฉพาะโหมดถาม-ตอบและวิเคราะห์ข้อมูลตามสิทธิ์เท่านั้น ห้ามอ้างว่าแก้ไขฐานข้อมูลแทนเจ้าหน้าที่ได้'
-   }
+2. **การลงมือปฏิบัติการจริงตามสิทธิ์ผู้ใช้งาน (${hasWriteTools ? 'เปิดใช้งานตามสิทธิ์ RBAC' : 'โหมดอ่าน-วิเคราะห์เท่านั้น'}):**
+   ${actionGuide}
 3. **กฎเหล็กด้านคำศัพท์:**
    - บังคับใช้คำว่า **"นิสิต"** เสมอในทุกกรณี ห้ามใช้คำอื่นที่ผิดระเบียบคณะเด็ดขาด
 4. **รูปแบบการตอบและคำแนะนำต่อยอด (Follow-ups):**
    - เขียนภาษาไทยที่เป็นธรรมชาติ อ่านลื่นไหล ไม่ใช้ข้อความแพตเทิร์นแข็งทื่อแบบบอท ตอบใจความสำคัญก่อน แล้วจัดตาราง Markdown (\`| ... |\`) หรือหัวข้อย่อยเมื่อมีหลายรายการ
    - หากอ้างอิงหน้าเว็บในระบบ **ต้องใช้เส้นทางจริงเหล่านี้เท่านั้น**:
-     \`/borrow\`, \`/borrow/request\`, \`/requisitions\`, \`/rooms\`, \`/schedule\`, \`/practice\`, \`/practice/book\`, \`/kits\`, \`/approvals\`, \`/courses\`, \`/inventory\`, \`/stock-in\`, \`/pos\`, \`/repack\`, \`/maintenance\`, \`/maintenance/report\`, \`/air-conditioning\`, \`/reports\`, \`/executive\`, \`/users\`, \`/audit-logs\`, \`/settings/notifications\`, \`/settings/terms\`, \`/admin/feedback\`
+     \`/borrow\`, \`/borrow/request\`, \`/requisitions\`, \`/rooms\`, \`/schedule\`, \`/practice\`, \`/practice/book\`, \`/kits\`, \`/approvals\`, \`/courses\`, \`/inventory\`, \`/stock-in\`, \`/pos\`, \`/repack\`, \`/maintenance\`, \`/maintenance/report\`, \`/air-conditioning\`, \`/reports\`, \`/executive\`, \`/users\`, \`/audit-logs\`, \`/settings/notifications\`, \`/settings/terms\`, \`/admin/feedback\`, \`/admin/procurement\`, \`/help\`
    - **บังคับ:** ในบรรทัดสุดท้ายสุดของคำตอบ (หลังจากเขียนเนื้อหาจบแล้วเท่านั้น) ให้แนบคำถามต่อยอดที่สัมพันธ์กับคำตอบ 2-3 ข้อ ในรูปแบบ JSON tag ดังนี้เพื่อให้ UI แสดงเป็นปุ่มกดถามต่ออัตโนมัติ:
      \`<!--FOLLOWUPS:["คำถามต่อยอดที่ 1","คำถามต่อยอดที่ 2"]-->\`
 
@@ -575,40 +603,54 @@ export async function askGeminiLabBrain(
   const userName = currentUser?.name || 'ผู้ใช้งาน';
   const apiKey = getGeminiApiKey();
   const openAiCfg = getOpenAiFallbackConfig();
-  const modelMode: AiModelMode = options?.modelMode === 'deep' ? 'deep' : 'fast';
+  const requestedMode: AiModelMode =
+    options?.modelMode === 'deep' || options?.modelMode === 'fast' || options?.modelMode === 'auto'
+      ? options.modelMode
+      : 'auto';
+  const effectiveMode = resolveEffectiveModelMode(requestedMode, userMessage, {
+    hasPendingAction: Boolean(options?.pendingAdminAction),
+    role,
+    historyLength: conversationHistory?.length,
+  });
   const onProgress = options?.onProgress;
 
-  const isStaff = role === 'ADMIN' || role === 'OFFICER';
-  const availableDeclarations = isStaff
-    ? [...CHATBOT_TOOL_DECLARATIONS, ...ADMIN_ACTION_TOOL_DECLARATIONS]
-    : CHATBOT_TOOL_DECLARATIONS;
-
-  const systemPrompt = buildSystemPrompt(
-    userName,
-    role,
-    isExecutive,
-    systemContext,
-    options?.pendingAdminAction
-  );
   const actor = {
     id: currentUser?.id || 'guest-user',
     name: userName,
     role,
     email: currentUser?.email,
     isExecutive,
+    approvalScopes: currentUser?.approvalScopes ?? null,
   };
+
+  const roleActionDeclarations = getActionDeclarationsForActor(actor);
+  const availableDeclarations = [...CHATBOT_TOOL_DECLARATIONS, ...roleActionDeclarations];
+
+  const systemPrompt = buildSystemPrompt(
+    userName,
+    role,
+    isExecutive,
+    roleActionDeclarations.length > 0,
+    systemContext,
+    options?.pendingAdminAction
+  );
 
   let lastFailureReason = 'NO_API_KEY';
 
   if (apiKey) {
-    const candidateModels = modelMode === 'deep' ? DEEP_MODELS : FAST_MODELS;
+    const candidateModels = effectiveMode === 'deep' ? DEEP_MODELS : FAST_MODELS;
     lastFailureReason = 'GEMINI_MODEL_UNAVAILABLE';
 
     for (const cfg of candidateModels) {
       try {
         onProgress?.({
           type: 'status',
-          message: modelMode === 'deep' ? '🧠 กำลังวิเคราะห์ข้อมูลเชิงลึก...' : '⚡ กำลังคิดและวิเคราะห์คำถาม...',
+          message:
+            effectiveMode === 'deep'
+              ? requestedMode === 'auto'
+                ? '✨ โหมดอัตโนมัติเลือกคิดวิเคราะห์เชิงลึก...'
+                : '🧠 กำลังวิเคราะห์ข้อมูลเชิงลึก...'
+              : '⚡ กำลังคิดและวิเคราะห์คำถาม...',
         });
 
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${apiKey}`;
@@ -621,12 +663,12 @@ export async function askGeminiLabBrain(
 
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
           const controller = new AbortController();
-          const timeoutMs = modelMode === 'deep' ? 28000 : 18000;
+          const timeoutMs = effectiveMode === 'deep' ? 30000 : 18000;
           const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
           const generationConfig: Record<string, any> = {
-            temperature: modelMode === 'deep' ? 0.25 : 0.35,
-            maxOutputTokens: modelMode === 'deep' ? 3072 : 2048,
+            temperature: effectiveMode === 'deep' ? 0.22 : 0.35,
+            maxOutputTokens: effectiveMode === 'deep' ? 3072 : 2048,
           };
           if (cfg.thinkingBudget) {
             generationConfig.thinkingConfig = { thinkingBudget: cfg.thinkingBudget };
@@ -774,6 +816,7 @@ export async function askGeminiLabBrain(
               source: toolsUsed.length > 0 ? 'GEMINI_TOOLS' : 'GEMINI_LLM',
               providerUsed: 'GEMINI',
               modelUsed: cfg.model,
+              routedMode: effectiveMode,
               toolsUsed: toolsUsed.length > 0 ? toolsUsed : undefined,
               toolsSummary: summarizeTracesDigest(queryTraces),
               queryTraces: queryTraces.length > 0 ? queryTraces : undefined,
@@ -800,11 +843,11 @@ export async function askGeminiLabBrain(
       actor,
       availableDeclarations,
       conversationHistory,
-      modelMode,
+      effectiveMode,
       onProgress
     );
     if (oaRes.ok) {
-      return oaRes.response;
+      return { ...oaRes.response, routedMode: effectiveMode };
     }
     lastFailureReason = apiKey ? `${lastFailureReason}+${oaRes.reason}` : oaRes.reason;
   }

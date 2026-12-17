@@ -26,7 +26,12 @@ import {
   calculateUsageHours,
 } from './chatbot-nlu';
 import { searchKnowledgeBase, answerDateTimeAndGeneralQuery } from './chatbot-knowledge';
-import { askGeminiLabBrain, GeminiProgressEvent } from './chatbot-gemini';
+import {
+  askGeminiLabBrain,
+  GeminiProgressEvent,
+  getGeminiApiKey,
+  getOpenAiFallbackConfig,
+} from './chatbot-gemini';
 import { assembleUserScopedContext } from './chatbot-context-aggregator';
 import { executeConfirmedAdminAction } from './chatbot-admin-actions';
 import { executeChatbotTool, deriveSuggestedLinks } from './chatbot-tools';
@@ -171,7 +176,7 @@ export async function processChatbotTurn(
   const lower = text.toLowerCase();
   const userRole = (currentUser?.role || 'USER').toUpperCase();
   const userName = currentUser?.name || 'ผู้ใช้งาน';
-  const modelMode: AiModelMode = options?.modelMode || incomingState?.modelMode || 'fast';
+  const modelMode: AiModelMode = options?.modelMode || incomingState?.modelMode || 'auto';
 
   // สร้างสถานะเริ่มต้นหากไม่มี
   let state: ChatSessionState = incomingState || {
@@ -208,6 +213,8 @@ export async function processChatbotTurn(
         name: userName,
         role: userRole,
         email: currentUser.email,
+        isExecutive: Boolean(currentUser.isExecutive),
+        approvalScopes: currentUser.approvalScopes ?? null,
       });
       const nextState: ChatSessionState = appendHistory(
         { ...state, pendingAdminAction: null, activeIntent: 'IDLE', stage: 'IDLE' },
@@ -380,8 +387,16 @@ export function isGeneralOrKnowledgeQuery(text: string, state?: ChatSessionState
     }
   }
 
-  // สำหรับ ADMIN/OFFICER ให้ใช้ Gemini Tool-Calling + Preview & Impact Card สำหรับคำสั่งปฏิบัติการเกือบทั้งหมด
-  // ยกเว้นคำสั่งตัวเลขด่วนเมื่อมี pendingApprovalRefs ค้างอยู่
+  // หากมี LLM Provider พร้อมใช้งาน ให้ส่งคำถามและคำสั่งของทุกบทบาท (นิสิต/อาจารย์/ผู้บริหาร/เจ้าหน้าที่/แอดมิน)
+  // เข้าสู่ Smart Hybrid AI Brain + Role-Scoped Action Tools พร้อม Preview & Impact Card ทันที
+  if (getGeminiApiKey() || getOpenAiFallbackConfig()) {
+    if (state?.pendingApprovalRefs?.length && (lower.startsWith('อนุมัติทั้งหมด') || /^อนุมัติ\s*(?:ข้อ)?\s*\d+/.test(lower))) {
+      return false;
+    }
+    return true;
+  }
+
+  // โหมดออฟไลน์ (ไม่มี API Key): สำหรับ ADMIN/OFFICER เข้า fallback ปกติ ส่วนนิสิต/อาจารย์ใช้ Legacy Slot-Filling
   if (isStaff) {
     if (state?.pendingApprovalRefs?.length && (lower.startsWith('อนุมัติทั้งหมด') || /^อนุมัติ\s*(?:ข้อ)?\s*\d+/.test(lower))) {
       return false;
@@ -1544,7 +1559,7 @@ async function handleKnowledgeAndGeneralInquiry(
     systemContext,
     state.conversationHistory,
     {
-      modelMode: options?.modelMode || state.modelMode || 'fast',
+      modelMode: options?.modelMode || state.modelMode || 'auto',
       pendingAdminAction: state.pendingAdminAction,
       onProgress: options?.onProgress,
     }
@@ -1582,6 +1597,7 @@ async function handleKnowledgeAndGeneralInquiry(
       suggestedLinks: geminiResponse.suggestedLinks,
       source: geminiResponse.source,
       modelUsed: geminiResponse.modelUsed,
+      routedMode: geminiResponse.routedMode,
       providerUsed: geminiResponse.providerUsed,
       ...(isStaff && geminiResponse.queryTraces ? { queryTraces: geminiResponse.queryTraces } : {}),
       ...(isStaff && geminiResponse.fallbackReason

@@ -60,6 +60,45 @@
 - **ไฟล์สำคัญที่แก้ไข**: `src/lib/course-consumable-memo-docx.ts`, `src/app/api/courses/consumable-memo-config/route.ts`, `src/components/courses/CourseConsumableMemoModal.tsx`, `src/app/courses/page.tsx`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
 - **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
 
+### [2026-12-17] แก้ไขโมเดล Gemini หมดอายุ (404) ใน AI ร่างข้อความ TOR และ AI อ่านใบแจ้งซ่อมบำรุง (`v2.16.1`)
+- **หมวดหมู่**: Procurement AI TOR Draft & Maintenance OCR (`v2.16.1`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.16.0` -> `v2.16.1`)**: รัน `node scripts/version-bump.mjs patch`
+  - **แก้ Error 502 ใน `/api/admin/procurement/tor/ai-draft`**: เปลี่ยนรายการโมเดลจาก `['gemini-2.5-flash', 'gemini-2.0-flash']` (ซึ่ง Google ปิดให้บริการส่งคืน 404 แล้ว) เป็น `['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview']`, เพิ่ม `maxOutputTokens` เป็น `1200` และกรอง `thought` parts ออกเพื่อไม่ให้ข้อความภาษาไทยถูกตัดกลางประโยค
+  - **อัปเดตโมเดลใน `/api/maintenance/parse-service-record`**: เปลี่ยน `PARSE_MODELS` จากโมเดล 2.5/2.0 ที่หมดอายุ เป็น `['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']` เพื่อลดความล่าช้าและกันล้มเหลว
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/api/admin/procurement/tor/ai-draft/route.ts`, `src/app/api/maintenance/parse-service-record/route.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (ทดสอบยิงจริง `"กระดาษทิชชู่"` ได้ HTTP 200 `FINISH_REASON: STOP`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
+### [2026-12-14] สร้างบัญชีนิสิตจำลองสำหรับสาธิตการใช้งาน (`6123456789`) และสคริปต์รีเซ็ต/ลบข้อมูลทดสอบ
+- **หมวดหมู่**: Users, Auth & Demo Operations (`scripts/manage-demo-student.mjs`)
+- **สิ่งที่ดำเนินการ**:
+  - สร้างบัญชีนิสิตจำลอง (`role: USER`, `status: ACTIVE`) ชื่อ `"นางสาวสาธิต ระบบแล็บ (บัญชีจำลอง)"` รหัสนิสิต `6123456789` อีเมล `demo.student@ku.th` รหัสผ่าน `demo1234` (เข้ารหัส bcryptjs cost 10) ในสภาพบัญชีเปล่า (0 คำขอค้าง) สำหรับเปิดสาธิตการใช้งานระบบให้นิสิตดูหน้าห้อง
+  - ลงทะเบียนรายวิชา (`CourseEnrollment`) เข้าทั้ง 2 รายวิชา `ACTIVE` ปัจจุบัน (`01980122-69 การพยาบาลพื้นฐาน I` และ `01980225-69 ปฏิบัติการพยาบาลผู้ใหญ่และผู้สูงอายุ`)
+  - เพิ่มสคริปต์ [`scripts/manage-demo-student.mjs`](file:///d:/LAB-system/scripts/manage-demo-student.mjs) พร้อมคำสั่งลัดใน `package.json` (`demo:student:create`, `demo:student:reset`, `demo:student:delete`) สำหรับล้างเฉพาะข้อมูลคำขอ/การจอง/แจ้งเตือนของบัญชีจำลองหลังจบการสาธิตได้อย่างปลอดภัย
+- **ไฟล์สำคัญที่แก้ไข**: `scripts/manage-demo-student.mjs`, `package.json`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`node scripts/librarian-audit.mjs` และ `graphify update .`)
+
+### [2026-12-14] อัปเกรด KUNurse+ Lab AI Copilot สู่ Domain Brain อัจฉริยะ + Multi-Condition AC + All-Role Action Copilot + Auto Smart Routing (`v2.16.0`)
+- **หมวดหมู่**: KUNurse+ Lab AI Copilot (`v2.16.0`) — Thai Lab Domain Brain, Advanced AC Operations, RBAC Action Copilot & Auto Routing
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.4` -> `v2.16.0`)**: รัน `node scripts/version-bump.mjs minor` และอัปเดต `AiCopilotConfig.defaultModelMode = 'auto'` ในฐานข้อมูล (คงสถานะสวิตช์เปิด-ปิดรายบทบาทเดิมไว้ครบถ้วน)
+  - **Thai Lab Domain Brain (`src/lib/chatbot-domain-brain.ts`)**: สร้างสมองความรู้เฉพาะทางห้องแล็บพยาบาล ประกอบด้วยปฏิทินอ้างอิง 3 เดือน (อดีต/ปัจจุบัน/อนาคต + แปลง พ.ศ./ค.ศ. อัตโนมัติ), พจนานุกรมชื่อเล่นทั้ง 12 ห้องแล็บ (`1/3`, `2/3`, `3/3`, `LAB-8`=`LAB-SIM-MOM`, `CS`, `EQ`, `จิตเวช`=`LAB-3`, `มารดา`=`LAB-4`, `เด็ก`=`LAB-5`, `ผู้ใหญ่`=`LAB-6`, `debrief`=`LAB-7`, `ห้องหุ่น`, `ชุดรักษาอุปกรณ์`), ตัวขยายวันที่แบบช่วง/วันประจำสัปดาห์ (`every_wednesday:YYYY-MM`), และ `resolveEffectiveModelMode()` ที่สลับโหมด `auto` -> `fast` (คำถามสั้น) หรือ `deep` (คำสั่งซับซ้อน/หลายเงื่อนไข/วิเคราะห์) อัตโนมัติ
+  - **อัปเกรดคำสั่งแอร์เต็มรูปแบบ (`src/lib/chatbot-admin-actions.ts`)**: รองรับ `entries[]` หลายเงื่อนไขในประโยคเดียว (คนละห้อง/วัน/เวลา/วัตถุประสงค์ + รวมหลายช่วงเวลาในวันเดียวกันเข้า `sessionsJson`), ค่าเริ่มต้นชุดเปิดเพื่อรักษาอุปกรณ์ 4 ห้องประจำ (`10:00–14:00`, `22°C`, `"เปิดเพื่อรักษาอุปกรณ์"`, ล้าง `note` ซ้ำ), เพิ่ม `propose_delete_ac_logs` และ `propose_sync_ac_from_bookings` พร้อมรองรับพิมพ์แก้ไขต่อจากการ์ดยืนยันเดิมก่อนกดบันทึก
+  - **All-Role Action Copilot ภายใต้ RBAC เข้มงวด (`src/lib/chatbot-user-actions.ts`, `src/lib/chatbot-admin-actions.ts`)**: เปิดเครื่องมือสั่งงานผ่านการ์ดยืนยันตามสิทธิ์จริงของแต่ละบทบาท — นิสิต (`USER`) จองห้องแล็บ (บังคับ `PENDING` + ตรวจ `CourseEnrollment`), จองฝึกทักษะ, เบิก-ยืมพัสดุ (ตรวจสต็อกและรายวิชา), แจ้งซ่อมครุภัณฑ์ และยกเลิกคำขอ `PENDING` ของตนเองเท่านั้น; อาจารย์/ผู้อนุมัติ (`TEACHER`/`APPROVER`) อนุมัติคำขอตาม `approvalScopes` + รายวิชาที่รับผิดชอบ และแจ้งเตือนทวงคืนพัสดุ; ผู้บริหาร (`EXECUTIVE`) อ่านและวิเคราะห์ภาพรวม Zero-PII เท่านั้น (0 Write Tools)
+  - **ขยาย RBAC SQL Sandbox ครบ 45 ตาราง (`src/lib/chatbot-sql-engine.ts`)**: เพิ่ม `CourseSubGroup` และ 5 ตารางจัดซื้อวัสดุ/TOR (`Procurement*` เฉพาะ `STAFF` เท่านั้น)
+  - **UI & API (`LabCopilotWidget.tsx`, `/admin/chatbot`, `/api/chatbot/*`)**: เพิ่มตัวเลือกโหมด 3 ระดับ (`✨ ออโต้` / `⚡ เร็ว` / `🧠 ลึก`) และส่ง `approvalScopes` เข้าระบบตรวจสิทธิ์ทุกคำขอ พร้อมเพิ่ม `.venv` และ `graphify-out` ใน `tsconfig.json` `exclude`
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/chatbot-domain-brain.ts`, `src/lib/chatbot-user-actions.ts`, `src/lib/chatbot-admin-actions.ts`, `src/lib/chatbot-gemini.ts`, `src/lib/chatbot-engine.ts`, `src/lib/chatbot-sql-engine.ts`, `src/lib/chatbot-tools.ts`, `src/lib/chatbot-briefing.ts`, `src/types/chatbot.ts`, `src/app/api/chatbot/route.ts`, `src/app/api/chatbot/stream/route.ts`, `src/app/api/chatbot/config/route.ts`, `src/components/chatbot/LabCopilotWidget.tsx`, `src/app/admin/chatbot/page.tsx`, `tsconfig.json`, `package.json`, `src/lib/version.ts`, `LIBRARY_CATALOG.md`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (ชุดทดสอบ E2E + RBAC + Live Gemini 18/18 ผ่านทั้งหมด, `tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
+### [2026-12-14] ล้างหมายเหตุแอร์ซ้ำซ้อนวันที่ 2 และ 9 ธ.ค. 69 และกัน AI เติม `note` ซ้ำอัตโนมัติ (`v2.15.4`)
+- **หมวดหมู่**: Air Conditioning Logs & AI Copilot Admin Actions (`v2.15.4`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.15.3` -> `v2.15.4`)**: รัน `node scripts/version-bump.mjs patch`
+  - **ทำความสะอาดฐานข้อมูล (`AcOperationLog`)**: ล้างช่อง `note` ของห้อง `LAB-01-2` และ `LAB-CS` วันที่ 2 และ 9 ธ.ค. 69 และปรับ `purpose` (รวมถึงใน `sessionsJson`) ของทั้ง 8 รายการ (`LAB-01-2`, `LAB-CS`, `LAB-EQ`, `LAB-SIM-MAN`) เป็นค่ามาตรฐาน `"เปิดเพื่อรักษาอุปกรณ์"`
+  - **ป้องกัน AI เติม `note` ซ้ำในอนาคต (`src/lib/chatbot-admin-actions.ts`)**: เพิ่ม `normalizeAcPurpose` (แปลง `"รักษาอุปกรณ์"` -> `"เปิดเพื่อรักษาอุปกรณ์"` อัตโนมัติ) และ `sanitizeAcNote` (กรองข้อความสรุปวัน/เวลาซ้ำออก เหลือไว้เฉพาะหมายเหตุกิจกรรมจริง เช่น `Open house`) พร้อมปรับคำอธิบาย Schema ของ `propose_batch_ac_logs`
+- **ไฟล์สำคัญที่แก้ไข**: `src/lib/chatbot-admin-actions.ts`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`npx tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `npm run graphify:update`)
+
 ### [2026-12-13] ปรับหัวข้อ "เรื่อง" บันทึกเปิด-ปิดแอร์ให้อยู่แถวเดียวเมื่อเป็นเดือนเดียว และขึ้นบรรทัดใหม่ตรงแนวเมื่อเป็น 2 เดือนขึ้นไป (`v2.15.3`)
 - **หมวดหมู่**: Air Conditioning Memo Subject Layout (`v2.15.3`)
 - **สิ่งที่ดำเนินการ**:

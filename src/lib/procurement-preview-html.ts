@@ -85,9 +85,9 @@ const A4_BASE_CSS = `
   }
   .sig-grid {
     display: grid;
-    grid-template-columns: 44% 56%;
+    grid-template-columns: 47% 53%;
     gap: 8px;
-    margin-top: 16px;
+    margin-top: 12px;
     break-inside: avoid;
   }
   .sig-box { padding: 2px 4px; }

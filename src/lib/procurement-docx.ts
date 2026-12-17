@@ -42,7 +42,7 @@ const FONT = {
 
 // A4 = 11907 x 16839 DXA; Left 1360 (~2.4cm), Right 960 (~1.7cm) => Usable width = 9587 DXA
 const CONTENT_WIDTH = 9587;
-const LINE_SPACING = 260;
+const LINE_SPACING = 240; // Single spacing ตามแบบฟอร์มต้นฉบับ TH SarabunPSK เพื่อจบพอดี 1 หน้า A4
 
 const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 const THIN_BORDER = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
@@ -407,12 +407,12 @@ function buildMemoHeaderBlocks(opts: {
   return [
     topTable,
     new Paragraph({
-      spacing: { before: 80, after: 20, line: LINE_SPACING },
+      spacing: { before: 40, after: 10, line: LINE_SPACING },
       children: [run('ส่วนงาน  ', { bold: true, size: 36 }), run(f(opts.departmentLine), { size: 32 })],
     }),
     docDateRow,
     new Paragraph({
-      spacing: { before: 20, after: 100, line: LINE_SPACING },
+      spacing: { before: 10, after: 60, line: LINE_SPACING },
       children: [run('เรื่อง  ', { bold: true, size: 36 }), run(f(opts.subject), { size: 32 })],
     }),
   ];
@@ -448,14 +448,14 @@ function buildRightSignerTable(lines: string[]): Table {
           new TableCell({
             width: { size: rightW, type: WidthType.DXA },
             borders: NO_CELL_BORDERS,
-            margins: { top: 40, bottom: 80, left: 20, right: 20 },
+            margins: { top: 20, bottom: 40, left: 20, right: 20 },
             children: lines.map((txt, idx) =>
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 keepLines: true,
                 spacing: {
-                  before: idx === 0 ? 340 : 0,
-                  after: idx === lines.length - 1 ? 120 : 10,
+                  before: idx === 0 ? 280 : 0,
+                  after: idx === lines.length - 1 ? 60 : 0,
                   line: LINE_SPACING,
                 },
                 children: [run(txt, { size: fitSignerSize(txt, 50) })],
@@ -478,6 +478,7 @@ function buildTwoColSignatureTable(
     bold?: boolean;
     align?: (typeof AlignmentType)[keyof typeof AlignmentType];
     spaceBefore?: number;
+    indentLeft?: number;
     isSignerName?: boolean;
   }>,
   rightLines: Array<{
@@ -485,11 +486,12 @@ function buildTwoColSignatureTable(
     bold?: boolean;
     align?: (typeof AlignmentType)[keyof typeof AlignmentType];
     spaceBefore?: number;
+    indentLeft?: number;
     isSignerName?: boolean;
   }>
 ): Table {
-  const leftW = 4187;
-  const rightW = CONTENT_WIDTH - leftW; // 5400 DXA (~9.53 cm)
+  const leftW = 4550;
+  const rightW = CONTENT_WIDTH - leftW; // 5037 DXA (~8.89 cm — พอดีทั้งข้อความฝั่งซ้ายไม่ตกบรรทัด และชื่อคณบดีฝั่งขวา 1 บรรทัด)
 
   const makeParagraphs = (lines: typeof leftLines, maxChars: number) =>
     lines.map(
@@ -497,7 +499,8 @@ function buildTwoColSignatureTable(
         new Paragraph({
           alignment: l.align ?? AlignmentType.LEFT,
           keepLines: true,
-          spacing: { before: l.spaceBefore ?? 10, after: 10, line: LINE_SPACING },
+          indent: l.indentLeft ? { left: l.indentLeft } : undefined,
+          spacing: { before: l.spaceBefore ?? 0, after: 0, line: LINE_SPACING },
           children: [
             run(l.text, {
               bold: l.bold,
@@ -527,15 +530,15 @@ function buildTwoColSignatureTable(
             width: { size: leftW, type: WidthType.DXA },
             verticalAlign: VerticalAlign.TOP,
             borders: NO_CELL_BORDERS,
-            margins: { top: 80, bottom: 80, left: 20, right: 40 },
-            children: makeParagraphs(leftLines, 38),
+            margins: { top: 40, bottom: 20, left: 20, right: 30 },
+            children: makeParagraphs(leftLines, 42),
           }),
           new TableCell({
             width: { size: rightW, type: WidthType.DXA },
             verticalAlign: VerticalAlign.TOP,
             borders: NO_CELL_BORDERS,
-            margins: { top: 80, bottom: 80, left: 40, right: 20 },
-            children: makeParagraphs(rightLines, 48),
+            margins: { top: 40, bottom: 20, left: 30, right: 20 },
+            children: makeParagraphs(rightLines, 44),
           }),
         ],
       }),
@@ -801,13 +804,13 @@ export async function generateStep1PrincipleAndTorDocxBlob(
   const bodyChildren: (Paragraph | Table)[] = [
     ...headerBlocks,
     new Paragraph({
-      spacing: { before: 80, after: 80, line: LINE_SPACING },
+      spacing: { before: 40, after: 40, line: LINE_SPACING },
       children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ ฯ'), { size: 32 })],
     }),
     new Paragraph({
       alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { firstLine: 720 },
-      spacing: { before: 40, after: 80, line: LINE_SPACING },
+      spacing: { before: 20, after: 40, line: LINE_SPACING },
       children: [
         run(
           cleanSingleSpace(
@@ -822,13 +825,13 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     new Paragraph({
       alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { left: 720 },
-      spacing: { before: 20, after: 20, line: LINE_SPACING },
+      spacing: { before: 10, after: 10, line: LINE_SPACING },
       children: [run(cleanSingleSpace(f('1. รายละเอียดคุณลักษณะเฉพาะของพัสดุหรือขอบเขตของงาน (ตามเอกสารแนบท้าย)')), { size: 32 })],
     }),
     new Paragraph({
       alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { left: 720 },
-      spacing: { before: 20, after: 20, line: LINE_SPACING },
+      spacing: { before: 10, after: 10, line: LINE_SPACING },
       children: [
         run(
           cleanSingleSpace(
@@ -843,7 +846,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     new Paragraph({
       alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { left: 720 },
-      spacing: { before: 20, after: 80, line: LINE_SPACING },
+      spacing: { before: 10, after: 40, line: LINE_SPACING },
       children: [
         run(
           cleanSingleSpace(
@@ -857,28 +860,28 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     }),
     new Paragraph({
       indent: { firstLine: 720 },
-      spacing: { before: 30, after: 20, line: LINE_SPACING },
+      spacing: { before: 20, after: 10, line: LINE_SPACING },
       children: [run(cleanSingleSpace(f(`ทั้งนี้ ขอให้ ${borrower.fullName} ${borrower.positionInCenter}`)), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
-      spacing: { before: 15, after: 15, line: LINE_SPACING },
+      spacing: { before: 0, after: 0, line: LINE_SPACING },
       children: [run(f('1) เป็นผู้รับผิดชอบเพื่อให้เป็นผู้ดำเนินการจัดซื้อ'), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
-      spacing: { before: 15, after: 15, line: LINE_SPACING },
+      spacing: { before: 0, after: 0, line: LINE_SPACING },
       children: [run(f('2) เป็นผู้ยืมเงินสำหรับการจัดซื้อ'), { size: 32 })],
     }),
     new Paragraph({
       indent: { left: 1080 },
-      spacing: { before: 15, after: 80, line: LINE_SPACING },
+      spacing: { before: 0, after: 40, line: LINE_SPACING },
       children: [run(f('3) เป็นผู้ตรวจรับพัสดุ'), { size: 32 })],
     }),
     new Paragraph({
       alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { firstLine: 720 },
-      spacing: { before: 30, after: 80, line: LINE_SPACING },
+      spacing: { before: 10, after: 40, line: LINE_SPACING },
       children: [
         run(
           cleanSingleSpace(
@@ -893,7 +896,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     new Paragraph({
       alignment: AlignmentType.THAI_DISTRIBUTE,
       indent: { firstLine: 720 },
-      spacing: { before: 30, after: 100, line: LINE_SPACING },
+      spacing: { before: 10, after: 60, line: LINE_SPACING },
       children: [
         run(
           cleanSingleSpace(
@@ -913,14 +916,14 @@ export async function generateStep1PrincipleAndTorDocxBlob(
     buildTwoColSignatureTable(
       [
         { text: f('2. เรียน คณบดีคณะพยาบาลศาสตร์') },
-        { text: '    เพื่อโปรดพิจารณาอนุมัติและมอบงานคลังและพัสดุ' },
-        { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
+        { text: 'เพื่อโปรดพิจารณาอนุมัติและมอบงานคลังและพัสดุ', indentLeft: 240 },
+        { text: `(${signers.secretaryHeadName})`, align: AlignmentType.CENTER, spaceBefore: 320, isSignerName: true },
         { text: signers.secretaryHeadTitle, align: AlignmentType.CENTER },
       ],
       [
         { text: f('3. อนุมัติ/มอบงานคลังและพัสดุ') },
         { text: ' ' },
-        { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 360, isSignerName: true },
+        { text: `(${signers.deanName})`, align: AlignmentType.CENTER, spaceBefore: 320, isSignerName: true },
         { text: signers.deanTitle, align: AlignmentType.CENTER },
       ]
     ),
@@ -934,7 +937,7 @@ export async function generateStep1PrincipleAndTorDocxBlob(
         properties: {
           page: {
             size: { width: 11907, height: 16839 },
-            margin: { top: 720, right: 960, bottom: 720, left: 1360 },
+            margin: { top: 568, right: 960, bottom: 340, left: 1360 }, // บน 1.0 ซม. / ล่าง 0.6 ซม. ตามต้นฉบับคณะฯ
           },
         },
         children: bodyChildren,
@@ -979,13 +982,13 @@ export async function generateStep2LoanMemoDocxBlob(
         properties: {
           page: {
             size: { width: 11907, height: 16839 },
-            margin: { top: 720, right: 960, bottom: 720, left: 1360 },
+            margin: { top: 568, right: 960, bottom: 340, left: 1360 }, // บน 1.0 ซม. / ล่าง 0.6 ซม. ตามต้นฉบับคณะฯ
           },
         },
         children: [
           ...headerBlocks,
           new Paragraph({
-            spacing: { before: 100, after: 100, line: LINE_SPACING },
+            spacing: { before: 80, after: 80, line: LINE_SPACING },
             children: [run(f('1. เรียน  คณบดีคณะพยาบาลศาสตร์ ผ่านหัวหน้าสำนักงานเลขานุการ'), { size: 32 })],
           }),
           new Paragraph({

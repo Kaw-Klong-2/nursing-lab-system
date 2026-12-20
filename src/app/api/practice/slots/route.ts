@@ -17,11 +17,16 @@ function parseDateAsUtcMidnight(dateInput: string | Date): Date {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
+    const idParam = searchParams.get('id');
     const dateParam = searchParams.get('date'); // YYYY-MM-DD
     const roomId = searchParams.get('roomId');
 
     const where: any = {};
-    if (roomId) where.roomId = roomId;
+    if (idParam) {
+      where.id = idParam;
+    } else if (roomId) {
+      where.roomId = roomId;
+    }
 
     const startDateParam = searchParams.get('startDate');
     const endDateParam = searchParams.get('endDate');
@@ -29,8 +34,8 @@ export async function GET(req: Request) {
     const yearParam = searchParams.get('year'); // e.g. 2026
     const allParam = searchParams.get('all');
 
-    if (allParam === 'true') {
-      // Return all slots without date restriction
+    if (idParam || allParam === 'true') {
+      // Return specific slot by id or all slots without date restriction
     } else if (dateParam) {
       const cleanStr = dateParam.slice(0, 10);
       const [y, m, d] = cleanStr.split('-').map(Number);

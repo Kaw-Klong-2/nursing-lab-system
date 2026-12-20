@@ -17,6 +17,17 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-20] ยกเครื่อง UX การขอจองรอบฝึกปฏิบัติด้วยตนเองเป็น Slide-Over Drawer ด้านขวา 1-Click + หน้า `/practice/book` 2 คอลัมน์ (`v2.17.0`)
+- **หมวดหมู่**: Self-Practice Booking UX — Slide-Over Drawer & Shared Compact Form (`v2.17.0`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.16.3` -> `v2.17.0`)**: รัน `node scripts/version-bump.mjs minor`
+  - **คอมโพเนนต์ฟอร์มกลาง (`src/components/practice/PracticeBookingForm.tsx`)**: จัดเรียงช่องกรอกแบบกระชับ "ข้อมูลหลักด้านบน + ตัวเลือกเสริมด้านล่าง" (1. หัตถการแบบชิปเลือกไว + ระบุเอง, 2. รายวิชา/กลุ่มย่อยและอาจารย์ผู้รับรองที่ดึงให้อัตโนมัติ, 3. สวิตช์สลับ **ฝึกคนเดียว / ฝึกเป็นกลุ่ม** กางช่องค้นหาเพื่อนเฉพาะตอนเลือกกลุ่ม), พรีวิวรายการอุปกรณ์ในชุด Practice Kit แบบเรียลไทม์, โซนอุปกรณ์เพิ่มเติม/วัตถุประสงค์แบบพับเปิดได้, ตรวจจับรอบที่จองแล้ว/รอบที่ผ่านมาแล้ว/เกินวันจองล่วงหน้า, เปลี่ยน `alert()` เป็นแถบแจ้งเตือนในฟอร์ม และเพิ่มหน้า **ใบยืนยันการจอง (Confirmation Slip)** พร้อมปุ่มดูรายการจองของฉัน/จองรอบอื่นต่อ
+  - **Slide-Over Drawer ด้านขวา (`src/components/practice/PracticeBookingDrawer.tsx`)**: ดีไซน์สอดคล้องกับ `BorrowCheckoutDrawer` ในธีม Rose/Pink ประจำโมดูลฝึกทักษะ พร้อมแถบความจุที่นั่งแบบเรียลไทม์, แถบ **สลับรอบอื่นในวันเดียวกัน** บนหัว Drawer และปุ่มจัดการรอบ (`แก้ไขรอบ` / `ปิด-เปิดรับจอง`) สำหรับอาจารย์/เจ้าหน้าที่
+  - **เชื่อม 1-Click ในทุกมุมมองของ `/practice` (`src/app/practice/page.tsx`)**: กดเลือกรอบจากปฏิทิน การ์ดรายวัน รายการ หรือตาราง จะเปิด Slide-Over Drawer ทันทีโดยไม่เด้งเปลี่ยนหน้า (แทนที่ `slotDetailModal` เดิม) พร้อมรองรับ `?tab=BOOKINGS` และ `?bookSlot=<id>`
+  - **อัปเกรดหน้าเต็ม `/practice/book` และ API (`src/app/practice/book/page.tsx`, `src/app/api/practice/slots/route.ts`)**: ปรับเป็นเลย์เอาต์ 2 คอลัมน์ (ซ้ายสรุปรอบ + สลับรอบวันเดียวกันแบบ Sticky, ขวาใช้ `PracticeBookingForm` ตัวเดียวกัน), เพิ่มรองรับ `?id=` ใน `GET /api/practice/slots`, และแก้บั๊ก `kitsRes.clone().json()` กับ `room.location`
+- **ไฟล์สำคัญที่แก้ไข**: `src/components/practice/PracticeBookingForm.tsx`, `src/components/practice/PracticeBookingDrawer.tsx`, `src/app/practice/page.tsx`, `src/app/practice/book/page.tsx`, `src/app/api/practice/slots/route.ts`, `LIBRARY_CATALOG.md`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-17] ปรับระยะขอบและระยะบรรทัดบันทึกข้อความขออนุมัติหลักการ/ยืมเงินให้จบพอดี 1 หน้า A4 และชื่อผู้ลงนามซ้าย-ขวาตรงแนวเดียวกัน (`v2.16.3`)
 - **หมวดหมู่**: Admin Procurement — Step 1/2 Single-Page Fit & Signature Alignment (`v2.16.3`)
 - **สิ่งที่ดำเนินการ**:

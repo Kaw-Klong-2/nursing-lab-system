@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import QRCode from 'qrcode';
 import {
@@ -57,6 +56,8 @@ import {
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import PracticeHoursSummary from '@/components/practice/PracticeHoursSummary';
+import PracticeBookingDrawer from '@/components/practice/PracticeBookingDrawer';
+import { getCleanSlotDateStr } from '@/components/practice/PracticeBookingForm';
 import { formatUserName, formatTeacherName } from '@/lib/user-utils';
 import {
   getOptimalCameraScannerConfig,
@@ -74,16 +75,26 @@ export default function PracticePage() {
   const [activeTab, setActiveTab] = useState<'TIMETABLE' | 'BOOKINGS' | 'SCANNER' | 'HOURS_LOG' | 'SETTINGS'>('TIMETABLE');
   const [initialCourseId, setInitialCourseId] = useState<string | null>(null);
 
+  const [initialBookSlotId, setInitialBookSlotId] = useState<string | null>(null);
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       const courseParam = params.get('courseId');
+      const bookSlotParam = params.get('bookSlot');
       if (tabParam === 'HOURS_LOG') {
         setActiveTab('HOURS_LOG');
+      } else if (tabParam === 'BOOKINGS') {
+        setActiveTab('BOOKINGS');
+      } else if (tabParam === 'SCANNER') {
+        setActiveTab('SCANNER');
       }
       if (courseParam) {
         setInitialCourseId(courseParam);
+      }
+      if (bookSlotParam) {
+        setInitialBookSlotId(bookSlotParam);
       }
     }
   }, []);
@@ -147,8 +158,38 @@ export default function PracticePage() {
     availableSkills: '',
   });
 
-  // Slot Detail Modal (Opened directly when clicking a slot pill on calendar)
-  const [slotDetailModal, setSlotDetailModal] = useState<any>(null);
+  // Slide-Over Booking Drawer State (Opened in 1-click from Calendar, Cards, List, or Table)
+  const [activeSlotForDrawer, setActiveSlotForDrawer] = useState<any>(null);
+
+  // Auto-open drawer if ?bookSlot=<id> was passed in URL
+  useEffect(() => {
+    if (!initialBookSlotId || loading) return;
+    const found = slots.find((s) => s.id === initialBookSlotId);
+    if (found) {
+      setSelectedDate(getCleanSlotDateStr(found.date));
+      setActiveSlotForDrawer(found);
+      setInitialBookSlotId(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/practice/slots?id=${encodeURIComponent(initialBookSlotId)}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (cancelled) return;
+        const matched = Array.isArray(data) ? data.find((s: any) => s.id === initialBookSlotId) || data[0] : data;
+        if (matched) {
+          setSelectedDate(getCleanSlotDateStr(matched.date));
+          setActiveSlotForDrawer(matched);
+        }
+        setInitialBookSlotId(null);
+      })
+      .catch(() => {
+        if (!cancelled) setInitialBookSlotId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialBookSlotId, loading, slots]);
 
 
 
@@ -1820,7 +1861,7 @@ export default function PracticePage() {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedDate(cell.dateStr);
-                                  setSlotDetailModal(slot);
+                                  setActiveSlotForDrawer(slot);
                                 }}
                                 className={`w-full px-1.5 py-1 rounded-lg text-[10px] font-bold truncate flex items-center justify-between border transition cursor-pointer text-left shadow-xs hover:scale-[1.02] ${
                                   !isOpen
@@ -2012,15 +2053,25 @@ export default function PracticePage() {
                           </div>
 
                           {/* Footer Actions */}
-                          <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-                            {isOpen && !isFull && (
-                              <Link
-                                href={`/practice/book?slotId=${slot.id}`}
-                                className="w-full py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-md shadow-teal-600/20 transition cursor-pointer flex items-center justify-center gap-1.5"
+                          <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-col gap-2">
+                            {isOpen && !isFull ? (
+                              <button
+                                type="button"
+                                onClick={() => setActiveSlotForDrawer(slot)}
+                                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition cursor-pointer flex items-center justify-center gap-1.5"
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
                                 <span>ขอยื่นจองรอบนี้</span>
-                              </Link>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setActiveSlotForDrawer(slot)}
+                                className="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-700/70 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>ดูรายละเอียดรอบนี้</span>
+                              </button>
                             )}
 
                             {canManageSlots && (
@@ -2177,15 +2228,31 @@ export default function PracticePage() {
                         </div>
 
                         {/* Footer Actions */}
-                        <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
-                          {isOpen && !isFull && (
-                            <Link
-                              href={`/practice/book?slotId=${slot.id}`}
-                              className="w-full py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-md shadow-teal-600/20 transition cursor-pointer flex items-center justify-center gap-1.5"
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
+                          {isOpen && !isFull ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDate(getCleanSlotDateStr(slot.date));
+                                setActiveSlotForDrawer(slot);
+                              }}
+                              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition cursor-pointer flex items-center justify-center gap-1.5"
                             >
                               <Sparkles className="w-3.5 h-3.5" />
                               <span>ขอยื่นจองรอบเวลานี้</span>
-                            </Link>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDate(getCleanSlotDateStr(slot.date));
+                                setActiveSlotForDrawer(slot);
+                              }}
+                              className="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>ดูรายละเอียดรอบนี้</span>
+                            </button>
                           )}
 
                           {canManageSlots && (
@@ -2316,7 +2383,7 @@ export default function PracticePage() {
                               onClick={() => {
                                 const cleanDate = typeof slot.date === 'string' ? slot.date.slice(0, 10) : new Date(slot.date).toISOString().slice(0, 10);
                                 setSelectedDate(cleanDate);
-                                setSlotDetailModal(slot);
+                                setActiveSlotForDrawer(slot);
                               }}
                             >
                               <td className="py-3 px-4 whitespace-nowrap font-bold text-slate-900 dark:text-slate-100">
@@ -2399,22 +2466,27 @@ export default function PracticePage() {
                                     onClick={() => {
                                       const cleanDate = typeof slot.date === 'string' ? slot.date.slice(0, 10) : new Date(slot.date).toISOString().slice(0, 10);
                                       setSelectedDate(cleanDate);
-                                      setSlotDetailModal(slot);
+                                      setActiveSlotForDrawer(slot);
                                     }}
-                                    className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-slate-800 rounded-lg transition"
-                                    title="ดูรายละเอียดรอบ"
+                                    className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
+                                    title="ดูรายละเอียดและจองรอบ"
                                   >
                                     <Eye className="w-4 h-4" />
                                   </button>
 
                                   {/* Student Booking */}
                                   {isOpen && !isFull && (
-                                    <Link
-                                      href={`/practice/book?slotId=${slot.id}`}
-                                      className="px-2.5 py-1 text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 rounded-lg shadow-xs transition"
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const cleanDate = typeof slot.date === 'string' ? slot.date.slice(0, 10) : new Date(slot.date).toISOString().slice(0, 10);
+                                        setSelectedDate(cleanDate);
+                                        setActiveSlotForDrawer(slot);
+                                      }}
+                                      className="px-2.5 py-1 text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 rounded-lg shadow-xs transition cursor-pointer"
                                     >
                                       จอง
-                                    </Link>
+                                    </button>
                                   )}
 
                                   {/* Staff Controls */}
@@ -3951,164 +4023,59 @@ export default function PracticePage() {
         </div>
       )}
 
-      {/* MODAL: DIRECT SLOT DETAILS & ACTION (OPENED WHEN CLICKING A SLOT ON CALENDAR) */}
-      {slotDetailModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150 relative border border-slate-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <span className="font-mono text-[10px] font-bold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded border border-teal-100 dark:border-teal-800/60">
-                  {slotDetailModal.room?.code}
-                </span>
-                <h3 className="text-lg font-black text-slate-900 dark:text-slate-100 mt-1">
-                  {slotDetailModal.room?.name}
-                </h3>
-                {slotDetailModal.room?.location && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                    {slotDetailModal.room.location}
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={() => setSlotDetailModal(null)}
-                className="text-slate-400 hover:text-slate-600 text-lg font-bold p-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
+      {/* SLIDE-OVER DRAWER: 1-CLICK SLOT DETAIL & SELF-PRACTICE BOOKING FORM */}
+      {(() => {
+        const resolvedDrawerSlot = activeSlotForDrawer
+          ? slots.find((s) => s.id === activeSlotForDrawer.id) || activeSlotForDrawer
+          : null;
+        const drawerDateStr = resolvedDrawerSlot ? getCleanSlotDateStr(resolvedDrawerSlot.date) : '';
+        const drawerSameDaySlots = drawerDateStr
+          ? slots.filter((s) => getCleanSlotDateStr(s.date) === drawerDateStr)
+          : [];
+        const drawerExistingBooking =
+          resolvedDrawerSlot && currentUser?.id
+            ? bookings.find(
+                (b) =>
+                  b.slotId === resolvedDrawerSlot.id &&
+                  b.userId === currentUser.id &&
+                  ['PENDING', 'APPROVED', 'CHECKED_IN'].includes(b.status)
+              ) || null
+            : null;
 
-            {/* Time, Date, and Status Info */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <Calendar className="w-4 h-4 text-teal-600" />
-                  <span>
-                    {new Date(slotDetailModal.date).toLocaleDateString('th-TH', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-xl border border-teal-100">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{slotDetailModal.startTime} - {slotDetailModal.endTime} น.</span>
-                </div>
-              </div>
-
-              {/* Status and Capacity */}
-              <div className="flex items-center justify-between text-xs p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <div>
-                  <span className="text-[11px] text-slate-500 block">สถานะรอบ:</span>
-                  {!slotDetailModal.isOpen ? (
-                    <span className="inline-flex items-center gap-1 font-bold text-rose-700 mt-0.5">
-                      <Lock className="w-3.5 h-3.5 text-rose-600" /> ปิดรอบ (ระงับการจอง)
-                    </span>
-                  ) : slotDetailModal.isFull ? (
-                    <span className="inline-flex items-center gap-1 font-bold text-amber-700 mt-0.5">
-                      <Users className="w-3.5 h-3.5 text-amber-600" /> เต็มแล้ว
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 font-bold text-emerald-700 mt-0.5">
-                      <Unlock className="w-3.5 h-3.5 text-emerald-600" /> เปิดรับจอง (ว่าง {slotDetailModal.availableSeats} ที่)
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-right">
-                  <span className="text-[11px] text-slate-500 block">ความจุห้อง:</span>
-                  <span className="font-bold text-slate-800 mt-0.5 block">
-                    {slotDetailModal.bookedCount} / {slotDetailModal.maxCapacity} คน
-                  </span>
-                </div>
-              </div>
-
-              {/* Available Skills Display */}
-              <div className="bg-teal-50/70 dark:bg-teal-950/40 border border-teal-100 dark:border-teal-900/60 p-3.5 rounded-2xl space-y-1.5">
-                <span className="text-xs font-bold text-teal-900 dark:text-teal-200 flex items-center gap-1.5">
-                  <BriefcaseMedical className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                  หัตถการ / ทักษะที่เปิดให้ฝึกในรอบนี้:
-                </span>
-                <div className="pt-1">
-                  {renderSkillTags(slotDetailModal.availableSkills, 10)}
-                </div>
-              </div>
-
-              {!slotDetailModal.isOpen && slotDetailModal.closeReason && (
-                <div className="bg-rose-50 border border-rose-100 p-3 rounded-2xl text-rose-700 text-xs flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold block">เหตุผลที่ปิดรอบ:</span>
-                    <span>{slotDetailModal.closeReason}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Modal Actions */}
-            <div className="pt-2 border-t border-slate-100 space-y-2">
-              {/* Student Booking Button */}
-              {slotDetailModal.isOpen && !slotDetailModal.isFull && (
-                <Link
-                  href={`/practice/book?slotId=${slotDetailModal.id}`}
-                  onClick={() => setSlotDetailModal(null)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold text-xs shadow-md shadow-teal-600/20 transition cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>ขอยื่นจองรอบเวลานี้</span>
-                </Link>
-              )}
-
-              {/* Staff / Teacher Controls */}
-              {canManageSlots && (
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const slot = slotDetailModal;
-                      setSlotDetailModal(null);
-                      handleOpenEditSlotModal(slot);
-                    }}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <Edit className="w-3.5 h-3.5 text-slate-600" />
-                    <span>แก้ไขรอบ</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const slot = slotDetailModal;
-                      setSlotDetailModal(null);
-                      setSlotToToggle(slot);
-                      setCloseReasonInput(slot.closeReason || '');
-                    }}
-                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                      slotDetailModal.isOpen
-                        ? 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
-                        : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
-                    }`}
-                  >
-                    {slotDetailModal.isOpen ? (
-                      <>
-                        <Lock className="w-3.5 h-3.5 text-rose-600" />
-                        <span>ปิดรับจอง</span>
-                      </>
-                    ) : (
-                      <>
-                        <Unlock className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>เปิดรับจอง</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+        return (
+          <PracticeBookingDrawer
+            isOpen={Boolean(resolvedDrawerSlot)}
+            slot={resolvedDrawerSlot}
+            sameDaySlots={drawerSameDaySlots}
+            courses={courses}
+            practiceKits={practiceKits}
+            instructors={teachers}
+            allStudents={students}
+            config={config}
+            existingUserBooking={drawerExistingBooking}
+            canManageSlots={canManageSlots}
+            onClose={() => setActiveSlotForDrawer(null)}
+            onSelectSlot={(nextSlot) => {
+              setSelectedDate(getCleanSlotDateStr(nextSlot.date));
+              setActiveSlotForDrawer(nextSlot);
+            }}
+            onEditSlot={(targetSlot) => handleOpenEditSlotModal(targetSlot)}
+            onToggleSlotOpen={(targetSlot) => {
+              setSlotToToggle(targetSlot);
+              setCloseReasonInput(targetSlot.closeReason || '');
+            }}
+            onSuccess={() => {
+              fetchData();
+            }}
+            onViewMyBookings={() => {
+              setActiveTab('BOOKINGS');
+            }}
+            onShowQr={(booking) => {
+              setActiveBookingForQr(booking);
+            }}
+          />
+        );
+      })()}
 
       {/* MODAL: CLOSE/OPEN SLOT REASON */}
       {slotToToggle && (

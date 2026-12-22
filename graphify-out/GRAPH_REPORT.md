@@ -1,17 +1,17 @@
-# Graph Report - LAB-system  (2026-12-20)
+# Graph Report - LAB-system  (2026-12-22)
 
 ## Corpus Check
-- 392 files · ~1,055,482 words
+- 392 files · ~1,057,647 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: (none) 5, .example 1, .prisma 1)
 
 ## Summary
-- 2455 nodes · 7282 edges · 103 communities (94 shown, 9 thin omitted)
+- 2455 nodes · 7284 edges · 101 communities (92 shown, 9 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 39 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0827c558`
+- Built from commit: `7847a1bc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -35,11 +35,11 @@
 - capture-student-manual-v214.mjs
 - mermaid_extract.py
 - generate_student_manual_docx_pdf.py
-- practice/page.tsx
+- pos/page.tsx
 - librarian-audit.mjs
 - chatbot-gemini.ts
 - self_check.py
-- feedback/route.ts
+- ku-drive.ts
 - google-drive.ts
 - ProcurementRoundWorkspace.tsx
 - dependencies
@@ -49,7 +49,7 @@
 - maintenance/page.tsx
 - maintenance-attachments.ts
 - procurement-docx.ts
-- notifications.ts
+- broadcast/route.ts
 - render_system_flow.js
 - createNotification
 - compilerOptions
@@ -75,7 +75,7 @@
 - auth-security.ts
 - generate-student-flowcharts-v214.mjs
 - MasterRoomCalendar.tsx
-- executive/page.tsx
+- app/page.tsx
 - build_clean_system_flow.js
 - chatbot-admin-actions.ts
 - restore-backup.mjs
@@ -101,7 +101,7 @@
 - postcss.config.mjs
 - manage-demo-student.mjs
 - vercel.json
-- room-schedules/route.ts
+- CourseEnrollmentModal.tsx
 - AppLayout.tsx
 - tailwindcss
 - PostActionFeedbackModal.tsx
@@ -111,8 +111,6 @@
 - ref_path
 - course-subgroup-utils.ts
 - ChatMarkdown.tsx
-- GoogleDriveSetupModal.tsx
-- items/bulk/route.ts
 - _logical_statements
 - audit_system.js
 - update_sam_images.js
@@ -132,41 +130,41 @@
 10. `formatTeacherName()` - 68 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `GET()` --calls--> `parseBangkokDateTime()`  [EXTRACTED]
+  src/app/api/borrow/availability/route.ts → src/lib/date-time-utils.ts
 - `DELETE()` --calls--> `invalidateCache()`  [EXTRACTED]
   src/app/api/room-bookings/[id]/route.ts → src/lib/cache.ts
-- `MaintenanceAttachmentViewerModalProps` --references--> `MaintenanceAttachment`  [EXTRACTED]
-  src/components/maintenance/MaintenanceAttachmentViewerModal.tsx → src/lib/maintenance-attachments.ts
+- `ServiceRecordFormModalProps` --references--> `MaintenanceLogRecord`  [EXTRACTED]
+  src/components/maintenance/ServiceRecordFormModal.tsx → src/lib/maintenance-records.ts
 - `SeedTorMaterial` --references--> `ProcurementSubItem`  [EXTRACTED]
   src/lib/procurement-seed-data.ts → src/lib/procurement-types.ts
 - `AdminChatbotCommandCenterPage()` --calls--> `ChatMarkdown()`  [EXTRACTED]
   src/app/admin/chatbot/page.tsx → src/components/chatbot/ChatMarkdown.tsx
-- `AdminChatbotCommandCenterPage()` --calls--> `LoadingSpinner()`  [EXTRACTED]
-  src/app/admin/chatbot/page.tsx → src/components/common/LoadingSpinner.tsx
 
 ## Import Cycles
 - 2-file cycle: `src/components/borrow/BorrowCatalogBrowser.tsx -> src/components/borrow/BorrowCheckoutDrawer.tsx -> src/components/borrow/BorrowCatalogBrowser.tsx`
 
-## Communities (103 total, 9 thin omitted)
+## Communities (101 total, 9 thin omitted)
 
 ### Community 0 - "next"
 Cohesion: 0.04
-Nodes (12): next, dynamic, dynamic, dynamic, dynamic, dynamic, dynamic, DEFAULT_NOTIFICATION_TEMPLATES (+4 more)
+Nodes (20): next, GET(), POST(), GET(), extractItemFromRow(), normalizeItemType(), parseSafeDate(), POST() (+12 more)
 
 ### Community 1 - "escapeHtml"
-Cohesion: 0.12
-Nodes (29): qrcode, RepackPage(), PosReceiptModalProps, AssetQrModalProps, BatchAssetStickerModal(), BatchAssetStickerModalProps, BatchEquipmentAssetUnit, EquipmentItemForBatch (+21 more)
+Cohesion: 0.08
+Nodes (48): html5-qrcode, qrcode, GET(), InventoryPage(), PracticePage(), startCamera(), RepackPage(), TableLoadingRow() (+40 more)
 
 ### Community 2 - "executive/stats/route.ts"
 Cohesion: 0.18
 Nodes (13): classifyAcSession(), dynamic, GET(), getMonthDateRange(), revalidate, CODE_TO_GROUP_MAP, EXECUTIVE_CATEGORY_GROUPS, ExecutiveCategoryGroupConfig (+5 more)
 
 ### Community 3 - "borrow/page.tsx"
-Cohesion: 0.14
-Nodes (19): BorrowPage(), DispenseCenterPage(), QueueItem, LoginPage(), BorrowSlipVerificationPage(), BulkAllocationReturnModal(), BulkAllocationReturnModalProps, NewAllocationModal() (+11 more)
+Cohesion: 0.16
+Nodes (17): lucide-react, BorrowPage(), DispenseCenterPage(), QueueItem, LoginPage(), RoomStoragePage(), BulkAllocationReturnModal(), BulkAllocationReturnModalProps (+9 more)
 
 ### Community 4 - "chatbot.ts"
-Cohesion: 0.11
-Nodes (37): AdminChatbotCommandCenterPage(), ChatMessage, DiagnosticsReportState, DailyBriefingCard(), DailyBriefingCardProps, ChatMessage, clampLauncherBottom(), LabCopilotWidget() (+29 more)
+Cohesion: 0.17
+Nodes (28): AdminChatbotCommandCenterPage(), ChatMessage, DiagnosticsReportState, DailyBriefingCard(), DailyBriefingCardProps, ChatMessage, clampLauncherBottom(), LabCopilotWidget() (+20 more)
 
 ### Community 5 - "drawio_extract.py"
 Cohesion: 0.08
@@ -178,7 +176,7 @@ Nodes (32): CourseConsumableMemoModal(), CourseConsumableMemoModalProps, EditorT
 
 ### Community 7 - "invalidateCache"
 Cohesion: 0.08
-Nodes (39): PUT(), GET(), GET(), POST(), DELETE(), PATCH(), PUT(), DELETE() (+31 more)
+Nodes (40): POST(), PUT(), GET(), GET(), POST(), DELETE(), PATCH(), PUT() (+32 more)
 
 ### Community 8 - "generate-dip-copyright-pdf.mjs"
 Cohesion: 0.08
@@ -189,8 +187,8 @@ Cohesion: 0.04
 Nodes (32): @prisma/client, prisma, prisma, { PrismaClient }, prisma, { PrismaClient }, prisma, prisma (+24 more)
 
 ### Community 10 - "chatbot-engine.ts"
-Cohesion: 0.12
-Nodes (39): assembleUserScopedContext(), appendHistory(), checkIntentPermission(), detectIntent(), executeConfirmedAction(), formatFallbackReason(), getRoleQuickReplies(), handleAcLogFlow() (+31 more)
+Cohesion: 0.09
+Nodes (45): assembleUserScopedContext(), appendHistory(), checkIntentPermission(), detectIntent(), executeConfirmedAction(), formatFallbackReason(), getRoleQuickReplies(), handleAcLogFlow() (+37 more)
 
 ### Community 11 - "build-student-manual-v214.mjs"
 Cohesion: 0.08
@@ -201,8 +199,8 @@ Cohesion: 0.17
 Nodes (33): DELETE(), PUT(), GET(), POST(), GET(), AcademicTermItem, AcademicTermsSettingsPage(), normalizeInstructorKey() (+25 more)
 
 ### Community 13 - "getSessionFromRequest"
-Cohesion: 0.33
-Nodes (11): dynamic, PUT(), dynamic, GET(), POST(), mergeMaintenanceAttachments(), sanitizeAttachmentsForStorage(), parseOptionalDate() (+3 more)
+Cohesion: 0.18
+Nodes (21): dynamic, PUT(), dynamic, GET(), POST(), ServiceRecordFormModalProps, mergeMaintenanceAttachments(), sanitizeAttachmentsForStorage() (+13 more)
 
 ### Community 14 - "session.ts"
 Cohesion: 0.06
@@ -224,9 +222,9 @@ Nodes (16): analyze(), _configure_stdout_utf8(), digest(), Edge, _escape_markdow
 Cohesion: 0.09
 Nodes (21): main(), build_presentation(), apply_thai_font(), generate_docx_manual(), set_cell_background(), set_cell_margins(), add_banner(), add_callout() (+13 more)
 
-### Community 19 - "practice/page.tsx"
-Cohesion: 0.18
-Nodes (17): html5-qrcode, GET(), CartItem, PosPage(), PracticePage(), startCamera(), PosReceiptModal(), QrScannerModal() (+9 more)
+### Community 19 - "pos/page.tsx"
+Cohesion: 0.40
+Nodes (3): CartItem, PosPage(), PosReceiptModal()
 
 ### Community 20 - "librarian-audit.mjs"
 Cohesion: 0.32
@@ -234,19 +232,19 @@ Nodes (15): __dirname, __filename, getAgentsAndSkills(), getComponentsAndLibs(),
 
 ### Community 21 - "chatbot-gemini.ts"
 Cohesion: 0.11
-Nodes (32): dynamic, MODELS, POST(), POST(), GET(), isAdminWriteTool(), buildDailyBriefing(), UserScopedSystemContext (+24 more)
+Nodes (32): dynamic, MODELS, POST(), POST(), GET(), isAdminWriteTool(), buildDailyBriefing(), DEFAULT_AI_CONFIG (+24 more)
 
 ### Community 22 - "self_check.py"
 Cohesion: 0.14
 Nodes (11): canonical_controller(), check_motion(), check_scripts(), check_svgs(), DiagramParser, is_approved_google_fonts_stylesheet(), main(), normalized_controller() (+3 more)
 
-### Community 23 - "feedback/route.ts"
-Cohesion: 0.31
-Nodes (8): DEFAULT_CONFIG, PUT(), DELETE(), PUT(), GET(), POST(), clampStarRating(), verifyFeedbackAdmin()
+### Community 23 - "ku-drive.ts"
+Cohesion: 0.20
+Nodes (19): dynamic, GET(), buildSafeKuDriveFileName(), decodeInitialStateNumber(), decodeInitialStateString(), encodeDavPath(), ensureKuDriveFolders(), extractCookiePairs() (+11 more)
 
 ### Community 24 - "google-drive.ts"
-Cohesion: 0.08
-Nodes (52): dynamic, GET(), checkUploadRateLimit(), dynamic, GET(), getClientIp(), POST(), uploadRateMap (+44 more)
+Cohesion: 0.13
+Nodes (33): checkUploadRateLimit(), dynamic, GET(), getClientIp(), POST(), uploadRateMap, ALLOWED_PARSE_MIMES, dynamic (+25 more)
 
 ### Community 25 - "ProcurementRoundWorkspace.tsx"
 Cohesion: 0.09
@@ -257,40 +255,40 @@ Cohesion: 0.07
 Nodes (27): dependencies, docx@^9.8.1, exceljs@^4.4.0, google-auth-library@^11.2.0, html5-qrcode@^2.3.8, lucide-react@^0.475.0, next@^15.2.0, pg@^8.23.1 (+19 more)
 
 ### Community 27 - "chatbot-tools.ts"
-Cohesion: 0.19
-Nodes (14): KnowledgeItem, LAB_KNOWLEDGE_BASE, scoreKnowledgeItem(), searchKnowledgeBase(), searchSystemGuides(), SystemGuideResult, CHATBOT_TOOL_DECLARATIONS, denyPermission() (+6 more)
+Cohesion: 0.18
+Nodes (15): runFallbackKnowledge(), KnowledgeItem, LAB_KNOWLEDGE_BASE, scoreKnowledgeItem(), searchKnowledgeBase(), searchSystemGuides(), SystemGuideResult, CHATBOT_TOOL_DECLARATIONS (+7 more)
 
 ### Community 28 - "useAuth"
-Cohesion: 0.12
-Nodes (25): xlsx, AdminFeedbackPage(), FeedbackRecord, FeedbackSummary, AdminConsolePage(), AdminSandboxHubPage(), AirConditioningPage(), formatPurposeWithNote() (+17 more)
+Cohesion: 0.09
+Nodes (37): xlsx, AdminFeedbackPage(), FeedbackRecord, FeedbackSummary, AdminConsolePage(), AdminSandboxHubPage(), AirConditioningPage(), formatPurposeWithNote() (+29 more)
 
 ### Community 29 - "inventory/page.tsx"
-Cohesion: 0.17
-Nodes (14): PublicConsumablePage(), InventoryPage(), CabinetStoragePage(), TableLoadingRow(), ThemeToggle(), ThemeToggleProps, ConsumableDetailModal(), ConsumableDetailModalProps (+6 more)
+Cohesion: 0.16
+Nodes (15): PublicAssetPage(), PublicConsumablePage(), MaintenanceReportContent(), MaintenanceReportPage(), CabinetStoragePage(), ThemeToggle(), ThemeToggleProps, MobileCabinetAuditModal() (+7 more)
 
 ### Community 30 - "maintenance/page.tsx"
-Cohesion: 0.21
-Nodes (24): MaintenanceDashboardPage(), AssetRepairHistoryModal(), AssetRepairHistoryModalProps, MaintenanceAttachmentUploaderProps, formatThaiDate(), ServiceRecordDetailModal(), ServiceRecordDetailModalProps, ServiceRecordFormModal() (+16 more)
+Cohesion: 0.25
+Nodes (18): MaintenanceDashboardPage(), AssetRepairHistoryModal(), AssetRepairHistoryModalProps, GoogleDriveSetupModal(), GoogleDriveSetupModalProps, GoogleDriveStatus, clearCachedDriveStatus(), MaintenanceAttachmentViewerModalProps (+10 more)
 
 ### Community 31 - "maintenance-attachments.ts"
-Cohesion: 0.14
-Nodes (27): PublicAssetPage(), MaintenanceReportContent(), MaintenanceReportPage(), compressImageIfNeeded(), DriveStatusResponse, fetchDriveStatusOnce(), MaintenanceAttachmentUploader(), MaintenanceAttachmentViewerModal() (+19 more)
+Cohesion: 0.16
+Nodes (21): compressImageIfNeeded(), DriveStatusResponse, fetchDriveStatusOnce(), MaintenanceAttachmentUploader(), MaintenanceAttachmentUploaderProps, MaintenanceAttachmentViewerModal(), GoogleDriveUploadInput, getGoogleDriveDirectUrls() (+13 more)
 
 ### Community 32 - "procurement-docx.ts"
 Cohesion: 0.16
 Nodes (40): analyzeVendorInvoiceDates(), buildKong006Fields(), buildMemoHeaderBlocks(), buildRightSignerTable(), buildTorDetailTableBlocks(), buildTorSummaryParagraphs(), buildTwoColSignatureTable(), CELL_BORDERS (+32 more)
 
-### Community 33 - "notifications.ts"
-Cohesion: 0.13
-Nodes (23): GET(), POST(), PUT(), POST(), GET(), DefaultTemplateConfig, getRenderedNotification(), interpolateVariables() (+15 more)
+### Community 33 - "broadcast/route.ts"
+Cohesion: 0.36
+Nodes (6): GET(), POST(), PUT(), GET(), dispatchBroadcastMessage(), processScheduledBroadcasts()
 
 ### Community 34 - "render_system_flow.js"
 Cohesion: 0.07
 Nodes (21): fs, mockStudentUser, mockTeacherUser, OUTPUT_DIR, path, puppeteer, run(), setAuth() (+13 more)
 
 ### Community 35 - "createNotification"
-Cohesion: 0.24
-Nodes (24): POST(), GET(), POST(), POST(), POST(), PUT(), POST(), POST() (+16 more)
+Cohesion: 0.14
+Nodes (40): POST(), POST(), POST(), POST(), POST(), PUT(), POST(), POST() (+32 more)
 
 ### Community 36 - "compilerOptions"
 Cohesion: 0.11
@@ -313,16 +311,16 @@ Cohesion: 0.14
 Nodes (11): fs, path, prisma, { PrismaClient }, XLSX, fs, importUpdatedImages(), path (+3 more)
 
 ### Community 41 - "BorrowCatalogBrowser.tsx"
-Cohesion: 0.17
-Nodes (21): AdminCatalogSandboxPage(), BorrowCatalogBrowser(), BorrowCatalogBrowserProps, BorrowRow, CATALOG_THEMES, CatalogAssetItem, CatalogColorThemeKey, CatalogItem (+13 more)
+Cohesion: 0.12
+Nodes (25): AdminCatalogSandboxPage(), BorrowRequestContent(), BorrowRequestPage(), BorrowCatalogBrowser(), BorrowCatalogBrowserProps, BorrowRow, CATALOG_THEMES, CatalogAssetItem (+17 more)
 
 ### Community 42 - "ac-memo-docx.ts"
 Cohesion: 0.09
 Nodes (36): ALLOWED_URGENCY, cleanStr(), GET(), PUT(), sanitizeConfig(), AcMemoModal(), AcMemoModalProps, EditorTab (+28 more)
 
 ### Community 43 - "formatUserName"
-Cohesion: 0.11
-Nodes (37): POST(), ApprovalsPage(), BorrowRequestContent(), BorrowRequestPage(), PracticeKitsPage(), RequisitionsPage(), DAYS_OF_WEEK, getCleanLocalDateStr() (+29 more)
+Cohesion: 0.14
+Nodes (30): ApprovalsPage(), PracticeKitsPage(), RequisitionsPage(), BorrowSlipVerificationPage(), UniversalVerificationPage(), CourseSubGroupSelector(), StudentCourseNotice(), StudentCourseNoticeProps (+22 more)
 
 ### Community 44 - "Sidebar.tsx"
 Cohesion: 0.16
@@ -358,7 +356,7 @@ Nodes (8): cleanupRegistry, fs, path, prisma, { PrismaClient }, recordResult(), 
 
 ### Community 52 - "requireActiveActor"
 Cohesion: 0.08
-Nodes (37): GET(), DELETE(), dynamic, GET(), PATCH(), POST(), DELETE(), dynamic (+29 more)
+Nodes (39): dynamic, GET(), DELETE(), dynamic, GET(), PATCH(), POST(), DELETE() (+31 more)
 
 ### Community 53 - "update_riester_omron.js"
 Cohesion: 0.25
@@ -373,36 +371,36 @@ Cohesion: 0.16
 Nodes (19): SessionActivityWatcher(), SessionTimeoutModal(), SessionTimeoutModalProps, AuthContext, AuthContextType, AuthProvider(), initializeAuth(), checkSessionActive() (+11 more)
 
 ### Community 56 - "auth-security.ts"
-Cohesion: 0.15
-Nodes (18): POST(), POST(), POST(), POST(), getAttemptTracker(), POST(), timingSafeCompareOtp(), extractUserFromRow() (+10 more)
+Cohesion: 0.22
+Nodes (14): POST(), POST(), getAttemptTracker(), POST(), timingSafeCompareOtp(), extractUserFromRow(), normalizeRole(), POST() (+6 more)
 
 ### Community 57 - "generate-student-flowcharts-v214.mjs"
 Cohesion: 0.12
 Nodes (21): BROWSER_PATH, Cdp, charts, dataIO(), decision(), __dirname, docBox(), esc() (+13 more)
 
 ### Community 58 - "MasterRoomCalendar.tsx"
-Cohesion: 0.24
-Nodes (11): SchedulePage(), CalendarHoverCard(), CalendarHoverCardProps, CalendarHoverItem, formatThaiDateHeader(), CalendarActivity, classifyActivityType(), getRoomCategory() (+3 more)
+Cohesion: 0.16
+Nodes (17): DAYS_OF_WEEK, getCleanLocalDateStr(), getRoomCategory(), ROOM_CATEGORIES, RoomCategory, RoomsPage(), SchedulePage(), CalendarHoverCard() (+9 more)
 
-### Community 59 - "executive/page.tsx"
-Cohesion: 0.10
-Nodes (26): recharts, CoursesPage(), ExecutiveDashboardPage(), DashboardPage(), ReportsPage(), CourseBreakdownModal(), CourseBreakdownModalProps, CourseEnrollmentModal() (+18 more)
+### Community 59 - "app/page.tsx"
+Cohesion: 0.27
+Nodes (8): recharts, DashboardPage(), CourseBudgetDonut(), CourseBudgetDonutProps, CATEGORY_COLORS, DashboardCharts(), DashboardChartsProps, resolvePeriodFromInfo()
 
 ### Community 60 - "build_clean_system_flow.js"
 Cohesion: 0.22
 Nodes (10): buildHTML(), buildSVG(), fs, HTML_PATH, path, PDF_PATH, PNG_PATH, puppeteer (+2 more)
 
 ### Community 61 - "chatbot-admin-actions.ts"
-Cohesion: 0.11
-Nodes (35): getEffectiveScopes(), ADMIN_ACTION_TOOL_DECLARATIONS, assertStaffActor(), executeConfirmedAdminAction(), getActionDeclarationsForActor(), getActionSuggestedLinks(), isTeacherOrApproverActor(), makeActionId() (+27 more)
+Cohesion: 0.10
+Nodes (36): getEffectiveScopes(), ADMIN_ACTION_TOOL_DECLARATIONS, assertStaffActor(), executeConfirmedAdminAction(), getActionDeclarationsForActor(), getActionSuggestedLinks(), isTeacherOrApproverActor(), makeActionId() (+28 more)
 
 ### Community 62 - "restore-backup.mjs"
 Cohesion: 0.40
 Nodes (5): convertDates(), dateFieldNames, prisma, restore(), tableOrder
 
 ### Community 63 - "date-time-utils.ts"
-Cohesion: 0.10
-Nodes (31): GET(), GET(), POST(), processReminders(), timingSafeMatch(), verifyAuth(), GET(), dynamic (+23 more)
+Cohesion: 0.09
+Nodes (35): GET(), GET(), POST(), processReminders(), timingSafeMatch(), verifyAuth(), GET(), CORS_HEADERS (+27 more)
 
 ### Community 64 - "build_student_manual_assets.js"
 Cohesion: 0.22
@@ -410,7 +408,7 @@ Nodes (9): FLOWCHART_DIR, flowcharts, fs, generateHtmlPage(), IMAGES_DIR, MANUAL
 
 ### Community 65 - "react"
 Cohesion: 0.12
-Nodes (16): lucide-react, react, AdminErrorProps, GlobalErrorProps, RoomStoragePage(), RequisitionSlipModalProps, AssignItemsModal(), AssignItemsModalProps (+8 more)
+Nodes (14): react, AdminErrorProps, POST(), GlobalErrorProps, AssignItemsModal(), AssignItemsModalProps, CabinetFormModal(), CabinetFormModalProps (+6 more)
 
 ### Community 66 - "layout.tsx"
 Cohesion: 0.18
@@ -437,8 +435,8 @@ Cohesion: 0.11
 Nodes (17): creditVal, __dirname, EXPECTED, fail(), __filename, fullVal, licenseHash, licenseNorm (+9 more)
 
 ### Community 73 - "quick-action/route.ts"
-Cohesion: 0.22
-Nodes (14): executeQuickAction(), GET(), POST(), previewQuickActionConfirmation(), renderConfirmationHtml(), renderResponseHtml(), combineSlotDateAndBangkokTime(), generateQrCodeDataUrl() (+6 more)
+Cohesion: 0.19
+Nodes (18): executeQuickAction(), GET(), POST(), previewQuickActionConfirmation(), renderConfirmationHtml(), renderResponseHtml(), POST(), POST() (+10 more)
 
 ### Community 74 - "help/page.tsx"
 Cohesion: 0.15
@@ -457,24 +455,24 @@ Cohesion: 0.06
 Nodes (22): fs, IMAGES_DIR, mockups, path, puppeteer, fs, IMAGES_DIR, path (+14 more)
 
 ### Community 78 - "getSessionFromRequest"
-Cohesion: 0.12
-Nodes (21): GET(), POST(), BorrowActionError, PUT(), GET(), DELETE(), PUT(), PUT() (+13 more)
+Cohesion: 0.14
+Nodes (18): BorrowActionError, PUT(), GET(), DELETE(), PUT(), PUT(), POST(), DELETE() (+10 more)
 
 ### Community 79 - "@opennextjs/cloudflare"
 Cohesion: 0.29
 Nodes (4): allowedFrameAncestors, nextConfig, @opennextjs/cloudflare@^1.20.12, @opennextjs/cloudflare
 
 ### Community 81 - "logActivity"
-Cohesion: 0.08
-Nodes (26): calculateHours(), DELETE(), POST(), DELETE(), dynamic, PATCH(), DELETE(), PUT() (+18 more)
+Cohesion: 0.07
+Nodes (33): calculateHours(), DELETE(), POST(), DELETE(), PUT(), POST(), DEFAULT_CONFIG, PUT() (+25 more)
 
 ### Community 83 - "manage-demo-student.mjs"
 Cohesion: 0.31
 Nodes (10): cleanupDemoUserRecords(), createOrUpdateDemoStudent(), deleteDemoStudent(), DEMO_STUDENT, envPath, findDemoUser(), main(), prisma (+2 more)
 
-### Community 86 - "room-schedules/route.ts"
-Cohesion: 0.38
-Nodes (5): CORS_HEADERS, dynamic, GET(), getSyncApiKey(), timingSafeKeyMatch()
+### Community 86 - "CourseEnrollmentModal.tsx"
+Cohesion: 0.32
+Nodes (7): CourseEnrollmentModal(), CourseEnrollmentModalProps, CourseSummary, EnrolledItem, getCohortPrefix(), parseStudentIdsFromText(), SystemStudent
 
 ### Community 87 - "AppLayout.tsx"
 Cohesion: 0.25
@@ -512,14 +510,6 @@ Nodes (9): GET(), PATCH(), ReclassifyTarget, DbClient, formatAggregatedItemUsage
 Cohesion: 0.48
 Nodes (6): ChatMarkdown(), ChatMarkdownProps, CopyableCodeBlock(), isTableSeparator(), parseTableRow(), renderInlineTokens()
 
-### Community 96 - "GoogleDriveSetupModal.tsx"
-Cohesion: 0.50
-Nodes (4): GoogleDriveSetupModal(), GoogleDriveSetupModalProps, GoogleDriveStatus, clearCachedDriveStatus()
-
-### Community 97 - "items/bulk/route.ts"
-Cohesion: 0.70
-Nodes (4): extractItemFromRow(), normalizeItemType(), parseSafeDate(), POST()
-
 ### Community 101 - "package.json"
 Cohesion: 0.10
 Nodes (20): author, bcryptjs@^3.0.3, clsx@^2.1.1, jspdf@^4.2.1, prisma@^6.4.1, @prisma/adapter-pg@^6.19.3, @types/qrcode@^1.5.6, description (+12 more)
@@ -530,17 +520,17 @@ Nodes (20): author, bcryptjs@^3.0.3, clsx@^2.1.1, jspdf@^4.2.1, prisma@^6.4.1, @
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `next` to `escapeHtml`, `executive/stats/route.ts`, `borrow/page.tsx`, `chatbot.ts`, `invalidateCache`, `@prisma/client`, `date-time-utils.ts`, `getSessionFromRequest`, `session.ts`, `practice/page.tsx`, `chatbot-gemini.ts`, `feedback/route.ts`, `google-drive.ts`, `ProcurementRoundWorkspace.tsx`, `dependencies`, `useAuth`, `inventory/page.tsx`, `maintenance/page.tsx`, `maintenance-attachments.ts`, `notifications.ts`, `createNotification`, `enrollments/route.ts`, `BorrowCatalogBrowser.tsx`, `ac-memo-docx.ts`, `formatUserName`, `Sidebar.tsx`, `requireActiveActor`, `auth-context.tsx`, `auth-security.ts`, `MasterRoomCalendar.tsx`, `executive/page.tsx`, `date-time-utils.ts`, `react`, `layout.tsx`, `consumable-memo-config/route.ts`, `NotificationBell.tsx`, `PracticeBookingForm.tsx`, `quick-action/route.ts`, `help/page.tsx`, `ebooks/page.tsx`, `getSessionFromRequest`, `upload/route.ts`, `logActivity`, `room-schedules/route.ts`, `AppLayout.tsx`, `PostActionFeedbackModal.tsx`, `course-subgroup-utils.ts`, `ChatMarkdown.tsx`, `items/bulk/route.ts`, `package.json`?**
+- **Why does `next` connect `next` to `escapeHtml`, `executive/stats/route.ts`, `borrow/page.tsx`, `chatbot.ts`, `invalidateCache`, `@prisma/client`, `date-time-utils.ts`, `getSessionFromRequest`, `session.ts`, `pos/page.tsx`, `chatbot-gemini.ts`, `ku-drive.ts`, `google-drive.ts`, `ProcurementRoundWorkspace.tsx`, `dependencies`, `useAuth`, `inventory/page.tsx`, `maintenance/page.tsx`, `broadcast/route.ts`, `createNotification`, `enrollments/route.ts`, `BorrowCatalogBrowser.tsx`, `ac-memo-docx.ts`, `formatUserName`, `Sidebar.tsx`, `requireActiveActor`, `auth-context.tsx`, `auth-security.ts`, `MasterRoomCalendar.tsx`, `app/page.tsx`, `date-time-utils.ts`, `react`, `layout.tsx`, `consumable-memo-config/route.ts`, `NotificationBell.tsx`, `PracticeBookingForm.tsx`, `quick-action/route.ts`, `help/page.tsx`, `ebooks/page.tsx`, `getSessionFromRequest`, `upload/route.ts`, `logActivity`, `AppLayout.tsx`, `PostActionFeedbackModal.tsx`, `course-subgroup-utils.ts`, `ChatMarkdown.tsx`, `package.json`?**
   _High betweenness centrality (0.230) - this node is a cross-community bridge._
 - **Should `next` be split into smaller, more focused modules?**
-  _Cohesion score 0.0430622009569378 - nodes in this community are weakly interconnected._
-- **Why does `@prisma/client` connect `@prisma/client` to `next`, `dependencies`, `xlsx`, `capture-student-manual-v214.mjs`, `generate_consumables_excel.js`, `import_consumables.js`, `generate_sample_excel_reports.js`, `simulate_full_system.js`, `requireActiveActor`, `update_riester_omron.js`, `seed.js`, `restore-backup.mjs`, `ref_fs`, `execute_brand_model_fix.js`, `getSessionFromRequest`, `logActivity`, `manage-demo-student.mjs`, `sync_master_excel_from_db.js`, `ref_path`, `course-subgroup-utils.ts`, `audit_system.js`, `update_sam_images.js`, `package.json`, `update_ng_images.js`?**
+  _Cohesion score 0.0384012539184953 - nodes in this community are weakly interconnected._
+- **Why does `@prisma/client` connect `@prisma/client` to `next`, `dependencies`, `xlsx`, `capture-student-manual-v214.mjs`, `generate_consumables_excel.js`, `import_consumables.js`, `generate_sample_excel_reports.js`, `simulate_full_system.js`, `requireActiveActor`, `update_riester_omron.js`, `seed.js`, `restore-backup.mjs`, `ref_fs`, `execute_brand_model_fix.js`, `getSessionFromRequest`, `manage-demo-student.mjs`, `sync_master_excel_from_db.js`, `ref_path`, `course-subgroup-utils.ts`, `audit_system.js`, `update_sam_images.js`, `package.json`, `update_ng_images.js`?**
   _High betweenness centrality (0.111) - this node is a cross-community bridge._
 - **Should `escapeHtml` be split into smaller, more focused modules?**
-  _Cohesion score 0.1226215644820296 - nodes in this community are weakly interconnected._
-- **Why does `prisma` connect `next` to `executive/stats/route.ts`, `chatbot.ts`, `invalidateCache`, `@prisma/client`, `chatbot-engine.ts`, `date-time-utils.ts`, `getSessionFromRequest`, `session.ts`, `practice/page.tsx`, `chatbot-gemini.ts`, `feedback/route.ts`, `google-drive.ts`, `chatbot-tools.ts`, `notifications.ts`, `createNotification`, `enrollments/route.ts`, `chatbot-sql-engine.ts`, `ac-memo-docx.ts`, `requireActiveActor`, `auth-security.ts`, `chatbot-admin-actions.ts`, `date-time-utils.ts`, `react`, `consumable-memo-config/route.ts`, `quick-action/route.ts`, `getSessionFromRequest`, `upload/route.ts`, `logActivity`, `room-schedules/route.ts`, `course-subgroup-utils.ts`, `items/bulk/route.ts`?**
+  _Cohesion score 0.07766599597585513 - nodes in this community are weakly interconnected._
+- **Why does `prisma` connect `next` to `escapeHtml`, `executive/stats/route.ts`, `invalidateCache`, `@prisma/client`, `chatbot-engine.ts`, `date-time-utils.ts`, `getSessionFromRequest`, `session.ts`, `chatbot-gemini.ts`, `google-drive.ts`, `chatbot-tools.ts`, `broadcast/route.ts`, `createNotification`, `enrollments/route.ts`, `chatbot-sql-engine.ts`, `ac-memo-docx.ts`, `requireActiveActor`, `auth-security.ts`, `chatbot-admin-actions.ts`, `date-time-utils.ts`, `react`, `consumable-memo-config/route.ts`, `quick-action/route.ts`, `getSessionFromRequest`, `upload/route.ts`, `logActivity`, `course-subgroup-utils.ts`?**
   _High betweenness centrality (0.072) - this node is a cross-community bridge._
-- **Should `borrow/page.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.13793103448275862 - nodes in this community are weakly interconnected._
-- **Should `chatbot.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.11414141414141414 - nodes in this community are weakly interconnected._
+- **Should `drawio_extract.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.07811447811447811 - nodes in this community are weakly interconnected._
+- **Should `course-consumable-memo-docx.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.14795008912655971 - nodes in this community are weakly interconnected._

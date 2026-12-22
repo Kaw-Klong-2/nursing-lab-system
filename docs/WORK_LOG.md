@@ -17,6 +17,16 @@
 
 ## 🕒 ประวัติการดำเนินงาน (Chronological Work Log)
 
+### [2026-12-22] ยกระดับ UX/UI หน้าตารางรอบฝึกปฏิบัติ (`/practice`) และความฉลาดใน Slide-Over Drawer ครบทั้ง Flow (`v2.17.1`)
+- **หมวดหมู่**: Self-Practice Discovery, Calendar Layout & Smart Form UX (`v2.17.1`)
+- **สิ่งที่ดำเนินการ**:
+  - **Version Bump (`v2.17.0` -> `v2.17.1`)**: รัน `node scripts/version-bump.mjs patch`
+  - **จัดระเบียบส่วนบนหน้า `/practice` (`src/app/practice/page.tsx`)**: ยุบกล่องรายการห้องขนาดใหญ่เป็น **แถบชิปกรองห้อง 1 แถว** พร้อมปุ่มพับ-กาง **"จัดการห้อง"** เฉพาะอาจารย์/เจ้าหน้าที่, เพิ่ม **ช่องค้นหาหัตถการ/ห้อง** แบบเรียลไทม์ที่กรองร่วมกันทุกมุมมอง และเพิ่มแถบ **"⚡ รอบว่างพร้อมจองเร็วๆ นี้"** (เฉพาะรอบว่างภายในช่วงเปิดจองล่วงหน้า 7 วัน) กดจองได้ทันทีใน 1 คลิก
+  - **ปฏิทิน Side-by-Side 8/4 + สัญญาณสถานะชัดเจน (`src/app/practice/page.tsx`)**: จัดปฏิทินคู่กับแผงรอบเวลาของวันที่เลือกแบบ Sticky บนจอใหญ่ (`xl:grid-cols-12`) ไม่ต้องเลื่อนจอลงด้านล่าง, ลดความเข้มรอบที่ผ่านไปแล้ว/เกินช่วงจองล่วงหน้า, ติดป้าย **"จองแล้ว ✓"** สีฟ้าบนรอบที่นิสิตจองไว้แล้ว, ใช้วันที่ปัจจุบันตามเวลาไทย (`Asia/Bangkok`), แก้ปุ่ม "รีเฟรช" ล่องหนใน Light Mode และคุมธีม Rose/Pink + Dark Mode ครบทุกจุด
+  - **Smart Prefill, Live Step Checkmarks & Mobile Bottom Sheet (`PracticeBookingForm.tsx`, `PracticeBookingDrawer.tsx`)**: เพิ่มปุ่ม **1-Tap "เติมข้อมูลจากครั้งล่าสุด"** (จำรายวิชา, อาจารย์ และเพื่อนร่วมกลุ่มใน `localStorage` แยกตามผู้ใช้), เปลี่ยนเลขขั้นตอน 1–3 เป็นเครื่องหมายถูกสีเขียวทันทีที่กรอกครบพร้อม **Readiness Hint** ก่อนกดยืนยัน และปรับ Drawer บนมือถือเป็น **Bottom Sheet** (`rounded-t-3xl h-[92dvh]`) พร้อมแถบจับด้านบน
+- **ไฟล์สำคัญที่แก้ไข**: `src/app/practice/page.tsx`, `src/components/practice/PracticeBookingForm.tsx`, `src/components/practice/PracticeBookingDrawer.tsx`, `package.json`, `src/lib/version.ts`, `docs/WORK_LOG.md`
+- **ผลตรวจมาตรฐานบรรณารักษ์**: ผ่าน 100% (`tsc --noEmit`, `npm run build`, `npm run librarian:audit`, `graphify update .`)
+
 ### [2026-12-20] ยกเครื่อง UX การขอจองรอบฝึกปฏิบัติด้วยตนเองเป็น Slide-Over Drawer ด้านขวา 1-Click + หน้า `/practice/book` 2 คอลัมน์ (`v2.17.0`)
 - **หมวดหมู่**: Self-Practice Booking UX — Slide-Over Drawer & Shared Compact Form (`v2.17.0`)
 - **สิ่งที่ดำเนินการ**:

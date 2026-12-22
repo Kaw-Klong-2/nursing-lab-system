@@ -53,11 +53,16 @@ import {
   LogOut,
   UserPlus,
   ShieldCheck,
+  ChevronDown,
+  ChevronUp,
+  Zap,
+  X,
+  ArrowRight,
 } from 'lucide-react';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import PracticeHoursSummary from '@/components/practice/PracticeHoursSummary';
 import PracticeBookingDrawer from '@/components/practice/PracticeBookingDrawer';
-import { getCleanSlotDateStr } from '@/components/practice/PracticeBookingForm';
+import { getCleanSlotDateStr, getSlotRemainingSeats } from '@/components/practice/PracticeBookingForm';
 import { formatUserName, formatTeacherName } from '@/lib/user-utils';
 import {
   getOptimalCameraScannerConfig,
@@ -124,9 +129,10 @@ export default function PracticePage() {
     return d;
   });
   const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().slice(0, 10);
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
   });
   const [selectedRoomId, setSelectedRoomId] = useState<string>('ALL');
+  const [showRoomManagement, setShowRoomManagement] = useState(false);
   const [bookingStatusFilter, setBookingStatusFilter] = useState<string>('ALL');
   const [bookingViewMode, setBookingViewMode] = useState<'TABLE' | 'CARDS'>('TABLE');
   const [bookingSearch, setBookingSearch] = useState('');
@@ -272,9 +278,10 @@ export default function PracticePage() {
   };
 
   const handleTodayMonth = () => {
-    const today = new Date();
-    setCurrentMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-    setSelectedDate(today.toISOString().slice(0, 10));
+    const bkkToday = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+    const [y, m] = bkkToday.split('-').map(Number);
+    setCurrentMonth(new Date(y, m - 1, 1));
+    setSelectedDate(bkkToday);
   };
 
   // 1. Fetch All Initial Data
@@ -1177,24 +1184,57 @@ export default function PracticePage() {
     );
   };
 
-  // Helper: Filter slots by room
+  // Helper: Filter slots by room + unified skill/room search
   const filteredSlots = slots.filter((s) => {
-    if (selectedRoomId === 'ALL') return true;
-    return s.roomId === selectedRoomId;
+    if (selectedRoomId !== 'ALL' && s.roomId !== selectedRoomId) return false;
+    if (slotSearch.trim()) {
+      const q = slotSearch.toLowerCase().trim();
+      const matchRoom = s.room?.name?.toLowerCase().includes(q) || s.room?.code?.toLowerCase().includes(q);
+      const matchSkills = s.availableSkills?.toLowerCase().includes(q);
+      const matchDate = getCleanSlotDateStr(s.date).toLowerCase().includes(q);
+      return Boolean(matchRoom || matchSkills || matchDate);
+    }
+    return true;
   });
+
+  // Helper: Map of current user's active bookings by slotId (for "จองแล้ว ✓" cues)
+  const userBookedSlotMap = new Map<string, any>();
+  if (currentUser?.id) {
+    bookings.forEach((b) => {
+      if (
+        b.userId === currentUser.id &&
+        ['PENDING', 'APPROVED', 'CHECKED_IN'].includes(b.status) &&
+        b.slotId &&
+        !userBookedSlotMap.has(b.slotId)
+      ) {
+        userBookedSlotMap.set(b.slotId, b);
+      }
+    });
+  }
+
+  // Helper: Evaluate booking window state for any slot (PAST / OUT_OF_WINDOW / BOOKABLE)
+  const getSlotWindowState = (slot: any): 'PAST' | 'OUT_OF_WINDOW' | 'BOOKABLE' => {
+    const cleanDate = getCleanSlotDateStr(slot?.date);
+    if (!cleanDate || !slot?.startTime) return 'BOOKABLE';
+    const startDt = new Date(`${cleanDate}T${slot.startTime}:00+07:00`);
+    if (isNaN(startDt.getTime())) return 'BOOKABLE';
+    const now = new Date();
+    if (startDt < now) return 'PAST';
+    const maxAdvanceDays = Number(config?.maxAdvanceDays) || 7;
+    const maxFutureDate = new Date(now.getTime() + maxAdvanceDays * 24 * 60 * 60 * 1000);
+    const bkkMaxStr = new Date(maxFutureDate.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const maxEndOfDay = new Date(`${bkkMaxStr}T23:59:59+07:00`);
+    if (startDt > maxEndOfDay) return 'OUT_OF_WINDOW';
+    return 'BOOKABLE';
+  };
 
   // Filtered slots for Compact Table & List Search
   const tableFilteredSlots = filteredSlots.filter((slot) => {
-    if (slotStatusFilter === 'OPEN' && (!slot.isOpen || slot.isFull)) return false;
-    if (slotStatusFilter === 'FULL' && (!slot.isOpen || !slot.isFull)) return false;
+    const seat = getSlotRemainingSeats(slot);
+    const isEffectivelyFull = seat.remainingSeats <= 0;
+    if (slotStatusFilter === 'OPEN' && (!slot.isOpen || isEffectivelyFull)) return false;
+    if (slotStatusFilter === 'FULL' && (!slot.isOpen || !isEffectivelyFull)) return false;
     if (slotStatusFilter === 'CLOSED' && slot.isOpen) return false;
-    if (slotSearch.trim()) {
-      const q = slotSearch.toLowerCase().trim();
-      const matchRoom = slot.room?.name?.toLowerCase().includes(q) || slot.room?.code?.toLowerCase().includes(q);
-      const matchSkills = slot.availableSkills?.toLowerCase().includes(q);
-      const matchDate = slot.date?.toLowerCase().includes(q);
-      return matchRoom || matchSkills || matchDate;
-    }
     return true;
   });
 
@@ -1300,8 +1340,8 @@ export default function PracticePage() {
       isToday: false,
     });
   }
-  // 2. Current month days
-  const todayDateStr = new Date().toISOString().slice(0, 10);
+  // 2. Current month days (Bangkok local date for accurate Today highlight)
+  const todayDateStr = todayBkkStr;
   for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     calendarCells.push({
@@ -1327,16 +1367,48 @@ export default function PracticePage() {
   // Group slots by dateStr for fast lookup in calendar
   const slotsByDate: Record<string, any[]> = {};
   filteredSlots.forEach((slot) => {
-    const dStr = typeof slot.date === 'string' ? slot.date.slice(0, 10) : new Date(slot.date).toISOString().slice(0, 10);
+    const dStr = getCleanSlotDateStr(slot.date);
     if (!slotsByDate[dStr]) slotsByDate[dStr] = [];
     slotsByDate[dStr].push(slot);
   });
 
   // Slots for the currently selected date (detail sidebar / list)
   const selectedDateSlots = filteredSlots.filter((slot) => {
-    const dStr = typeof slot.date === 'string' ? slot.date.slice(0, 10) : new Date(slot.date).toISOString().slice(0, 10);
-    return dStr === selectedDate;
+    return getCleanSlotDateStr(slot.date) === selectedDate;
   });
+
+  // Quick Book Strip: Next 6 upcoming open bookable slots within advance window
+  const quickBookSlots = filteredSlots
+    .filter((slot) => {
+      if (!slot.isOpen) return false;
+      const seat = getSlotRemainingSeats(slot);
+      if (seat.remainingSeats <= 0) return false;
+      return getSlotWindowState(slot) === 'BOOKABLE';
+    })
+    .sort((a, b) => {
+      const aKey = `${getCleanSlotDateStr(a.date)} ${a.startTime}`;
+      const bKey = `${getCleanSlotDateStr(b.date)} ${b.startTime}`;
+      return aKey.localeCompare(bKey);
+    })
+    .slice(0, 6);
+
+  // Format relative day label for Quick Book Strip (วันนี้ / พรุ่งนี้ / พ. 23 ธ.ค.)
+  const tomorrowBkkStr = (() => {
+    const [ty, tm, td] = todayBkkStr.split('-').map(Number);
+    const d = new Date(Date.UTC(ty, tm - 1, td + 1, 12, 0, 0));
+    return d.toISOString().slice(0, 10);
+  })();
+  const formatQuickDayLabel = (dateStr: string) => {
+    if (dateStr === todayBkkStr) return 'วันนี้';
+    if (dateStr === tomorrowBkkStr) return 'พรุ่งนี้';
+    const [sy, sm, sd] = dateStr.split('-').map(Number);
+    if (isNaN(sy) || isNaN(sm) || isNaN(sd)) return dateStr;
+    return new Date(Date.UTC(sy, sm - 1, sd, 12, 0, 0)).toLocaleDateString('th-TH', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+  };
 
   // Thai Month Display string, e.g. "กันยายน 2569"
   const thaiMonthDisplay = currentMonth.toLocaleDateString('th-TH', {
@@ -1473,10 +1545,10 @@ export default function PracticePage() {
             <button
               onClick={() => fetchData(true)}
               disabled={isRefreshing}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer disabled:opacity-60"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white/90 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 shadow-2xs transition cursor-pointer disabled:opacity-60"
               title="รีเฟรชข้อมูลตารางและการจองทันที"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-teal-300 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-rose-600 dark:text-rose-400 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>{isRefreshing ? 'กำลังโหลด...' : 'รีเฟรช'}</span>
             </button>
           </div>
@@ -1485,167 +1557,389 @@ export default function PracticePage() {
 
       {/* TAB 1: TIMETABLE & CALENDAR VIEW */}
       {activeTab === 'TIMETABLE' && (
-        <div className="space-y-6">
-          {/* ROOM MANAGEMENT & BOOKING AVAILABILITY SECTION */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Building className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">
-                    ห้องปฏิบัติการทักษะ & สถานะการเปิดรับจอง ({rooms.length} ห้อง)
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  ตรวจสอบสถานะห้อง และเลือกเปิด/ปิดรับการจองได้ตามความพร้อมของห้องปฏิบัติการ
-                </p>
+        <div className="space-y-5">
+          {/* 1. COMPACT ROOM FILTER CHIPS + SKILL SEARCH + COLLAPSIBLE STAFF ROOM MANAGER */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3.5">
+            {/* Search & Staff Action Row */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              {/* Unified Skill / Room Search */}
+              <div className="relative flex-1 max-w-lg">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="ค้นหาหัตถการที่จะฝึก (เช่น ฉีดยา, OSCE, สายสวน) หรือชื่อห้อง..."
+                  value={slotSearch}
+                  onChange={(e) => setSlotSearch(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-9 py-2 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/25 focus:border-rose-500 transition"
+                />
+                {slotSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSlotSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                    title="ล้างคำค้นหา"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
+              {/* Staff / Teacher Quick Controls */}
               {canManageSlots && (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={handleAutoGenerateStandardSlots}
-                    disabled={submitting}
-                    className="px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm"
-                    title="สร้างรอบเวลา 09:00-12:00 และ 13:00-16:00 อัตโนมัติสำหรับวันจันทร์-ศุกร์ ในเดือนที่เลือก"
+                    type="button"
+                    onClick={() => setShowRoomManagement(!showRoomManagement)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                      showRoomManagement
+                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                        : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                    <span>⚡ สร้างรอบเวลามาตรฐานอัตโนมัติ</span>
+                    <Building className="w-3.5 h-3.5 text-rose-500" />
+                    <span>จัดการห้อง ({rooms.length})</span>
+                    {showRoomManagement ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   </button>
 
                   <button
-                    onClick={handleOpenAddRoomModal}
-                    className="px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                    type="button"
+                    onClick={handleAutoGenerateStandardSlots}
+                    disabled={submitting}
+                    className="px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+                    title="สร้างรอบเวลา 09:00-12:00 และ 13:00-16:00 อัตโนมัติสำหรับวันจันทร์-ศุกร์ ในเดือนที่เลือก"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>สร้างรอบอัตโนมัติ</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateSlotForm({
+                        roomId: rooms.length > 0 ? rooms[0].id : '',
+                        date: selectedDate || todayBkkStr,
+                        startTime: '13:00',
+                        endTime: '16:00',
+                        maxCapacity: 6,
+                        isOpen: true,
+                        closeReason: '',
+                        availableSkills: '',
+                      });
+                      setShowCreateSlotModal(true);
+                    }}
+                    className="px-3.5 py-2 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-rose-600/20 flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ เพิ่มห้องปฏิบัติการใหม่</span>
+                    <span>สร้างรอบเปิดแล็บ</span>
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Room Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+            {/* 1-Row Compact Room Filter Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button
+                type="button"
+                onClick={() => setSelectedRoomId('ALL')}
+                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                  selectedRoomId === 'ALL'
+                    ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-700'
+                }`}
+              >
+                <Building className="w-3.5 h-3.5" />
+                <span>ทุกห้อง ({rooms.length})</span>
+              </button>
+
               {rooms.map((room) => {
-                const isOpen = room.isActive !== false;
+                const isRoomOpen = room.isActive !== false;
+                const isSelectedRoom = selectedRoomId === room.id;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={room.id}
-                    className={`rounded-2xl p-4 border transition flex flex-col justify-between space-y-3 ${
-                      isOpen
-                        ? 'bg-slate-50/50 dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 hover:border-teal-300'
-                        : 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40 opacity-90'
+                    onClick={() => setSelectedRoomId(isSelectedRoom ? 'ALL' : room.id)}
+                    className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                      isSelectedRoom
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                        : !isRoomOpen
+                        ? 'bg-rose-50/50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200/80 dark:border-rose-900/60 opacity-80 hover:opacity-100'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-700'
                     }`}
+                    title={`${room.name}${room.location ? ` • ${room.location}` : ''} (${isRoomOpen ? 'เปิดให้จอง' : 'ปิดบริการชั่วคราว'})`}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-mono text-[10px] font-bold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/80 px-2 py-0.5 rounded border border-teal-200 dark:border-teal-800">
-                          {room.code}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            isOpen
-                              ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                              : 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                          }`}
-                        >
-                          {isOpen ? (
-                            <>
-                              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                              <span>เปิดให้จอง</span>
-                            </>
-                          ) : (
-                            <>
-                              <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-                              <span>ปิดบริการชั่วคราว</span>
-                            </>
-                          )}
-                        </span>
-                      </div>
-
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-2">
-                        {room.name}
-                      </h4>
-
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
-                        {room.location && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-slate-400" />
-                            {room.location}
-                          </span>
-                        )}
-                        <span>•</span>
-                        <span>ความจุ {room.capacity || 10} คน/รอบ</span>
-                      </div>
-
-                      {room.description && (
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-2 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-100 dark:border-slate-800 line-clamp-2">
-                          {room.description}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Staff/Admin Toggle & Edit Controls */}
-                    {canManageSlots && (
-                      <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => handleToggleRoomStatus(room)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                            isOpen
-                              ? 'bg-rose-100 hover:bg-rose-200 text-rose-800 dark:bg-rose-950 dark:hover:bg-rose-900 dark:text-rose-300'
-                              : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:hover:bg-emerald-900 dark:text-emerald-300'
-                          }`}
-                        >
-                          {isOpen ? (
-                            <>
-                              <Lock className="w-3.5 h-3.5" />
-                              <span>ปิดรับจองห้องนี้</span>
-                            </>
-                          ) : (
-                            <>
-                              <Unlock className="w-3.5 h-3.5" />
-                              <span>เปิดรับจองห้องนี้</span>
-                            </>
-                          )}
-                        </button>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleOpenEditRoomModal(room)}
-                            className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
-                            title="แก้ไขข้อมูลห้อง"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteRoom(room.id, room.name)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
-                            title="ลบหรือปิดห้อง"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        isSelectedRoom ? 'bg-white' : isRoomOpen ? 'bg-emerald-500' : 'bg-rose-500'
+                      }`}
+                    />
+                    <span className="font-mono text-[10px] opacity-85">{room.code}</span>
+                    <span className="max-w-[160px] truncate">{room.name}</span>
+                  </button>
                 );
               })}
             </div>
+
+            {/* Collapsible Staff Room Management Panel */}
+            {canManageSlots && showRoomManagement && (
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    จัดการเปิด/ปิดรับจองหรือแก้ไขรายละเอียดห้องปฏิบัติการทักษะ
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddRoomModal}
+                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>เพิ่มห้องปฏิบัติการใหม่</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {rooms.map((room) => {
+                    const isOpen = room.isActive !== false;
+                    return (
+                      <div
+                        key={room.id}
+                        className={`rounded-2xl p-4 border transition flex flex-col justify-between space-y-3 ${
+                          isOpen
+                            ? 'bg-slate-50/60 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-700'
+                            : 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40 opacity-90'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-mono text-[10px] font-bold text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800">
+                              {room.code}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                isOpen
+                                  ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                              <span>{isOpen ? 'เปิดให้จอง' : 'ปิดชั่วคราว'}</span>
+                            </span>
+                          </div>
+
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-2">
+                            {room.name}
+                          </h4>
+
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
+                            {room.location && (
+                              <span className="flex items-center gap-1">
+                                <MapPin className="w-3 h-3 text-slate-400" />
+                                {room.location}
+                              </span>
+                            )}
+                            <span>•</span>
+                            <span>ความจุ {room.capacity || 10} คน/รอบ</span>
+                          </div>
+
+                          {room.description && (
+                            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-2 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-100 dark:border-slate-800 line-clamp-2">
+                              {room.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleRoomStatus(room)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                              isOpen
+                                ? 'bg-rose-100 hover:bg-rose-200 text-rose-800 dark:bg-rose-950 dark:hover:bg-rose-900 dark:text-rose-300'
+                                : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:hover:bg-emerald-900 dark:text-emerald-300'
+                            }`}
+                          >
+                            {isOpen ? (
+                              <>
+                                <Lock className="w-3.5 h-3.5" />
+                                <span>ปิดรับจองห้องนี้</span>
+                              </>
+                            ) : (
+                              <>
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>เปิดรับจองห้องนี้</span>
+                              </>
+                            )}
+                          </button>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditRoomModal(room)}
+                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
+                              title="แก้ไขข้อมูลห้อง"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRoom(room.id, room.name)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
+                              title="ลบหรือปิดห้อง"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-          {/* Calendar Controls & Filter Bar */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-sm space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              {/* Left: Month Navigator & View Switcher */}
-              <div className="flex flex-wrap items-center gap-3">
+
+          {/* 2. QUICK BOOK SPOTLIGHT STRIP (NEXT AVAILABLE SLOTS WITHIN ADVANCE WINDOW) */}
+          {!loading && (quickBookSlots.length > 0 || slotSearch.trim()) && (
+            <div className="bg-gradient-to-r from-rose-50/80 via-white to-pink-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/30 rounded-3xl border border-rose-200/80 dark:border-rose-900/50 p-4 sm:p-5 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200 dark:border-rose-800">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                      <span>รอบว่างพร้อมจองเร็วๆ นี้</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                        ภายใน {config?.maxAdvanceDays || 7} วัน
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      กดเลือกรอบด้านล่างเพื่อเปิดฟอร์มจองด้านข้างได้ทันทีใน 1 คลิก
+                    </p>
+                  </div>
+                </div>
+                {slotSearch.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setSlotSearch('')}
+                    className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                  >
+                    ล้างคำค้น &quot;{slotSearch}&quot;
+                  </button>
+                )}
+              </div>
+
+              {quickBookSlots.length === 0 ? (
+                <div className="py-4 px-4 rounded-2xl bg-white/80 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 text-center text-xs text-slate-500 dark:text-slate-400">
+                  ไม่พบรอบว่างที่เปิดจองได้ในช่วง {config?.maxAdvanceDays || 7} วันนี้สำหรับคำค้น &quot;{slotSearch}&quot;
+                </div>
+              ) : (
+                <div className="flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-3 overflow-x-auto md:overflow-visible no-scrollbar pb-1 md:pb-0">
+                  {quickBookSlots.map((slot) => {
+                    const seat = getSlotRemainingSeats(slot);
+                    const dateStr = getCleanSlotDateStr(slot.date);
+                    const myBooking = userBookedSlotMap.get(slot.id);
+                    const isTodaySlot = dateStr === todayBkkStr;
+                    const quickSkills = slot.availableSkills
+                      ? String(slot.availableSkills).split(',').map((s) => s.trim()).filter(Boolean).slice(0, 2)
+                      : [];
+
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(dateStr);
+                          setActiveSlotForDrawer(slot);
+                        }}
+                        className={`min-w-[260px] md:min-w-0 text-left rounded-2xl p-3.5 border transition-all cursor-pointer group flex flex-col justify-between gap-2.5 shadow-2xs hover:shadow-md ${
+                          myBooking
+                            ? 'bg-sky-50/70 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800/70 hover:border-sky-400'
+                            : 'bg-white dark:bg-slate-800/90 border-slate-200/90 dark:border-slate-700/80 hover:border-rose-400 dark:hover:border-rose-500'
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${
+                                isTodaySlot
+                                  ? 'bg-rose-600 text-white'
+                                  : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/70'
+                              }`}
+                            >
+                              <Calendar className="w-3 h-3" />
+                              {formatQuickDayLabel(dateStr)}
+                            </span>
+                            {myBooking ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-700">
+                                <Check className="w-3 h-3 stroke-[3]" /> จองแล้ว
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                ว่าง {seat.remainingSeats}/{seat.maxCapacity} ที่
+                              </span>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                              <Clock className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                              <span>{slot.startTime} - {slot.endTime} น.</span>
+                              <span className="font-mono text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded ml-auto shrink-0">
+                                {slot.room?.code}
+                              </span>
+                            </div>
+                            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                              {slot.room?.name}
+                            </div>
+                          </div>
+
+                          {quickSkills.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {quickSkills.map((sk) => (
+                                <span
+                                  key={sk}
+                                  className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 truncate max-w-[140px]"
+                                >
+                                  {sk}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/70 text-[11px] font-bold">
+                          <span className={myBooking ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600 dark:text-rose-400'}>
+                            {myBooking ? 'ดูสถานะ / QR Code' : 'จองรอบนี้เลย'}
+                          </span>
+                          <ArrowRight
+                            className={`w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 ${
+                              myBooking ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'
+                            }`}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 3. CALENDAR CONTROLS & VIEW SWITCHER */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3.5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              {/* Left: Month Navigator & Today */}
+              <div className="flex flex-wrap items-center gap-2.5">
                 <div className="flex items-center bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-2xl border border-slate-200 dark:border-slate-700">
                   <button
                     onClick={handlePrevMonth}
                     title="เดือนก่อนหน้า"
-                    className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 transition cursor-pointer shadow-none hover:shadow-sm"
+                    className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer shadow-none hover:shadow-sm"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
-                  <div className="px-4 py-1 text-center min-w-[160px]">
+                  <div className="px-4 py-1 text-center min-w-[155px]">
                     <span className="text-sm font-black text-slate-900 dark:text-slate-100 capitalize block">
                       {thaiMonthDisplay}
                     </span>
@@ -1656,7 +1950,7 @@ export default function PracticePage() {
                   <button
                     onClick={handleNextMonth}
                     title="เดือนถัดไป"
-                    className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 transition cursor-pointer shadow-none hover:shadow-sm"
+                    className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer shadow-none hover:shadow-sm"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -1664,119 +1958,83 @@ export default function PracticePage() {
 
                 <button
                   onClick={handleTodayMonth}
-                  className="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+                  className="px-3.5 py-2 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 rounded-xl text-xs font-bold transition cursor-pointer"
                 >
                   วันนี้
                 </button>
-
-                {/* View Mode Toggle */}
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                  <button
-                    onClick={() => setViewMode('CALENDAR')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                      viewMode === 'CALENDAR'
-                        ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-300 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    <span>รูปปฏิทิน</span>
-                  </button>
-                  <button
-                    onClick={() => setViewMode('LIST')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                      viewMode === 'LIST'
-                        ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-300 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>รายการการ์ด</span>
-                  </button>
-                  <button
-                    onClick={() => setViewMode('TABLE')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                      viewMode === 'TABLE'
-                        ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-300 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    <Table className="w-3.5 h-3.5" />
-                    <span>ตารางกระชับ</span>
-                  </button>
-                </div>
               </div>
 
-              {/* Right: Room Filter & Create Open Session Button */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                {/* Room Filter */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-600 whitespace-nowrap">ห้องแล็บ:</span>
-                  <select
-                    value={selectedRoomId}
-                    onChange={(e) => setSelectedRoomId(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                  >
-                    <option value="ALL">ทุกห้องปฏิบัติการ ({rooms.length} ห้อง)</option>
-                    {rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Officer/Teacher: Create Open Session Button */}
-                {canManageSlots && (
-                  <button
-                    onClick={() => {
-                      setCreateSlotForm({
-                        roomId: rooms.length > 0 ? rooms[0].id : '',
-                        date: selectedDate || new Date().toISOString().slice(0, 10),
-                        startTime: '13:00',
-                        endTime: '16:00',
-                        maxCapacity: 6,
-                        isOpen: true,
-                        closeReason: '',
-                        availableSkills: '',
-                      });
-                      setShowCreateSlotModal(true);
-                    }}
-                    className="px-4 py-2 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl text-xs font-bold shadow-md shadow-teal-600/20 flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>+ สร้างรอบเปิดแล็บ (Event)</span>
-                  </button>
-                )}
+              {/* Right: View Mode Toggle */}
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold self-start lg:self-auto">
+                <button
+                  onClick={() => setViewMode('CALENDAR')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    viewMode === 'CALENDAR'
+                      ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>รูปปฏิทิน</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('LIST')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    viewMode === 'LIST'
+                      ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>รายการการ์ด</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('TABLE')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    viewMode === 'TABLE'
+                      ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Table className="w-3.5 h-3.5" />
+                  <span>ตารางกระชับ</span>
+                </button>
               </div>
             </div>
 
-            {/* Quick Legend Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
-              <div className="flex items-center gap-4">
-                <span className="font-semibold text-slate-700">สัญลักษณ์สถานะ:</span>
+            {/* Quick Legend Bar (Full Dark Mode Support) */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="font-bold text-slate-700 dark:text-slate-300">สัญลักษณ์:</span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ว่าง (เปิดรับจอง)
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ว่างพร้อมจอง
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500"></span> จองแล้ว ✓
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> เต็มแล้ว
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> ปิดรอบ/งดบริการ
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> ปิดรอบ
+                </span>
+                <span className="flex items-center gap-1.5 opacity-60">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span> ผ่านแล้ว / เกิน {config?.maxAdvanceDays || 7} วัน
                 </span>
               </div>
-              <div className="text-slate-400">
-                คลิกที่วันบนปฏิทินเพื่อดูรายละเอียดรอบเวลา หรือยื่นจอง
+              <div className="text-slate-400 dark:text-slate-500">
+                คลิกรอบเวลาเพื่อเปิดฟอร์มจองด้านข้างได้ทันที
               </div>
             </div>
           </div>
 
-          {/* VIEW 1: MONTHLY INTERACTIVE CALENDAR GRID */}
+          {/* VIEW 1: SIDE-BY-SIDE MONTHLY CALENDAR (8 COLS) + STICKY DAY SLOTS PANEL (4 COLS) */}
           {viewMode === 'CALENDAR' && (
-            <div className="space-y-6">
-              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              {/* LEFT: 7-Column Calendar Grid */}
+              <div className="xl:col-span-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
                 {/* 7 Days of the Week Header */}
-                <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 text-center text-xs font-black text-slate-700 dark:text-slate-300 py-3">
+                <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 text-center text-[11px] sm:text-xs font-black text-slate-700 dark:text-slate-300 py-3">
                   <div className="text-rose-600 dark:text-rose-400">อาทิตย์</div>
                   <div>จันทร์</div>
                   <div>อังคาร</div>
@@ -1791,20 +2049,17 @@ export default function PracticePage() {
                   {calendarCells.map((cell, idx) => {
                     const cellSlots = slotsByDate[cell.dateStr] || [];
                     const isSelected = selectedDate === cell.dateStr;
-                    const hasOpen = cellSlots.some((s) => s.isOpen && !s.isFull);
-                    const isAllFull = cellSlots.length > 0 && cellSlots.every((s) => s.isOpen && s.isFull);
-                    const isAllClosed = cellSlots.length > 0 && cellSlots.every((s) => !s.isOpen);
 
                     return (
                       <div
                         key={idx}
                         onClick={() => setSelectedDate(cell.dateStr)}
-                        className={`min-h-[105px] sm:min-h-[125px] p-2 flex flex-col justify-between transition cursor-pointer relative group ${
+                        className={`min-h-[96px] sm:min-h-[118px] p-1.5 sm:p-2 flex flex-col justify-between transition cursor-pointer relative group ${
                           !cell.isCurrentMonth
                             ? 'bg-slate-50/40 dark:bg-slate-950/40 text-slate-300 dark:text-slate-600'
                             : isSelected
-                            ? 'bg-teal-50/50 dark:bg-teal-950/40 ring-2 ring-inset ring-teal-500'
-                            : 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/80'
+                            ? 'bg-rose-50/60 dark:bg-rose-950/35 ring-2 ring-inset ring-rose-500'
+                            : 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/70'
                         }`}
                       >
                         {/* Day Number Header */}
@@ -1812,9 +2067,9 @@ export default function PracticePage() {
                           <span
                             className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full transition ${
                               cell.isToday
-                                ? 'bg-teal-600 text-white shadow-sm'
+                                ? 'bg-rose-600 text-white shadow-sm'
                                 : isSelected
-                                ? 'bg-teal-100 dark:bg-teal-950/80 text-teal-900 dark:text-teal-200'
+                                ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200'
                                 : cell.isCurrentMonth
                                 ? 'text-slate-800 dark:text-slate-200'
                                 : 'text-slate-400 dark:text-slate-600'
@@ -1823,9 +2078,10 @@ export default function PracticePage() {
                             {cell.dayNumber}
                           </span>
 
-                          {/* Quick count indicator or Add icon for staff */}
+                          {/* Quick Add icon for staff */}
                           {canManageSlots && cell.isCurrentMonth && (
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setCreateSlotForm({
@@ -1841,7 +2097,7 @@ export default function PracticePage() {
                                 setShowCreateSlotModal(true);
                               }}
                               title={`สร้างรอบเปิดแล็บวันที่ ${cell.dateStr}`}
-                              className="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full bg-teal-100 hover:bg-teal-200 text-teal-700 flex items-center justify-center text-xs transition"
+                              className="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full bg-rose-100 dark:bg-rose-950 hover:bg-rose-200 text-rose-700 dark:text-rose-300 flex items-center justify-center text-xs transition cursor-pointer"
                             >
                               +
                             </button>
@@ -1849,10 +2105,14 @@ export default function PracticePage() {
                         </div>
 
                         {/* Event Chips List inside Day Cell */}
-                        <div className="flex-1 space-y-1 overflow-y-auto max-h-[75px] scrollbar-none">
+                        <div className="flex-1 space-y-1 overflow-y-auto max-h-[72px] scrollbar-none">
                           {cellSlots.slice(0, 3).map((slot) => {
                             const isOpen = slot.isOpen;
-                            const isFull = slot.isFull;
+                            const seat = getSlotRemainingSeats(slot);
+                            const isFull = seat.remainingSeats <= 0;
+                            const myBooking = userBookedSlotMap.get(slot.id);
+                            const winState = getSlotWindowState(slot);
+                            const isDimmed = !myBooking && winState !== 'BOOKABLE';
 
                             return (
                               <button
@@ -1863,25 +2123,47 @@ export default function PracticePage() {
                                   setSelectedDate(cell.dateStr);
                                   setActiveSlotForDrawer(slot);
                                 }}
-                                className={`w-full px-1.5 py-1 rounded-lg text-[10px] font-bold truncate flex items-center justify-between border transition cursor-pointer text-left shadow-xs hover:scale-[1.02] ${
-                                  !isOpen
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200 opacity-80 hover:bg-rose-100'
+                                className={`w-full px-1.5 py-1 rounded-lg text-[10px] font-bold truncate flex items-center justify-between border transition cursor-pointer text-left shadow-2xs hover:scale-[1.02] ${
+                                  isDimmed ? 'opacity-50 hover:opacity-85' : ''
+                                } ${
+                                  myBooking
+                                    ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 border-sky-300 dark:border-sky-700 hover:bg-sky-100'
+                                    : !isOpen
+                                    ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
                                     : isFull
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300 hover:shadow-sm'
+                                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100'
+                                    : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 hover:border-emerald-300'
                                 }`}
-                                title={`คลิกเพื่อดูรายละเอียด/จอง/แก้ไข: ${slot.room?.name || 'Lab'} (${slot.startTime}-${slot.endTime} น.) ${
-                                  !isOpen ? 'ปิดรอบ' : isFull ? 'เต็ม' : `ว่าง ${slot.availableSeats}/${slot.maxCapacity} ที่`
+                                title={`${slot.room?.name || 'Lab'} (${slot.startTime}-${slot.endTime} น.) • ${
+                                  myBooking
+                                    ? 'ท่านจองรอบนี้ไว้แล้ว'
+                                    : !isOpen
+                                    ? 'ปิดรอบ'
+                                    : isFull
+                                    ? 'เต็มแล้ว'
+                                    : winState === 'PAST'
+                                    ? 'ผ่านไปแล้ว'
+                                    : winState === 'OUT_OF_WINDOW'
+                                    ? `ยังไม่ถึงช่วงเปิดจองล่วงหน้า (${config?.maxAdvanceDays || 7} วัน)`
+                                    : `ว่าง ${seat.remainingSeats}/${seat.maxCapacity} ที่`
                                 }${slot.availableSkills ? ` | หัตถการ: ${slot.availableSkills}` : ''}`}
                               >
                                 <span className="truncate flex items-center gap-1">
-                                  <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                                    !isOpen ? 'bg-rose-500' : isFull ? 'bg-amber-500' : 'bg-emerald-500'
-                                  }`}></span>
-                                  <span>{slot.startTime}-{slot.endTime}</span>
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                      myBooking
+                                        ? 'bg-sky-500'
+                                        : !isOpen
+                                        ? 'bg-rose-500'
+                                        : isFull
+                                        ? 'bg-amber-500'
+                                        : 'bg-emerald-500'
+                                    }`}
+                                  />
+                                  <span>{slot.startTime}</span>
                                 </span>
                                 <span className="text-[9px] font-mono ml-1 flex-shrink-0">
-                                  {isOpen ? `${slot.availableSeats}ที่` : 'ปิด'}
+                                  {myBooking ? 'จองแล้ว✓' : !isOpen ? 'ปิด' : isFull ? 'เต็ม' : `${seat.remainingSeats}ที่`}
                                 </span>
                               </button>
                             );
@@ -1894,16 +2176,15 @@ export default function PracticePage() {
                                 e.stopPropagation();
                                 setSelectedDate(cell.dateStr);
                               }}
-                              className="w-full text-[9px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 py-0.5 rounded text-center transition cursor-pointer"
+                              className="w-full text-[9px] font-bold text-rose-700 dark:text-rose-300 hover:text-rose-900 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 py-0.5 rounded text-center transition cursor-pointer"
                             >
                               +{cellSlots.length - 3} รอบเพิ่มเติม
                             </button>
                           )}
                         </div>
 
-                        {/* Cell footer indicator if slots exist */}
                         {cellSlots.length === 0 && cell.isCurrentMonth && (
-                          <div className="text-[10px] text-slate-300 text-center py-1 opacity-0 group-hover:opacity-100 transition">
+                          <div className="text-[10px] text-slate-300 dark:text-slate-700 text-center py-1 opacity-0 group-hover:opacity-100 transition">
                             ไม่มีรอบ
                           </div>
                         )}
@@ -1913,30 +2194,34 @@ export default function PracticePage() {
                 </div>
               </div>
 
-              {/* Selected Day Details Panel */}
-              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <CalendarRange className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-                      <span>
-                        รอบเวลาเปิดให้บริการในวันที่{' '}
-                        {new Date(selectedDate).toLocaleDateString('th-TH', {
+              {/* RIGHT (Sticky on Desktop): Selected Day Details Panel */}
+              <div className="xl:col-span-4 xl:sticky xl:top-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="min-w-0">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-0.5">
+                      <CalendarRange className="w-3.5 h-3.5" />
+                      <span>รอบเวลาของวันที่เลือก</span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 leading-snug">
+                      {(() => {
+                        const [sy, sm, sd] = (selectedDate || todayBkkStr).split('-').map(Number);
+                        if (isNaN(sy) || isNaN(sm) || isNaN(sd)) return selectedDate;
+                        return new Date(Date.UTC(sy, sm - 1, sd, 12, 0, 0)).toLocaleDateString('th-TH', {
                           weekday: 'long',
                           day: 'numeric',
                           month: 'long',
                           year: 'numeric',
-                        })}
-                      </span>
+                        });
+                      })()}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      พบทั้งหมด {selectedDateSlots.length} รอบเวลาในวันที่เลือก
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      พบทั้งหมด <strong>{selectedDateSlots.length}</strong> รอบเวลา
                     </p>
                   </div>
 
-                  {/* Add Slot on this date for Staff */}
                   {canManageSlots && (
                     <button
+                      type="button"
                       onClick={() => {
                         setCreateSlotForm({
                           roomId: rooms.length > 0 ? rooms[0].id : '',
@@ -1950,73 +2235,85 @@ export default function PracticePage() {
                         });
                         setShowCreateSlotModal(true);
                       }}
-                      className="px-3.5 py-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300 rounded-xl text-xs font-bold border border-teal-200 dark:border-teal-800/60 transition cursor-pointer flex items-center gap-1.5"
+                      className="shrink-0 px-2.5 py-1.5 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 rounded-xl text-[11px] font-bold border border-rose-200 dark:border-rose-800/60 transition cursor-pointer flex items-center gap-1"
                     >
-                      <Plus className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                      <span>+ เพิ่มรอบเวลาในวันนี้</span>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>เพิ่มรอบ</span>
                     </button>
                   )}
                 </div>
 
-                {/* Slots Grid for Selected Date */}
+                {/* Selected Date Slots Stack */}
                 {selectedDateSlots.length === 0 ? (
                   <div className="py-10 text-center text-slate-400 dark:text-slate-500 space-y-2">
-                    <CalendarDays className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">ไม่มีรอบเวลาเปิดให้บริการในวันที่เลือก</p>
-                    <p className="text-xs">
+                    <CalendarDays className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      ไม่มีรอบเวลาเปิดให้บริการในวันที่เลือก
+                    </p>
+                    <p className="text-[11px] leading-relaxed">
                       {canManageSlots
-                        ? 'กดปุ่ม "+ เพิ่มรอบเวลาในวันนี้" เพื่อเปิดรอบให้นิสิตยื่นจอง'
-                        : 'กรุณาเลือกวันอื่นบนปฏิทิน หรือติดต่ออาจารย์/เจ้าหน้าที่เพื่อเปิดรอบเวลา'}
+                        ? 'กดปุ่ม "+ เพิ่มรอบ" เพื่อเปิดรอบให้นิสิตยื่นจอง'
+                        : 'ลองเลือกวันที่มีจุดสีเขียวบนปฏิทิน หรือเลือกจากแถบ "รอบว่างเร็วๆ นี้" ด้านบน'}
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="space-y-3 xl:max-h-[68vh] xl:overflow-y-auto xl:pr-1">
                     {selectedDateSlots.map((slot) => {
                       const isOpen = slot.isOpen;
-                      const isFull = slot.isFull;
+                      const seat = getSlotRemainingSeats(slot);
+                      const isFull = seat.remainingSeats <= 0;
+                      const myBooking = userBookedSlotMap.get(slot.id);
+                      const winState = getSlotWindowState(slot);
+                      const isBookableNow = isOpen && !isFull && winState === 'BOOKABLE' && !myBooking;
 
                       return (
                         <div
                           key={slot.id}
-                          className={`rounded-2xl border p-4 shadow-sm transition flex flex-col justify-between space-y-3 ${
-                            !isOpen
+                          className={`rounded-2xl border p-3.5 shadow-2xs transition flex flex-col justify-between space-y-3 ${
+                            myBooking
+                              ? 'bg-sky-50/50 dark:bg-sky-950/25 border-sky-200 dark:border-sky-800/70'
+                              : !isOpen
                               ? 'bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 opacity-80'
-                              : isFull
-                              ? 'bg-white dark:bg-slate-800 border-amber-200 dark:border-amber-900/50'
-                              : 'bg-white dark:bg-slate-800 border-slate-200/90 dark:border-slate-700 hover:shadow-md hover:border-teal-300 dark:hover:border-teal-600'
+                              : isFull || winState !== 'BOOKABLE'
+                              ? 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80'
+                              : 'bg-white dark:bg-slate-800/90 border-slate-200/90 dark:border-slate-700 hover:shadow-md hover:border-rose-300 dark:hover:border-rose-600'
                           }`}
                         >
                           <div>
                             {/* Room Header */}
-                            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700">
-                              <div>
-                                <span className="font-mono text-[10px] font-bold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/60 px-2 py-0.5 rounded">
+                            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-700/80">
+                              <div className="min-w-0">
+                                <span className="font-mono text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 px-2 py-0.5 rounded">
                                   {slot.room?.code}
                                 </span>
                                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 line-clamp-1">
                                   {slot.room?.name}
                                 </h4>
                                 {slot.room?.location && (
-                                  <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                    <MapPin className="w-3 h-3 text-slate-400" />
-                                    {slot.room.location}
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                                    <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                                    <span className="truncate">{slot.room.location}</span>
                                   </span>
                                 )}
                               </div>
 
                               {/* Status Badge */}
-                              <div>
-                                {!isOpen ? (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                                    <Lock className="w-3 h-3 text-rose-600" /> ปิดรอบ
+                              <div className="shrink-0">
+                                {myBooking ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-700">
+                                    <Check className="w-3 h-3 stroke-[3]" /> จองแล้ว
+                                  </span>
+                                ) : !isOpen ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                    <Lock className="w-3 h-3" /> ปิดรอบ
                                   </span>
                                 ) : isFull ? (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                    <Users className="w-3 h-3 text-amber-600" /> เต็มแล้ว
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                    <Users className="w-3 h-3" /> เต็มแล้ว
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                    <Unlock className="w-3 h-3 text-emerald-600" /> ว่าง {slot.availableSeats} ที่
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                    <Unlock className="w-3 h-3" /> ว่าง {seat.remainingSeats} ที่
                                   </span>
                                 )}
                               </div>
@@ -2024,20 +2321,28 @@ export default function PracticePage() {
 
                             {/* Time & Capacity Info */}
                             <div className="mt-2.5 space-y-1.5 text-xs">
-                              <div className="flex items-center justify-between text-slate-700 font-semibold bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                              <div className="flex items-center justify-between text-slate-700 dark:text-slate-200 font-semibold bg-slate-50 dark:bg-slate-900/70 p-2 rounded-xl border border-slate-100 dark:border-slate-700/80">
                                 <span className="flex items-center gap-1.5">
-                                  <Clock className="w-4 h-4 text-teal-600" />
+                                  <Clock className="w-3.5 h-3.5 text-rose-500" />
                                   {slot.startTime} - {slot.endTime} น.
                                 </span>
-                                <span className="text-slate-500 font-normal text-[11px]">
-                                  ความจุ: <strong>{slot.bookedCount}</strong> / {slot.maxCapacity} คน
+                                <span className="text-slate-500 dark:text-slate-400 font-normal text-[11px]">
+                                  <strong>{seat.occupiedCount}</strong> / {seat.maxCapacity} คน
                                 </span>
                               </div>
 
                               {!isOpen && slot.closeReason && (
-                                <div className="bg-rose-50 border border-rose-100 p-2 rounded-xl text-rose-700 text-[11px] flex items-start gap-1.5">
-                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 flex-shrink-0 mt-0.5" />
-                                  <span>เหตุผลที่ปิด: {slot.closeReason}</span>
+                                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 p-2 rounded-xl text-rose-700 dark:text-rose-300 text-[11px] flex items-start gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
+                                  <span>{slot.closeReason}</span>
+                                </div>
+                              )}
+
+                              {isOpen && !myBooking && winState !== 'BOOKABLE' && (
+                                <div className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 px-2.5 py-1.5 rounded-xl">
+                                  {winState === 'PAST'
+                                    ? 'รอบเวลานี้ผ่านไปแล้ว'
+                                    : `เปิดให้จองล่วงหน้าได้ไม่เกิน ${config?.maxAdvanceDays || 7} วัน`}
                                 </div>
                               )}
                             </div>
@@ -2045,7 +2350,7 @@ export default function PracticePage() {
                             {/* Available Skills Display */}
                             <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60">
                               <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1.5 flex items-center gap-1">
-                                <BriefcaseMedical className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                                <BriefcaseMedical className="w-3 h-3 text-rose-500" />
                                 หัตถการที่เปิดให้ฝึก:
                               </span>
                               {renderSkillTags(slot.availableSkills, 3)}
@@ -2054,7 +2359,16 @@ export default function PracticePage() {
 
                           {/* Footer Actions */}
                           <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-col gap-2">
-                            {isOpen && !isFull ? (
+                            {myBooking ? (
+                              <button
+                                type="button"
+                                onClick={() => setActiveSlotForDrawer(slot)}
+                                className="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                                <span>ดูสถานะการจองของฉัน</span>
+                              </button>
+                            ) : isBookableNow ? (
                               <button
                                 type="button"
                                 onClick={() => setActiveSlotForDrawer(slot)}
@@ -2077,32 +2391,34 @@ export default function PracticePage() {
                             {canManageSlots && (
                               <div className="flex items-center gap-2">
                                 <button
+                                  type="button"
                                   onClick={() => handleOpenEditSlotModal(slot)}
-                                  className="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer flex items-center justify-center gap-1"
+                                  className="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center justify-center gap-1"
                                 >
-                                  <Edit className="w-3.5 h-3.5 text-slate-600" />
+                                  <Edit className="w-3.5 h-3.5 text-slate-500" />
                                   <span>แก้ไขรอบ</span>
                                 </button>
 
                                 <button
+                                  type="button"
                                   onClick={() => {
                                     setSlotToToggle(slot);
                                     setCloseReasonInput(slot.closeReason || '');
                                   }}
                                   className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1 ${
                                     isOpen
-                                      ? 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
-                                      : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                                      ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 border-rose-200 dark:border-rose-800'
+                                      : 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 border-emerald-200 dark:border-emerald-800'
                                   }`}
                                 >
                                   {isOpen ? (
                                     <>
-                                      <Lock className="w-3.5 h-3.5 text-rose-600" />
+                                      <Lock className="w-3.5 h-3.5" />
                                       <span>ปิดรับจอง</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                                      <Unlock className="w-3.5 h-3.5" />
                                       <span>เปิดรับจอง</span>
                                     </>
                                   )}

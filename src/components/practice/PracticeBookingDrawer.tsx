@@ -84,7 +84,7 @@ export default function PracticeBookingDrawer({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-end">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/70 backdrop-blur-xs transition-opacity"
@@ -92,15 +92,20 @@ export default function PracticeBookingDrawer({
         aria-hidden="true"
       />
 
-      {/* Right Slide-Over Panel */}
+      {/* Right Slide-Over Panel (Desktop) / Bottom Sheet (Mobile) */}
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="ฟอร์มจองรอบฝึกปฏิบัติด้วยตนเอง"
-        className="relative z-10 w-full max-w-xl h-full bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col animate-in slide-in-from-right duration-200"
+        className="relative z-10 w-full sm:max-w-xl h-[92dvh] sm:h-full rounded-t-3xl sm:rounded-none overflow-hidden bg-white dark:bg-slate-900 shadow-2xl border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 flex flex-col animate-in slide-in-from-bottom sm:slide-in-from-right duration-200"
       >
+        {/* Mobile Bottom Sheet Handle */}
+        <div className="sm:hidden shrink-0 flex justify-center pt-2.5 pb-1 bg-rose-50/90 dark:bg-slate-900">
+          <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+        </div>
+
         {/* Luminous Rose Header */}
-        <div className="relative shrink-0 bg-gradient-to-br from-rose-50/90 via-white to-pink-50/80 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/40 border-b border-rose-200/80 dark:border-rose-900/60 px-4 sm:px-5 pt-4 pb-3.5 space-y-3">
+        <div className="relative shrink-0 bg-gradient-to-br from-rose-50/90 via-white to-pink-50/80 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/40 border-b border-rose-200/80 dark:border-rose-900/60 px-4 sm:px-5 pt-2.5 sm:pt-4 pb-3.5 space-y-3">
           {/* Top Row: Room & Close */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">

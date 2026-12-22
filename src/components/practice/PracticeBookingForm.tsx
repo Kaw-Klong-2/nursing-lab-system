@@ -34,6 +34,7 @@ import {
   MapPin,
   ArrowRight,
   CalendarPlus,
+  Zap,
 } from 'lucide-react';
 
 export interface PracticeBookingSuccessResult {
@@ -234,8 +235,32 @@ export default function PracticeBookingForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmationResult, setConfirmationResult] = useState<PracticeBookingSuccessResult | null>(null);
   const [hydratedSlotId, setHydratedSlotId] = useState<string | null>(null);
+  const [lastBookingMemory, setLastBookingMemory] = useState<{
+    courseId?: string;
+    courseSubGroupId?: string;
+    sectionLabel?: string;
+    advisorName?: string;
+    companionIds?: string[];
+  } | null>(null);
+  const [appliedLastMemoryNotice, setAppliedLastMemoryNotice] = useState<string | null>(null);
 
   const draftKey = `practice_booking_draft_${slot?.id || 'general'}`;
+  const memoryKey = currentUser?.id ? `practice_booking_last_${currentUser.id}` : null;
+
+  // Load last-used booking preferences from localStorage (1-Tap Rebook)
+  useEffect(() => {
+    if (!memoryKey || typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(memoryKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.advisorName || parsed.courseId || (Array.isArray(parsed.companionIds) && parsed.companionIds.length > 0))) {
+        setLastBookingMemory(parsed);
+      }
+    } catch {
+      // Ignore invalid localStorage payload
+    }
+  }, [memoryKey]);
 
   // Helper to match a practice kit from a skill name
   const findMatchedKit = (skill: string) => {
@@ -254,6 +279,7 @@ export default function PracticeBookingForm({
     if (!slot?.id) return;
     setErrorMsg(null);
     setConfirmationResult(null);
+    setAppliedLastMemoryNotice(null);
     setCompanionSearchQuery('');
     setIsEditingAdvisor(false);
 
@@ -380,6 +406,90 @@ export default function PracticeBookingForm({
     [activeCourses, bookingForm.courseId]
   );
 
+  // Live readiness state for Step Checkmarks & Footer Readiness Hint
+  const isStep1Done = Boolean(
+    bookingForm.isCustomSkill ? bookingForm.customSkillText.trim() : bookingForm.skillTopic.trim()
+  );
+  const isStep2Done = isStudent
+    ? Boolean(bookingForm.advisorName?.trim())
+    : Boolean(bookingForm.advisorName?.trim() || bookingForm.courseId);
+  const isStep3Done = !isOverCapacity && (practiceMode === 'SOLO' || selectedCompanions.length > 0);
+
+  const missingReadinessHints = useMemo(() => {
+    const missing: string[] = [];
+    if (!isStep1Done) missing.push('หัตถการที่จะฝึก');
+    if (isStudent && !bookingForm.advisorName?.trim()) missing.push('อาจารย์ผู้รับรอง');
+    if (isOverCapacity) missing.push('จำนวนสมาชิกเกินที่นั่งว่าง');
+    return missing;
+  }, [isStep1Done, isStudent, bookingForm.advisorName, isOverCapacity]);
+
+  // Resolve 1-Tap "เติมค่าจากครั้งล่าสุด" summary
+  const lastMemoryPreview = useMemo(() => {
+    if (!lastBookingMemory) return null;
+    const validCourse = lastBookingMemory.courseId
+      ? activeCourses.find((c) => c.id === lastBookingMemory.courseId) || null
+      : null;
+    const bookedIds = new Set(
+      (slot?.bookings || [])
+        .filter((b: any) => ['PENDING', 'APPROVED', 'CHECKED_IN'].includes(b.status))
+        .map((b: any) => b.userId)
+    );
+    const maxComps = Math.max(0, seatInfo.remainingSeats - 1);
+    const validCompanions = Array.isArray(lastBookingMemory.companionIds)
+      ? lastBookingMemory.companionIds
+          .map((id) => allStudents.find((s) => s.id === id))
+          .filter((s): s is any => Boolean(s) && s.id !== currentUser?.id && !bookedIds.has(s.id))
+          .slice(0, maxComps)
+      : [];
+    const advisor = lastBookingMemory.advisorName || validCourse?.instructorName || '';
+    if (!validCourse && !advisor && validCompanions.length === 0) return null;
+
+    // Hide banner if form already matches memory completely
+    const alreadyMatches =
+      (validCourse?.id || '') === bookingForm.courseId &&
+      (advisor ? formatTeacherName(advisor) : '') ===
+        (bookingForm.advisorName ? formatTeacherName(bookingForm.advisorName) : '') &&
+      validCompanions.length === effectiveCompanions.length &&
+      validCompanions.every((vc) => effectiveCompanions.some((ec) => ec.id === vc.id));
+
+    return {
+      validCourse,
+      advisor: advisor ? formatTeacherName(advisor) : '',
+      validCompanions,
+      courseSubGroupId: validCourse ? lastBookingMemory.courseSubGroupId || '' : '',
+      sectionLabel: validCourse ? lastBookingMemory.sectionLabel || '' : '',
+      alreadyMatches,
+    };
+  }, [
+    lastBookingMemory,
+    activeCourses,
+    slot?.bookings,
+    seatInfo.remainingSeats,
+    allStudents,
+    currentUser?.id,
+    bookingForm.courseId,
+    bookingForm.advisorName,
+    effectiveCompanions,
+  ]);
+
+  const handleApplyLastMemory = () => {
+    if (!lastMemoryPreview) return;
+    setErrorMsg(null);
+    setBookingForm((prev) => ({
+      ...prev,
+      courseId: lastMemoryPreview.validCourse?.id || prev.courseId,
+      courseSubGroupId: lastMemoryPreview.courseSubGroupId || '',
+      sectionLabel: lastMemoryPreview.sectionLabel || '',
+      advisorName: lastMemoryPreview.advisor || prev.advisorName,
+    }));
+    setIsEditingAdvisor(false);
+    if (lastMemoryPreview.validCompanions.length > 0) {
+      setPracticeMode('GROUP');
+      setSelectedCompanions(lastMemoryPreview.validCompanions);
+    }
+    setAppliedLastMemoryNotice('เติมรายวิชา อาจารย์ และเพื่อนร่วมกลุ่มจากครั้งล่าสุดเรียบร้อยแล้ว');
+  };
+
   const showError = (msg: string) => {
     setErrorMsg(msg);
     setTimeout(() => {
@@ -462,6 +572,17 @@ export default function PracticeBookingForm({
 
       try {
         sessionStorage.removeItem(draftKey);
+        if (memoryKey) {
+          const memoryPayload = {
+            courseId: bookingForm.courseId || '',
+            courseSubGroupId: bookingForm.courseSubGroupId || '',
+            sectionLabel: bookingForm.sectionLabel || '',
+            advisorName: formattedAdvisor || '',
+            companionIds: effectiveCompanions.map((c) => c.id),
+          };
+          localStorage.setItem(memoryKey, JSON.stringify(memoryPayload));
+          setLastBookingMemory(memoryPayload);
+        }
       } catch {
         // Ignore
       }
@@ -769,14 +890,61 @@ export default function PracticeBookingForm({
           </div>
         )}
 
+        {/* 1-Tap Quick Prefill from Last Booking */}
+        {!isBookingBlocked && lastMemoryPreview && !lastMemoryPreview.alreadyMatches && (
+          <div className="rounded-2xl bg-gradient-to-r from-rose-50/90 via-pink-50/70 to-amber-50/60 dark:from-rose-950/40 dark:via-pink-950/30 dark:to-slate-800/70 border border-rose-200/80 dark:border-rose-800/60 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+            <div className="min-w-0 flex items-center gap-2">
+              <div className="w-7 h-7 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+                <Zap className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                  เติมข้อมูลจากครั้งล่าสุดได้ใน 1 คลิก
+                </div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
+                  {[
+                    lastMemoryPreview.validCourse?.code,
+                    lastMemoryPreview.advisor,
+                    lastMemoryPreview.validCompanions.length > 0
+                      ? `กลุ่ม ${lastMemoryPreview.validCompanions.length + 1} คน`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleApplyLastMemory}
+              className="shrink-0 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
+            >
+              เติมเลย
+            </button>
+          </div>
+        )}
+
+        {appliedLastMemoryNotice && !isBookingBlocked && (
+          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-3 py-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>{appliedLastMemoryNotice}</span>
+          </div>
+        )}
+
         {/* Core Booking Inputs (Dimmed if slot blocked) */}
         <fieldset disabled={isBookingBlocked || submitting} className={`space-y-5 ${isBookingBlocked ? 'opacity-60 pointer-events-none select-none' : ''}`}>
           {/* 1. SKILL TOPIC */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-lg bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 inline-flex items-center justify-center text-[11px] font-extrabold border border-rose-200 dark:border-rose-800/80">
-                  1
+                <span
+                  className={`w-5 h-5 rounded-lg inline-flex items-center justify-center text-[11px] font-extrabold border transition-colors ${
+                    isStep1Done
+                      ? 'bg-emerald-500 border-emerald-500 text-white shadow-2xs'
+                      : 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80'
+                  }`}
+                >
+                  {isStep1Done ? <Check className="w-3 h-3 stroke-[3]" /> : '1'}
                 </span>
                 <span>
                   หัตถการทางการพยาบาลที่จะฝึก <span className="text-rose-500">*</span>
@@ -861,8 +1029,14 @@ export default function PracticeBookingForm({
           {/* 2. COURSE & ADVISOR */}
           <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 pt-2">
-              <span className="w-5 h-5 rounded-lg bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 inline-flex items-center justify-center text-[11px] font-extrabold border border-rose-200 dark:border-rose-800/80">
-                2
+              <span
+                className={`w-5 h-5 rounded-lg inline-flex items-center justify-center text-[11px] font-extrabold border transition-colors ${
+                  isStep2Done
+                    ? 'bg-emerald-500 border-emerald-500 text-white shadow-2xs'
+                    : 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80'
+                }`}
+              >
+                {isStep2Done ? <Check className="w-3 h-3 stroke-[3]" /> : '2'}
               </span>
               <span>
                 รายวิชาและอาจารย์ผู้รับรอง {isStudent && <span className="text-rose-500">*</span>}
@@ -1038,8 +1212,14 @@ export default function PracticeBookingForm({
           <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
             <div className="flex items-center justify-between pt-2">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-lg bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 inline-flex items-center justify-center text-[11px] font-extrabold border border-rose-200 dark:border-rose-800/80">
-                  3
+                <span
+                  className={`w-5 h-5 rounded-lg inline-flex items-center justify-center text-[11px] font-extrabold border transition-colors ${
+                    isStep3Done
+                      ? 'bg-emerald-500 border-emerald-500 text-white shadow-2xs'
+                      : 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80'
+                  }`}
+                >
+                  {isStep3Done ? <Check className="w-3 h-3 stroke-[3]" /> : '3'}
                 </span>
                 <span>รูปแบบการเข้าฝึก</span>
               </span>
@@ -1346,13 +1526,22 @@ export default function PracticeBookingForm({
       {/* Sticky Action Footer */}
       <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md space-y-2.5 shrink-0">
         {!isBookingBlocked && (
-          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-0.5">
-            <span className="truncate">
-              ผู้เข้าฝึก: <strong className="text-slate-800 dark:text-slate-200">{totalGroupSize} คน</strong>
-              {selectedKit ? ` • ชุดฝึก ${selectedKit.name}` : ''}
-            </span>
-            <span className="shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">
-              ว่างอีก {Math.max(0, seatInfo.remainingSeats - totalGroupSize)} ที่หลังจอง
+          <div className="flex items-center justify-between gap-2 text-[11px] px-0.5">
+            {missingReadinessHints.length > 0 ? (
+              <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-300 truncate">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">ยังขาด: {missingReadinessHints.join(', ')}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 truncate">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  พร้อมยืนยัน • {totalGroupSize} คน{selectedKit ? ` • ${selectedKit.name}` : ''}
+                </span>
+              </span>
+            )}
+            <span className="shrink-0 font-semibold text-slate-500 dark:text-slate-400">
+              เหลือว่าง {Math.max(0, seatInfo.remainingSeats - totalGroupSize)} ที่
             </span>
           </div>
         )}
